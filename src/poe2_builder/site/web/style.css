@@ -1,0 +1,133 @@
+:root {
+  --slate: #222c30;
+  --slate-deep: #1a2326;
+  --slate-raised: #2d3a3e;
+  --line: #43545a;
+  --chalk: #e6e6dc;
+  --lichen: #a9b8b0;
+  --moss: #9cc47a;
+  --loss: #e0917c;
+  --str: #e0806f; --dex: #8fca7c; --int: #8db5ee;
+  --rare: #f0dc6e; --unique: #d98a4b; --magic: #98a5f5;
+  --display: "Sitka Banner", "Sitka Text", Constantia, Georgia, serif;
+  --body: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html { scroll-padding-top: 5rem; }
+body { margin: 0; background: var(--slate); color: var(--chalk); font: 1rem/1.55 var(--body); }
+h1, h2, h3, p, ul, ol, dl, dd { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+h1, h2 { font-variant-numeric: lining-nums; }
+h1 { font: 600 3rem/1.05 var(--display); }
+h2 { font: 600 1.75rem/1.2 var(--display); margin-bottom: 1rem; }
+h3 { font: 600 1rem/1.4 var(--body); margin-bottom: .4rem; }
+a { color: inherit; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--moss); outline-offset: 2px; }
+.quiet { color: var(--lichen); }
+
+/* Entête : le texte à gauche, l'arbre occupe toute la largeur derrière */
+.top { position: relative; height: min(78vh, 760px); min-height: 520px; background: var(--slate-deep); overflow: hidden; }
+#tree { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+#tree.drag { cursor: grabbing; }
+.intro { position: absolute; left: 0; top: 0; bottom: 0; width: 27rem; padding: 1.75rem 2rem; pointer-events: none;
+  background: linear-gradient(90deg, var(--slate-deep) 75%, transparent); display: flex; flex-direction: column; gap: 1rem; }
+.intro a { pointer-events: auto; }
+.intro .back { color: var(--lichen); width: max-content; }
+.intro .stage-text { max-width: 22rem; }
+.tree-info { margin-top: auto; }
+.tree-tools { position: absolute; right: 1rem; bottom: 1rem; display: flex; gap: .5rem; }
+.tree-tools button { background: var(--slate-raised); border: 1px solid var(--line); border-radius: 4px; padding: .35rem .8rem; }
+.tree-tools button:hover { border-color: var(--lichen); }
+.tree-tools [aria-pressed="true"] { border-color: var(--moss); color: var(--moss); }
+
+/* Sélecteur d'étape : une tige continue, la partie parcourue est verte */
+.stages { position: sticky; top: 0; z-index: 5; background: var(--slate-raised); border-bottom: 1px solid var(--line); overflow-x: auto; }
+.stages div { display: flex; min-width: 640px; max-width: 76rem; margin: auto; padding: 0 2rem; }
+.stages button { flex: 1; padding: .7rem .25rem .8rem; border-bottom: 4px solid var(--line); color: var(--lichen); white-space: nowrap; }
+.stages button:hover { color: var(--chalk); }
+.stages button.past { border-color: #5f7f4e; }
+.stages button[aria-selected="true"] { border-color: var(--moss); color: var(--chalk); font-weight: 600; }
+
+main { max-width: 76rem; margin: auto; padding: 2.5rem 2rem 5rem; display: grid; gap: 3.5rem; }
+.numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 1.25rem 1.5rem; }
+.numbers dt { color: var(--lichen); font-size: .9rem; }
+.numbers dd { font: 600 1.6rem/1.2 var(--display); font-variant-numeric: lining-nums tabular-nums; }
+.numbers small { display: block; font: .85rem/1.4 var(--body); color: var(--lichen); }
+.up { color: var(--moss) !important; } .down { color: var(--loss) !important; }
+.notes { margin-top: 1.5rem; padding-left: 1rem; border-left: 3px solid var(--unique); max-width: 48rem; display: grid; gap: .35rem; font-size: .95rem; }
+.split { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 3rem; align-items: start; }
+.prose { display: grid; gap: .9rem; max-width: 40rem; }
+.plain li { padding: .2rem 0; }
+.pros { display: grid; gap: 1.5rem; }
+.pros h3.good { color: var(--moss); } .pros h3.bad { color: var(--loss); }
+
+/* Équipement : disposition de l'inventaire du jeu */
+.gear { display: grid; gap: .5rem; grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-areas: "w1 w1 he he w2 w2" "w1 w1 bo bo w2 w2" "r1 am bo bo r2 be" "gl gl bo bo ft ft" "f1 f2 c1 c2 c3 c3"; }
+.slot { border: 1px solid var(--line); background: var(--slate-deep); border-radius: 3px; min-height: 5.5rem; padding: .5rem;
+  text-align: center; display: grid; place-content: center; justify-items: center; gap: .25rem; font-size: .85rem; line-height: 1.25; width: 100%; overflow-wrap: anywhere; }
+.slot img { height: 2.4rem; max-width: 100%; object-fit: contain; opacity: .85; }
+.slot.empty { color: var(--lichen); border-style: dashed; cursor: default; }
+button.slot:hover { background: var(--slate-raised); }
+.slot.changed { box-shadow: inset 0 3px 0 var(--moss); }
+.RARE { color: var(--rare); } .UNIQUE { color: var(--unique); } .MAGIC { color: var(--magic); } .NORMAL { color: var(--chalk); }
+button.slot.RARE { border-color: #7d7544; } button.slot.UNIQUE { border-color: #84583a; } button.slot.MAGIC { border-color: #565f96; }
+.swap { margin-top: 1rem; display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+.swap h3 { grid-column: 1 / -1; margin: 0; }
+.gear-note { margin-top: .75rem; font-size: .9rem; }
+.side { display: grid; gap: 1.5rem; }
+.side li { border-bottom: 1px solid #35444a; padding: .35rem 0; }
+code { display: block; font: .85rem/1.5 Consolas, monospace; background: var(--slate-deep); padding: .75rem; overflow-wrap: anywhere; }
+.copy { margin-top: .5rem; border: 1px solid var(--line); border-radius: 4px; padding: .3rem .8rem; }
+
+.skill { display: grid; grid-template-columns: minmax(0, 18rem) minmax(0, 1fr); gap: .75rem 2rem; padding: 1.1rem 0; border-top: 1px solid var(--line); }
+.skill p { grid-column: 1; color: var(--lichen); font-size: .95rem; }
+.supports { grid-column: 2; grid-row: 1 / span 2; display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; align-content: start; }
+.gem { display: inline-flex; align-items: center; gap: .6rem; text-align: left; padding: 0; }
+.gem img { width: 2.1rem; height: 2.1rem; border-radius: 50%; flex: none; }
+.gem i { width: .7rem; height: .7rem; border-radius: 50%; flex: none; background: currentColor; }
+.main-gem .gem img { width: 3.1rem; height: 3.1rem; }
+.main-gem .gem { font: 600 1.25rem/1.2 var(--display); }
+.gem small { display: block; font: .85rem/1.3 var(--body); color: var(--lichen); }
+.supports .gem { width: 13rem; }
+.str { color: var(--str); } .dex { color: var(--dex); } .int { color: var(--int); }
+.new-mark { color: var(--moss) !important; }
+.ref { display: inline; padding: 0; font-weight: 600; border-bottom: 1px dotted; }
+.ref img { width: 1.25em; height: 1.25em; border-radius: 50%; vertical-align: -.25em; margin-right: .25em; }
+
+.notables { columns: 3 17rem; column-gap: 2rem; }
+.notables button { display: flex; gap: .6rem; align-items: center; width: 100%; padding: .3rem 0; text-align: left; break-inside: avoid; }
+.notables button:hover { color: var(--moss); }
+.notables img { width: 2rem; height: 2rem; border-radius: 50%; }
+.rotation { counter-reset: n; display: grid; gap: 1rem; max-width: 44rem; }
+.rotation li { counter-increment: n; display: grid; grid-template-columns: 2rem 1fr; }
+.rotation li::before { content: counter(n); font: 600 1.5rem/1.1 var(--display); color: var(--moss); }
+table { border-collapse: collapse; width: 100%; max-width: 56rem; }
+td { padding: .5rem 1rem .5rem 0; border-top: 1px solid var(--line); vertical-align: top; }
+td:first-child { white-space: nowrap; }
+
+#tip { position: fixed; z-index: 20; max-width: 23rem; background: var(--slate-deep); border: 1px solid var(--lichen); padding: .75rem 1rem;
+  font-size: .9rem; line-height: 1.45; pointer-events: none; display: none; }
+#tip strong { font: 600 1.15rem/1.2 var(--display); display: block; }
+#tip .implicit { border-bottom: 1px solid var(--line); padding-bottom: .4rem; margin-bottom: .4rem; }
+#tip ul { margin-top: .5rem; }
+
+.library { max-width: 60rem; display: block; }
+.library ul { margin-top: 2rem; }
+.library a { display: block; text-decoration: none; padding: 1.5rem 0; border-top: 1px solid var(--line); }
+.library a:hover h2 { color: var(--moss); }
+.library h2 { margin: 0; } .who { color: var(--lichen); margin-bottom: .5rem; }
+.steps { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; margin-top: .75rem; color: var(--lichen); font-size: .9rem; }
+
+@media (max-width: 860px) {
+  h1 { font-size: 2.2rem; }
+  .top { height: auto; display: flex; flex-direction: column; }
+  .intro { position: static; width: auto; background: none; padding: 1.25rem; }
+  #tree { position: static; height: 60vh; }
+  main { padding: 1.75rem 1.25rem 4rem; }
+  .split, .skill { grid-template-columns: minmax(0, 1fr); }
+  .supports { grid-column: 1; grid-row: auto; }
+  .stages div { padding: 0 1.25rem; }
+  .slot { font-size: .72rem; padding: .25rem; }
+}

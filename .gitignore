@@ -9,3 +9,6 @@ vendor/
 
 # Archives brutes
 *.zip
+
+# Pages générées (uv run poe2 site)
+/output/

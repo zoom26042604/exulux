@@ -1,0 +1,12 @@
+{
+  "id": "1.0",
+  "name": "Conquerors of Wraeclast",
+  "start": "2026-12-11",
+  "end": null,
+  "treeVersion": "1_0",
+  "pobCommit": "2e216b11fc941eb494bbd5ac59c4d72723766a0d",
+  "patches": [
+    {"version": "1.0.0b", "hotfix": 3, "date": "2026-12-15", "source": "https://poepatchnotes.com/poe2"},
+    {"version": "1.0.0c", "hotfix": 5, "date": "2026-12-18", "source": "https://poecaddy.com/patch-notes/1-0-0c"}
+  ]
+}

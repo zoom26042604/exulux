@@ -12,7 +12,7 @@ from pathlib import Path
 
 from lupa.luajit21 import LuaRuntime
 
-from .vendor import POB_DIR, POB_SRC
+from ..paths import POB_DIR, POB_SRC
 
 SHIM_DIR = Path(__file__).resolve().parent / "lua"
 
@@ -68,7 +68,7 @@ class PobEngine:
 
     def load_code(self, code: str) -> None:
         """Code d'export PoB (base64 + zlib), celui qu'on colle dans 'Import'."""
-        from ..formats.pob_code import decode_pob_code
+        from ..builds.share_code import decode_pob_code
         self.load_xml(decode_pob_code(code))
 
     def run(self, lua_code: str):

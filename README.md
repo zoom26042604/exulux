@@ -17,8 +17,10 @@ uv run poe2 check    # vérifie que le moteur démarre
 ## Utilisation
 
 ```bash
-uv run poe2 stats data/builds/raxx-plant-oracle-druid/endgame/2-endgame.build
-uv run poe2 stats data/builds --level 90     # tous les builds d'un dossier
+uv run poe2 stats leagues/1.0/builds/raxx-plant-oracle-druid/endgame/2-endgame.build
+uv run poe2 stats leagues/1.0/builds                # tous les builds d'un dossier, niveau estimé d'après les passifs
+uv run poe2 stats leagues/1.0/builds --level 90     # niveau imposé
+uv run poe2 site --open                      # pages de guide dans output/site/, ouvertes dans le navigateur
 uv run pytest                                # tests
 ```
 
@@ -28,17 +30,28 @@ Les placer dans `Documents\My Games\Path of Exile 2\BuildPlanner\` pour les voir
 ## Organisation
 
 ```
-src/poe2_builder/
-  cli.py                 commande `poe2`
-  engine/                pont Python ↔ Path of Building (Lua via lupa/LuaJIT)
-    pob.py               PobEngine : chargement, recalcul, lecture des stats
-    vendor.py            version épinglée de PoB + installation
-    lua/                 remplacements Lua des modules natifs
-  formats/
-    buildplanner.py      import des fichiers .build vers PoB
-    pob_code.py          codes de partage PoB (base64 + zlib)
-data/builds/<build>/     builds de référence (leveling par acte, endgame par palier)
-docs/research.md         notes : mécaniques, sources de données, limites connues
-tests/
-vendor/                  Path of Building (non versionné)
+leagues/                   le contenu : un dossier par league du jeu
+  1.0/
+    league.json            nom, dates, patchs, version de l'arbre et de Path of Building
+    builds/<build>/        guide.json (textes de la page, en anglais) + fichiers .build (leveling/, endgame/)
+src/poe2_builder/          le code : un dossier par sujet
+  cli.py                   commande `poe2`
+  league.py                lecture des leagues
+  paths.py                 emplacement de tous les dossiers
+  pob/                     Path of Building : installation, moteur de calcul, arbre passif
+  builds/                  fichiers .build, import dans PoB, codes de partage
+  site/                    génération des pages ; web/ contient le CSS et le JavaScript
+tests/                     même découpage que src/, avec un build d'exemple dans fixtures/
+docs/                      research.md (connaissances du jeu), design/ (décisions)
+vendor/                    Path of Building (téléchargé, non versionné)
+output/                    pages générées (non versionné)
 ```
+
+### Où aller pour…
+
+| Besoin | Endroit |
+|---|---|
+| Modifier un build ou le texte de sa page | `leagues/<id>/builds/<build>/` |
+| Noter un patch du jeu | `leagues/<id>/league.json` |
+| Changer l'apparence des pages | `src/poe2_builder/site/web/` |
+| Démarrer une nouvelle league | donner une date de fin (`end`) à l'ancienne, créer `leagues/<id>/` avec son `league.json` |

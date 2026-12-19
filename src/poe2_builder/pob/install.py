@@ -1,12 +1,10 @@
-"""Emplacement et version épinglée de Path of Building (cloné dans vendor/, non versionné)."""
+"""Installation de Path of Building dans vendor/ (non versionné), au commit fixé par la league."""
 import subprocess
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
+from ..league import active_league
+from ..paths import POB_DIR
+
 POB_REPO = "https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2.git"
-POB_COMMIT = "2e216b11fc941eb494bbd5ac59c4d72723766a0d"  # 2026-12-18, support 1.0 en cours
-POB_DIR = ROOT / "vendor" / "PathOfBuilding-PoE2"
-POB_SRC = POB_DIR / "src"
 
 
 def _git(*args: str) -> str:
@@ -14,8 +12,9 @@ def _git(*args: str) -> str:
                           capture_output=True, text=True).stdout.strip()
 
 
-def install(commit: str = POB_COMMIT) -> str:
-    """Clone (ou met à jour) PoB au commit demandé. Retourne le commit actif."""
+def install(commit: str | None = None) -> str:
+    """Clone (ou met à jour) PoB au commit demandé, par défaut celui de la league. Retourne le commit actif."""
+    commit = commit or active_league().pob_commit
     if not POB_DIR.exists():
         POB_DIR.parent.mkdir(parents=True, exist_ok=True)
         subprocess.run(["git", "clone", "--filter=blob:none", POB_REPO, str(POB_DIR)], check=True)
