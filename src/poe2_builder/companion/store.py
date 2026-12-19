@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS setting (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 
 class Store:
     def __init__(self, file: Path = DATA / "companion.db"):
+        file = file.resolve()  # PoB change le dossier courant pendant ses calculs
         file.parent.mkdir(parents=True, exist_ok=True)
         self.file = file
         with closing(self._open()) as db, db:
@@ -47,8 +48,13 @@ class Store:
 
     def create(self, league: str, state: dict, what: str) -> int:
         with closing(self._open()) as db, db:
-            id = db.execute("INSERT INTO character (league, name, state) VALUES (?, ?, ?)",
-                            (league, state["name"], json.dumps(state, ensure_ascii=False))).lastrowid
+            # Un numéro ne resert jamais : un build supprimé peut encore être visé par un autre
+            last = db.execute("SELECT max(coalesce((SELECT max(id) FROM character), 0), "
+                              "coalesce((SELECT CAST(value AS INTEGER) FROM setting WHERE key = 'last-id'), 0))").fetchone()[0]
+            id = last + 1
+            db.execute("INSERT OR REPLACE INTO setting VALUES ('last-id', ?)", (str(id),))
+            db.execute("INSERT INTO character (id, league, name, state) VALUES (?, ?, ?, ?)",
+                       (id, league, state["name"], json.dumps(state, ensure_ascii=False)))
             self._note(db, id, what, state)
         return id
 

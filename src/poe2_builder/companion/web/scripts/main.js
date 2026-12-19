@@ -1,15 +1,13 @@
 // Cadre de l'application : entête du personnage, navigation, et distribution des actions.
-const TABS = [["now", "Now"], ["gear", "Gear"], ["character", "Character"], ["campaign", "Campaign"], ["guides", "Guides"], ["settings", "Settings"]];
+const TABS = [["now", "Now"], ["gear", "Gear"], ["character", "Character"], ["campaign", "Campaign"], ["builds", "Builds"], ["settings", "Settings"]];
 
 function frame() {
   const m = app.me, s = m && stage(), l = app.over.league, p = m?.points;
   if (!m) return `<main>${views.welcome.html()}</main>`;
-  const others = app.over.characters;
   return `<a class="skip" href="#main">Skip to the page</a><header class="top me">${m.art ? `<img class="art" src="${ASSETS}/art/${esc(m.art)}" alt="" width="1100" height="1100">` : ""}
-    <div class="intro">${others.length > 1 ? `<label class="switch"><span class="away">Character</span><select id="who">${options(others.map(c => [String(c.id), c.name]), String(m.id))}</select></label>` : ""}
-      <h1>${esc(m.name)}</h1><p class="who">${esc(s.ascendancy ?? "")} ${esc(s.class)}, level ${m.level}</p>
+    <div class="intro"><h1>${esc(m.name)}</h1><p class="who">${esc([s.ascendancy, s.class].filter(Boolean).join(" "))}, level ${m.level}${m.plan ? ", a build you are planning" : ""}</p>
       <p id="zone">${app.live?.scene ? `In ${esc(app.live.scene)}` : ""}</p>
-      <p class="row">${m.level < 100 ? act("level", `I am level ${m.level + 1}`, m.level + 1) : ""}${p.free > 0 ? `<span class="up">${plural(p.free, "passive point")} to spend</span>` : ""}</p>
+      <p class="row">${m.level < 100 && !m.plan ? act("level", `I am level ${m.level + 1}`, m.level + 1) : ""}${p.free > 0 ? `<span class="up">${plural(p.free, "passive point")} to spend</span>` : ""}</p>
       <p class="age">${esc(l.name)}, version ${esc(l.gameVersion)}.${l.late ? " <strong>A game patch came out after Path of Building's data, so some numbers may be out of date.</strong>" : ""}</p></div></header>
     <nav class="stages tabs" aria-label="Pages"><ul>${TABS.map(([id, label]) => `<li><a href="#${id}"${id === app.view ? ' aria-current="page"' : ""}>${label}</a></li>`).join("")}</ul></nav>
     <main id="main" tabindex="-1">${views[app.view].html()}</main>`;
@@ -60,12 +58,12 @@ document.addEventListener("click", e => {
   if (!document.body.hasAttribute("aria-busy")) actions[b.dataset.act](b.dataset.v === undefined ? undefined : JSON.parse(b.dataset.v), b);
 });
 document.addEventListener("submit", e => { e.preventDefault(); if (e.target.dataset.form) actions[e.target.dataset.form](undefined, e.target); });
-document.addEventListener("change", async e => {
-  if (e.target.id !== "who") return;
-  await request("select", { id: +e.target.value });
+async function switchTo(id) {
+  if (id === app.me?.id) return;
+  await request("select", { id });
   app.live = null; items.found = null; items.text = "";
   await refresh(); live.update();
-});
+}
 actions.level = level => change("update", { level }, `Level ${level}. You have a point to spend.`);
 
 document.body.append(details.box);

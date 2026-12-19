@@ -4,7 +4,7 @@ const rewardGain = r => r.points ? `${plural(r.points, "passive point")}` : (r.m
 const live = {
   html() {
     const l = app.live;
-    if (!l) return "";
+    if (!l || app.me.plan) return "";
     if (!l.on) return `<h2>Follow my game</h2><p>The companion can read the game's own log file to see your zone, your level and the passives you take. You confirm every change. It never touches the game, and it skips the chat.</p>
       <p>${l.found ? act("follow", "Follow my game", { on: true }) : `<a class="button" href="#settings">Show where the game is</a>`}</p>`;
     const here = l.here.map(r => `<li><b>${esc(r.who)}</b><small>${esc(rewardGain(r))}${r.turnIn === l.scene ? `, after ${esc(r.area)}` : r.turnIn ? `, handed in at ${esc(r.turnIn)}` : ""}</small></li>`).join("");
@@ -28,7 +28,7 @@ const live = {
 
   // Ne redessine que si quelque chose a changé, pour ne pas fermer un choix en cours
   async update() {
-    if (!app.me || document.hidden) return;
+    if (!app.me || app.me.plan || document.hidden) return;
     try {
       const now = await read("live");
       if (JSON.stringify(now) === JSON.stringify(app.live)) return;
@@ -58,15 +58,15 @@ const gemRow = g => {
 
 const noGear = "<p>Your character wears nothing yet. Paste an item from the game on the Gear page and choose “Wear it”.</p>";
 const gearRow = g => `<li><div class="gear-head"><h3>${esc(g.slot)}</h3><small class="${g.rarity}">${esc(itemName(g))}</small>${effect(g.dps, g.ehp)}</div>
-  <p>Look for ${g.look.slice(0, 4).map(m => `<span class="mod">${esc(m.lines.join(" and "))}</span>`).join(", ")}.</p></li>`;
+  <p>${g.rarity === "UNIQUE" ? "Its modifiers never change, so the gain comes from a good rare. Look" : "Look"} for ${g.look.slice(0, 4).map(m => `<span class="mod">${esc(m.lines.join(" and "))}</span>`).join(", ")}.</p></li>`;
 
 const advice = {
   passives(a) {
     const free = app.me.points.free, t = a.target;
     const head = free > 0 ? `You have ${plural(free, "point")} to spend.` : free < 0 ? `Your tree uses ${plural(-free, "point")} more than your level and rewards give. Check your level and the Campaign page.` : "Your next points, best first.";
-    if (!t) return `<h2>Next passives</h2><p>Follow a guide to get a route through the tree.</p><p><a class="button" href="#guides">Choose a guide</a></p>${this.nearby(a)}`;
+    if (!t) return `<h2>Next passives</h2><p>Aim for a guide or one of your builds to get a route through the tree.</p><p><a class="button" href="#builds">Choose a build</a></p>${this.nearby(a)}`;
     return `<h2>Next passives</h2><p>${head}</p>
-      ${a.route.length ? `<ol class="steps">${a.route.map((s, i) => step(s, i, a.route, free)).join("")}</ol>` : `<p>You have every passive of ${esc(t.label)}. Choose the next stage on the Guides page.</p>`}
+      ${a.route.length ? `<ol class="steps">${a.route.map((s, i) => step(s, i, a.route, free)).join("")}</ol>` : `<p>You have every passive of ${esc(t.label)}. Choose what comes next on the Builds page.</p>`}
       ${a.ascendancy.length ? `<p>Ascendancy passives to take next: ${a.ascendancy.map(n => `<b>${esc(n.name)}</b>`).join(", ")}.</p>` : ""}
       ${a.extra.length ? `<details><summary>${plural(a.extra.length, "passive")} you have that ${esc(t.label)} does not use</summary><p>${a.extra.map(n => esc(n.name)).join(", ")}. Refund them when you need the points.</p></details>` : ""}
       ${this.nearby(a)}`;
@@ -80,7 +80,7 @@ views.now = {
   html: () => {
     const t = app.me.target;
     return `<section id="live" class="live"></section>
-    ${t ? `<section class="aim"><h2>Aiming for ${esc(t.label)}</h2><p id="progress">From ${esc(t.title)}, reached around level ${t.level}.</p>${t.text ? `<p>${esc(t.text)}</p>` : ""}</section>` : ""}
+    ${t ? `<section class="aim"><h2>Aiming for ${esc(t.label)}</h2><p id="progress">${"plan" in t ? `A build of yours, at level ${t.level}.` : `From ${esc(t.title)}, reached around level ${t.level}.`}</p>${t.text ? `<p>${esc(t.text)}</p>` : ""}</section>` : ""}
     <div class="now"><section id="next"><h2>Next passives</h2><p class="loading">Calculating every path</p></section>
       <div><section id="gems"></section><section id="weak"><h2>Gear to replace first</h2><p class="loading">Calculating every slot</p></section></div></div>`;
   },

@@ -15,7 +15,7 @@ from pathlib import Path
 from PIL import Image
 
 from ..league import League
-from ..paths import POB_SRC, VENDOR
+from ..paths import DATA, POB_SRC, VENDOR
 from ..pob import PobEngine
 from ..pob.tree import TreeIndex
 from . import extract
@@ -29,7 +29,7 @@ STYLES = ["tokens", "base", "header", "stages", "numbers", "equipment", "skills"
 SLOT_ICONS = ["amulet", "belt", "body_armour", "boots", "flask", "gloves", "helmet", "ring_left", "ring_right",
               "shield", "weapon", "weapon_swap", "shield_swap"]
 HEADERS = {"rare": "RARE", "unique": "UNIQUE", "magic": "MAGIC", "white": "NORMAL"}  # cadres de titre des objets
-FONTS = VENDOR / "fonts"  # Fontin, la police du jeu : utilisable sur une page, mais pas redistribuable (cf. README)
+FONTS = (VENDOR / "fonts", DATA / "fonts")  # Fontin, la police du jeu : utilisable sur une page, mais pas redistribuable (cf. README)
 FRAMES = {"normal": "PSSkillFrameActive", "notable": "NotableFrameAllocated", "keystone": "KeystoneFrameAllocated",
           "socket": "JewelFrameAllocated"}
 
@@ -53,7 +53,7 @@ def write_assets(assets: Path, eng: PobEngine, tree: TreeIndex) -> IconStore:
             text = f"(() => {{\n{text}\n}})();\n"
         (assets / {"css": "style.css", "js": "app.js"}[ext]).write_text(text, encoding="utf-8")
     shutil.copytree(WEB / "fonts", assets / "fonts", dirs_exist_ok=True)
-    for font in FONTS.glob("*.ttf"):
+    for font in (f for folder in FONTS for f in folder.glob("*.ttf")):
         shutil.copy(font, assets / "fonts" / font.name.lower())
     (assets / "slots").mkdir(exist_ok=True)
     for name, rarity in HEADERS.items():

@@ -44,7 +44,7 @@ def app(tmp_path_factory):
 
 @pytest.fixture
 def id(app):
-    return app.create("Ada", "Druid", "sample")
+    return app.create("Ada", "Druid", {"folder": "sample"})
 
 
 def test_new_character_gets_a_route_it_can_take(app, id):
@@ -162,3 +162,44 @@ def test_server_is_local_only(app, id, tmp_path):
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_planned_build_is_a_target_and_travels_in_a_copy(app, id, tmp_path):
+    stage = {"folder": "sample", "file": app.guides["sample"]["stages"][-1]["file"]}
+    plan = app.create("Later", stage=stage, plan=True)
+    app.update(id, {"guide": {"plan": plan}})
+    advice = app.advice(id)
+    assert advice["target"]["title"] == "Later" and advice["route"]
+    app.update(plan, {"level": 70})  # le conseil suit le build visé
+    assert app.advice(id)["target"]["level"] == 70
+    with pytest.raises(ValueError):
+        app.update(plan, {"guide": {"plan": plan}})
+    before = {c["id"] for c in app.overview()["characters"]}
+    text = app.backup()
+    app.add_backup(text)  # déjà là : rien de plus
+    assert {c["id"] for c in app.overview()["characters"]} == before
+    app.delete(plan)
+    assert app.advice(id)["target"] is None
+    app.add_backup(text)
+    added = [c for c in app.overview()["characters"] if c["id"] not in before]
+    assert {c["name"] for c in added} == {"Later"}
+    with pytest.raises(ValueError):
+        app.add_backup('{"builds": [{"id": 1}]}')
+
+
+def test_unique_keeps_its_modifiers(app, id):
+    text = app.unique("Earthbound, Voltaic Staff")["text"]
+    app.equip(id, "Weapon 1", text)
+    mods = lambda: next(i for i in app.character(id)["stage"]["items"] if i["slot"] == "Weapon 1")["mods"]
+    first = mods()[0]
+    roll = first["rolls"][0]
+    assert first["known"] and roll["min"] < roll["max"]
+    app.reroll(id, "Weapon 1", {"1": [roll["max"]]})
+    assert mods()[0]["rolls"][0]["value"] == roll["max"]
+    with pytest.raises(ValueError):
+        app.reroll(id, "Weapon 1", {"1": [roll["max"] + 1]})
+    assert next(g for g in app.gear(id) if g["slot"] == "Weapon 1")["perfect"]
+    # La copie avancée du jeu donne les plages d'un unique que PoB ne connaît pas
+    found = app.compare(id, "Item Class: Staves\nRarity: Unique\nNot In Pob\nVoltaic Staff\n--------\n{ Unique Modifier }\n90(80-120)% increased Spell Damage")
+    assert found["item"]["mods"][0]["line"] == "90% increased Spell Damage"
+    assert found["item"]["mods"][0]["rolls"] == [{"value": 90, "min": 80, "max": 120}]

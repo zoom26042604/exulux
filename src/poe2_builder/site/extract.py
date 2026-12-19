@@ -8,6 +8,7 @@ from pathlib import Path
 
 from ..builds.build_file import BuildFile
 from ..builds.importer import SLOT_MAP, load_into_engine
+from ..builds.rolls import ROLLS_LUA
 from ..builds.tiers import TIERS_LUA
 from ..paths import POB_SRC
 from ..pob import PobEngine
@@ -18,21 +19,22 @@ STATS = ["CombinedDPS", "TotalDPS", "PoisonDPS", "Life", "EnergyShield", "Mana",
          "FireResistMax", "ColdResistMax", "LightningResistMax", "ChaosResistMax",
          "CritChance", "Speed", "Str", "Dex", "Int", "ReqStr", "ReqDex", "ReqInt"]
 
-_STAGE_LUA = TIERS_LUA + r'''
+_STAGE_LUA = TIERS_LUA + ROLLS_LUA + r'''
 local json = require "dkjson"
 local function arr(t) return setmetatable(t, { __jsontype = "array" }) end
 local out = { items = arr{}, skills = arr{}, nodes = arr{} }
 
 local function lines(list)
   local r = arr{}
-  for _, l in ipairs(list or {}) do r[#r + 1] = l.line end
+  for _, l in ipairs(list or {}) do r[#r + 1] = poe2_shown(l) end
   return r
 end
 local function withTiers(item)
-  local r, tiers = arr{}, poe2_tiers(item, item.explicitModLines or {})
+  local r, tiers, rolls = arr{}, poe2_tiers(item, item.explicitModLines or {}), poe2_rolls(item)
   for i, l in ipairs(item.explicitModLines or {}) do
     local t = tiers[i] or {}
-    r[i] = { line = l.line, affixes = t.mods and arr(t.mods), above = t.above }
+    r[i] = rolls[i]
+    r[i].affixes, r[i].above = t.mods and arr(t.mods), t.above
   end
   return r
 end

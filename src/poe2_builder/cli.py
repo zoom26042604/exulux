@@ -53,6 +53,11 @@ def cmd_site(args: argparse.Namespace) -> None:
         webbrowser.open((out / "index.html").resolve().as_uri())
 
 
+def cmd_app(_: argparse.Namespace) -> None:
+    from .companion.app import run
+    run()
+
+
 def cmd_play(args: argparse.Namespace) -> None:
     from .companion.server import make_server
     from .companion.service import Companion
@@ -140,7 +145,9 @@ def main() -> None:
     s.add_argument("--out", default=OUTPUT / "site")
     s.add_argument("--open", action="store_true", help="ouvre le résultat dans le navigateur")
     s.set_defaults(func=cmd_site)
-    s = sub.add_parser("play", help="ouvre le compagnon : suivi du personnage et conseils")
+    s = sub.add_parser("app", help="ouvre le compagnon dans sa propre fenêtre")
+    s.set_defaults(func=cmd_app)
+    s = sub.add_parser("play", help="ouvre le compagnon dans le navigateur (pour le développer)")
     s.add_argument("--port", type=int, default=8750)
     s.add_argument("--no-open", action="store_true", help="n'ouvre pas le navigateur")
     s.set_defaults(func=cmd_play)

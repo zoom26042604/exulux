@@ -4,7 +4,16 @@ Analyse et génération de builds **Path of Exile 2** (campagne → endgame) en 
 de calcul de [Path of Building PoE2](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2),
 exécuté en headless depuis Python.
 
-## Installation
+## Installer le programme
+
+Lancer `PoE2-Companion-Setup-<version>.exe` : il s'installe sans droits d'administrateur et ajoute un raccourci. Path of Building et les
+guides de la league sont dedans. Windows peut afficher « éditeur inconnu », car le programme n'est pas signé :
+« Informations complémentaires », puis « Exécuter quand même ».
+
+Les personnages et les builds sont dans `%LOCALAPPDATA%\PoE2 Companion`. Une mise à jour ou une désinstallation n'y touche pas. Pour
+changer d'ordinateur : Settings, « Save a copy », puis « Add these builds » sur l'autre.
+
+## Travailler sur le projet
 
 Prérequis : [uv](https://docs.astral.sh/uv/) et git.
 
@@ -17,10 +26,11 @@ uv run poe2 check    # vérifie que le moteur démarre
 ## Le compagnon
 
 ```bash
-uv run poe2 play     # ou double-clic sur companion.cmd
+uv run poe2 app      # dans sa fenêtre
+uv run poe2 play     # dans le navigateur, pour développer
 ```
 
-Une page s'ouvre dans le navigateur, pour suivre un personnage du niveau 1 à l'endgame :
+Il suit un personnage du niveau 1 à l'endgame :
 
 | Page | Ce qu'elle dit |
 |---|---|
@@ -28,13 +38,15 @@ Une page s'ouvre dans le navigateur, pour suivre un personnage du niveau 1 à l'
 | Gear | si un objet copié dans le jeu (Ctrl+C) vaut mieux que l'actuel, et quoi chercher par emplacement |
 | Character | fiche complète, gemmes et arbre modifiables, historique avec retour en arrière, fichier pour le jeu |
 | Campaign | récompenses permanentes obtenues et restantes |
-| Guides | build suivi et étape visée |
-| Settings | niveau, priorité, import d'un code Path of Building, autre personnage |
+| Builds | tous les personnages, les builds préparés, les guides, et de quoi en créer |
+| Settings | niveau, priorité, import d'un code Path of Building, copie de tous les builds |
 
 Les gains sont calculés par Path of Building. Un passif qui dépend d'une situation (ennemi cloué, choqué...) ne compte que si
 elle est cochée dans Settings. « Follow my game » lit le journal du jeu pour proposer les changements de niveau et de passifs ;
-il est désactivé par défaut, ignore le chat et ne touche jamais au jeu. Tout reste sur l'ordinateur, dans `data/companion.db`
-(à copier pour une sauvegarde).
+il est désactivé par défaut, ignore le chat et ne touche jamais au jeu. Tout reste sur l'ordinateur.
+
+Un unique garde toujours les mêmes modificateurs, seules ses valeurs varient. Leurs plages viennent de Path of Building ou, pour un unique
+trop récent, de la copie avancée du jeu (Ctrl+Alt+C).
 
 ## Autres commandes
 
@@ -71,11 +83,22 @@ Penser à écrire le `campaign.json` de la nouvelle league : sans lui, le compag
 
 Les pages figées restent sur l'accueil et ne dépendent plus de Path of Building.
 
+### Publier une version
+
+Monter `version` dans `pyproject.toml`, puis, avec [Inno Setup 6](https://jrsoftware.org/isinfo.php) installé :
+
+```bash
+uv run python packaging/build.py               # output/release/PoE2-Companion-Setup-<version>.exe
+```
+
+À refaire après une mise à jour de Path of Building, un nouveau guide ou une nouvelle league.
+
 ### La police Fontin
 
 Les pages utilisent [Fontin](https://www.exljbris.com/fontin.html), la police du jeu. Sa licence permet de l'utiliser sur une page,
 mais pas de la redistribuer : elle n'est donc pas dans le dépôt. Télécharger la version « PC (TTF) » depuis cette page et mettre
-`Fontin-Regular.ttf`, `Fontin-Bold.ttf` et `Fontin-SmallCaps.ttf` dans `vendor/fonts/`. Sans elle, les pages utilisent Alegreya Sans.
+`Fontin-Regular.ttf`, `Fontin-Bold.ttf` et `Fontin-SmallCaps.ttf` dans `vendor/fonts/`
+(projet) ou `%LOCALAPPDATA%\PoE2 Companion\fonts\` (programme installé). Sans elle, les pages utilisent Alegreya Sans.
 
 Les images des objets et des gemmes viennent de [RePoE](https://repoe-fork.github.io/poe2/), un export des données du jeu. Elles sont
 téléchargées une seule fois, dans `vendor/repoe/`.
@@ -98,10 +121,10 @@ src/poe2_builder/          le code : un dossier par sujet
   builds/                  fichiers .build, import dans PoB, comparaison entre versions, codes de partage
   companion/               compagnon de jeu : conseils, suivi, serveur local ; web/ contient son interface
   site/                    génération des pages ; web/ contient styles/, scripts/ et fonts/
+packaging/                 fabrication du programme et de son installateur
 tests/                     même découpage que src/, avec un build d'exemple dans fixtures/
 docs/                      research.md (connaissances du jeu), design/ (décisions)
 vendor/                    Path of Building (téléchargé, non versionné)
-data/                      personnages suivis et leur historique (non versionné)
 output/                    pages générées (non versionné)
 ```
 

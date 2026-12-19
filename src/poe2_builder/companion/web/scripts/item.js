@@ -41,14 +41,22 @@ const items = {
   },
 };
 
-const slotRow = g => `<li><div class="gear-head"><h3>${esc(g.slot)}</h3><small class="${g.rarity}">${esc(itemName(g))}</small>${effect(g.dps, g.ehp)}</div>
+// Un unique garde toujours les mêmes modificateurs : soit on en trouve un mieux tiré, soit on change d'objet
+const uniqueNote = g => g.rarity !== "UNIQUE" ? "" : `<p class="note">A unique always has the same modifiers. ${g.perfect
+  ? `The best rolls this one can have would give ${[gain(g.perfect.dps, "damage"), gain(g.perfect.ehp, "survival")].filter(Boolean).join(" and ") || "no more damage or survival"}.`
+  : "Its roll ranges are unknown here. Copy it in game with Ctrl+Alt+C to add them."} To go further, replace it with a rare that has:</p>`;
+
+const slotRow = g => `<li><div class="gear-head"><h3>${esc(g.slot)}</h3><small class="${g.rarity}">${esc(itemName(g))}</small>${effect(g.dps, g.ehp)}</div>${uniqueNote(g)}
   <ul class="look">${g.look.map(m => `<li><span class="mod">${esc(m.lines.join(" and "))}</span>${effect(m.dps, m.ehp)}</li>`).join("")}</ul></li>`;
 
 views.gear = {
   html: () => `<section id="check"><h2>Is this item better?</h2>
-      <p>In game, hover an item and press Ctrl+C. Then paste it here.</p>
+      <p class="wide">In game, hover an item and press Ctrl+C, or Ctrl+Alt+C to include the roll ranges. Then paste it here.</p>
       <form data-form="check"><label class="away" for="item-text">Item text</label>
       <textarea id="item-text" rows="5" spellcheck="false" placeholder="Item Class: Gloves">${esc(items.text)}</textarea><p><button class="button">Compare</button></p></form>
+      <form data-form="pick-unique" class="pick"><label for="unique-name">Or try a unique you do not have, with average rolls</label>
+        <p class="row"><input id="unique-name" list="unique-names" autocomplete="off" placeholder="Name of a unique"><button class="button">Try it</button></p>
+        <datalist id="unique-names">${app.over.uniques.map(n => `<option value="${esc(n)}">`).join("")}</datalist></form>
       <div id="item-result" aria-live="polite">${items.result()}</div></section>
     <section><h2>What to look for</h2>
       <p class="wide">Slots where a good find helps you most, first. A good find has the two best prefixes and two best suffixes you can roll at level ${app.me.level}, on the base you wear, with average rolls. The line by each slot compares it with what you wear. The line by each modifier is what it adds on its own to a blank item.</p>
@@ -58,6 +66,13 @@ views.gear = {
     $("item-text").addEventListener("paste", () => setTimeout(() => items.check($("item-text").value)));
     $("item-text").addEventListener("focus", e => e.target.select());
   },
+};
+actions["pick-unique"] = async () => {
+  try {
+    const { text } = await request("unique", { name: $("unique-name").value.trim() });
+    $("item-text").value = text;
+    items.check(text);
+  } catch (e) { say(e.message, true); }
 };
 actions.check = () => items.check($("item-text").value);
 actions.equip = async v => {

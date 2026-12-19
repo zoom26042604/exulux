@@ -7,6 +7,7 @@ import json
 import re
 from concurrent.futures import ThreadPoolExecutor
 from functools import wraps
+from importlib.metadata import version
 from pathlib import Path
 from typing import Any
 
@@ -14,7 +15,7 @@ from ..builds.build_file import BuildFile
 from ..builds.importer import SLOT_MAP, estimate_level, load_into_engine
 from ..builds.share_code import decode_pob_code
 from ..league import League, active_league
-from ..paths import OUTPUT
+from ..paths import SITE
 from ..pob import PobEngine
 from ..pob.tree import TreeIndex
 from ..site import extract
@@ -52,6 +53,7 @@ class Companion:
         self._thread = ThreadPoolExecutor(1)
         self._memo: dict[tuple, Any] = {}
         self._loaded: tuple[str, list[str]] | None = None
+        self._art: dict[str, str | None] = {}
         self._start()
 
     @_in_engine
@@ -64,6 +66,7 @@ class Companion:
         gems = self.advisor.gems()
         self.gem_ids = {(g["name"], g["support"]): g["id"] for g in gems}
         self.gem_names = {g["id"]: g["name"] for g in gems}
+        self.unique_names = self.advisor.uniques()
         self.links, self.starts = self.advisor.links()
         self.sid = {v: k for k, v in self.tree.by_string_id.items()}
 
@@ -100,6 +103,13 @@ class Companion:
     def _target(self, state: dict) -> dict | None:
         """Étape du guide visée : celle choisie, sinon la première qui demande un niveau plus haut."""
         follow = state.get("guide")
+        if follow and "plan" in follow:
+            try:
+                plan = self.store.state(follow["plan"])
+            except LookupError:  # build supprimé depuis
+                return None
+            return {"plan": follow["plan"], "title": plan["name"], "label": plan["name"], "text": "", "auto": False,
+                    "level": plan["level"], "key": self._key(plan)}
         if not follow or follow["folder"] not in self.guides:
             return None
         guide = self.guides[follow["folder"]]
@@ -107,6 +117,11 @@ class Companion:
         chosen = next((s for s in stages if s["file"] == follow.get("stage")), None)
         stage = chosen or next((s for s in stages if level(s) > state["level"]), stages[-1])
         return {"folder": guide["folder"], "title": guide["title"], **stage, "auto": not chosen, "level": level(stage)}
+
+    def _target_build(self, target: dict) -> BuildFile:
+        if "plan" in target:
+            return char.to_build(self.store.state(target["plan"]), self.campaign)
+        return BuildFile.load(self.stage_file(target["folder"], target["file"]))
 
     # --- chargement dans PoB ---------------------------------------------
     def _key(self, state: dict) -> str:
@@ -120,7 +135,8 @@ class Companion:
         return self._loaded[1]
 
     def _remember(self, state: dict, what: str, compute) -> Any:
-        key = (self._key(state), what)
+        target = (state.get("guide") or {}).get("plan")  # le conseil change aussi quand le build visé change
+        key = (self._key(state), what, self._key(self.store.state(target)) if self._target(state) and target else None)
         if key not in self._memo:
             value = compute()
             while len(self._memo) >= MEMORY:
@@ -140,10 +156,23 @@ class Companion:
 
     def _guide_list(self) -> list[dict]:
         page = lambda folder: f"{self.league.id}/{folder}/index.html"
-        return [g | {"page": f"/guides/{page(f)}" if (OUTPUT / "site" / page(f)).exists() else None} for f, g in self.guides.items()]
+        return [g | {"page": f"/guides/{page(f)}" if (SITE / page(f)).exists() else None} for f, g in self.guides.items()]
 
+    def _summary(self, id: int) -> dict:
+        s, target = self.store.state(id), None
+        if follow := s.get("guide"):
+            target = self._target(s)
+        ascendancy = self.tree.ascendancies.get(s["build"]["ascendancy"], (None, None))[1]
+        look = ascendancy or s["class"]
+        if look not in self._art:
+            self._art[look] = write_art(ascendancy or "", s["class"], self.assets, self.icons)
+        return {"id": id, "name": s["name"], "plan": bool(s.get("plan")), "level": s["level"], "class": s["class"], "ascendancy": ascendancy,
+                "art": self._art[look], "aim": target and follow and f"{target['title']}" + ("" if "plan" in target else f", {target['label']}"),
+                "last": self.store.history(id, 1)[0]["at"]}
+
+    @_in_engine
     def overview(self) -> dict:
-        characters = self.store.characters(self.league.id)
+        characters = [self._summary(c["id"]) for c in self.store.characters(self.league.id)]
         current = self.store.get("current")
         if current not in [c["id"] for c in characters]:
             current = characters[0]["id"] if characters else None
@@ -152,7 +181,7 @@ class Companion:
                 "characters": characters, "current": current, "guides": self._guide_list(),
                 "classes": sorted({c for c, _ in self.tree.ascendancies.values()}), "saved": self.saved(),
                 "gems": {"skills": sorted({n for n, s in self.gem_ids if not s}), "supports": sorted({n for n, s in self.gem_ids if s})},
-                "conditions": char.CONDITIONS}
+                "conditions": char.CONDITIONS, "uniques": self.unique_names, "version": version("poe2-builder")}
 
     @_in_engine
     def character(self, id: int) -> dict:
@@ -167,7 +196,7 @@ class Companion:
                     "gems": gem_cards(self.engine, names, self.icons, self.pictures),
                     "art": write_art(data["ascendancy"] or "", data["class"], self.assets, self.icons)}
         return self._remember(state, "character", compute) | {
-            "id": id, "name": state["name"], "level": state["level"], "penalty": state["penalty"], "focus": state["focus"],
+            "id": id, "plan": bool(state.get("plan")), "name": state["name"], "level": state["level"], "penalty": state["penalty"], "focus": state["focus"],
             "conditions": state["conditions"], "points": char.points(state, self.campaign),
             "quests": state["quests"], "rewards": self.campaign.rewards, "skills": self._skill_names(state),
             "attributes": self._attributes(state), "follow": state.get("guide"), "target": self._target(state),
@@ -204,7 +233,7 @@ class Companion:
         taken = {p["id"] for p in state["build"]["passives"] if p["id"] in self.tree.by_string_id}
         wanted: set[int] = set()
         if target:
-            build = BuildFile.load(self.stage_file(target["folder"], target["file"]))
+            build = self._target_build(target)
             ids = [i for i in build.passives if i in self.tree.by_string_id]
             main = [i for i in ids if not i.startswith("Ascendancy")]
             wanted = {self.tree.by_string_id[i] for i in main}
@@ -266,11 +295,19 @@ class Companion:
         found = self.advisor.compare(text.strip(), char.FOCUS[state["focus"]])
         if not found:
             raise ValueError("Path of Building does not recognise this item. Hover it in game, press Ctrl+C and paste everything here.")
+        found["slots"] = [s for s in found["slots"] if s["slot"] in char.SLOTS]  # PoB a aussi des emplacements réservés à certaines classes
         item = found["item"]
         kind = ("unique", item["name"].split(", ")[0]) if item["rarity"] == "UNIQUE" else ("base", item["base"])
         item["art"] = self.pictures.get(*kind)
         item["tooHigh"] = (item.get("level") or 0) > state["level"]
         return found
+
+    @_in_engine
+    def unique(self, name: str) -> dict:
+        """Texte d'un unique connu de PoB, avec des valeurs moyennes."""
+        if not (text := self.advisor.unique(name)):
+            raise ValueError(f"Path of Building does not have a unique called “{name}”. Copy yours in game instead.")
+        return {"text": text}
 
     # --- changements ------------------------------------------------------
     def _change(self, id: int, what: str, edit) -> None:
@@ -297,9 +334,21 @@ class Companion:
         return name
 
     @_in_engine
-    def create(self, name: str, class_name: str = "", guide: str | None = None, source: str | None = None) -> int:
+    def create(self, name: str, class_name: str = "", guide: dict | None = None, source: str | None = None,
+               stage: dict | None = None, copy_of: int | None = None, plan: bool = False) -> int:
+        """Nouveau personnage ou build préparé : d'une classe, d'un personnage enregistré, d'une étape de guide ou d'un autre build."""
         name = self._name(name)
-        if source:
+        if copy_of:
+            state = self.store.state(copy_of) | {"name": name, "guide": None}
+            state["build"]["name"] = name
+        elif stage:
+            build = BuildFile.load(self.stage_file(stage["folder"], stage["file"]))
+            state = char.new(name, self.tree.ascendancies[build.ascendancy][0])
+            state["level"] = self._stage_level(stage["folder"], stage["file"])
+            state["build"] |= {"ascendancy": build.ascendancy} | {k: build.raw.get(k, []) for k in ("passives", "skills", "inventory_slots")}
+            if plan:  # un build préparé suppose la campagne finie ; les choix restent à faire
+                state["quests"] = {r["id"]: True for r in self.campaign.rewards if "options" not in r}
+        elif source:
             if source not in self.saved():
                 raise ValueError("This saved character does not exist.")
             build = BuildFile.load(self.league.builds / source)
@@ -312,16 +361,29 @@ class Companion:
             if class_name not in self.tree.class_int_id:
                 raise ValueError("Choose a class.")
             state = char.new(name, class_name)
-        if guide:
-            if guide not in self.guides:
-                raise ValueError("This guide does not exist in the current league.")
-            state["guide"] = {"folder": guide, "stage": None}
+        state["plan"] = bool(plan)
+        state["guide"] = self._follow(guide)
         self._load(state)
         id = self.store.create(self.league.id, state, "Created")
         self.store.set("current", id)
         if log := self._log():
             self.store.set(f"log:{id}", log.stat().st_size)
         return id
+
+    def _follow(self, v: dict | None, id: int | None = None) -> dict | None:
+        """Vérifie ce qu'on veut viser."""
+        if v is None:
+            return None
+        if isinstance(v, dict) and type(v.get("plan")) is int:
+            if v["plan"] == id:
+                raise ValueError("A build cannot aim for itself.")
+            self.store.state(v["plan"])
+            return {"plan": v["plan"]}
+        if not isinstance(v, dict) or v.get("folder") not in self.guides:
+            raise ValueError("This guide does not exist in the current league.")
+        if v.get("stage"):
+            self.stage_file(v["folder"], v["stage"])
+        return {"folder": v["folder"], "stage": v.get("stage")}
 
     def select(self, id: int) -> None:
         self.store.state(id)
@@ -345,12 +407,8 @@ class Companion:
                     state["focus"] = v
                 elif key == "conditions" and isinstance(v, list) and set(v) <= set(char.CONDITIONS):
                     state["conditions"] = sorted(v)
-                elif key == "guide" and v is None:
-                    state["guide"] = None
-                elif key == "guide" and isinstance(v, dict) and v.get("folder") in self.guides:
-                    if v.get("stage"):
-                        self.stage_file(v["folder"], v["stage"])
-                    state["guide"] = {"folder": v["folder"], "stage": v.get("stage")}
+                elif key == "guide":
+                    state["guide"] = self._follow(v, id)
                 else:
                     raise ValueError(f"This value is not valid: {key}.")
         words = {"name": "Renamed", "level": f"Level {values.get('level')}", "penalty": "Resistance penalty", "focus": "Priority",
@@ -408,6 +466,18 @@ class Companion:
                 raise ValueError("This item does not fit in that slot.")
             what = f"Equipped {found['item']['name']}"
         self._change(id, what, lambda s: char.equip(s, slot, raw))
+
+    @_in_engine
+    def reroll(self, id: int, slot: str, values: dict) -> None:
+        """Change les valeurs des modificateurs d'un objet porté, sans changer les modificateurs."""
+        numbers = {int(i): v for i, v in values.items()}
+        if slot not in char.SLOTS or not all(isinstance(v, list) and all(type(n) in (int, float) for n in v) for v in numbers.values()):
+            raise ValueError("These values cannot be read.")
+        self._load(self.store.state(id))
+        found = self.advisor.reroll(slot, numbers)
+        if "error" in found:
+            raise ValueError(found["error"])
+        self._change(id, f"Changed values on {slot}", lambda s: char.equip(s, slot, found["raw"]))
 
     @_in_engine
     def skills(self, id: int, skills: list[dict]) -> None:
@@ -490,6 +560,32 @@ class Companion:
         if not build["ascendancy"]:
             del build["ascendancy"]
         return re.sub(r'[\\/:*?"<>|]+', "-", state["name"]) + ".build", json.dumps(build, ensure_ascii=False, indent=1)
+
+    def backup(self) -> str:
+        """Tous les personnages et builds de la league, pour les garder ou les mettre sur un autre ordinateur."""
+        return json.dumps({"league": self.league.id, "builds": [
+            {"id": c["id"], "state": self.store.state(c["id"])} for c in self.store.characters(self.league.id)]}, ensure_ascii=False, indent=1)
+
+    @_in_engine
+    def add_backup(self, text: str) -> None:
+        """Ajoute les builds d'une copie. Ceux qui sont déjà là ne changent pas."""
+        try:
+            builds = json.loads(text)["builds"]
+            states = {b["id"]: char.new(self._name(b["state"]["name"]), b["state"]["class"]) | b["state"] for b in builds}
+            for s in states.values():
+                self._load(s)  # rien n'est ajouté si un seul est illisible
+        except Exception:
+            raise ValueError("This is not a copy of your builds, or it is damaged.") from None
+        old = self.store.characters(self.league.id)
+        have = {json.dumps(self.store.state(c["id"]) | {"guide": None}, sort_keys=True): c["id"] for c in old}
+        ids = {}
+        for i, s in states.items():
+            same = have.get(json.dumps(s | {"guide": None}, sort_keys=True))
+            ids[i] = same or self.store.create(self.league.id, s, "Added from a copy")
+        for i, s in states.items():  # les builds visés ont pris un nouveau numéro
+            if ids[i] not in have.values() and "plan" in (s.get("guide") or {}):
+                aim = ids.get(s["guide"]["plan"])
+                self.store.save(ids[i], s | {"guide": aim and {"plan": aim}}, "Added from a copy")
 
     # --- journal du jeu ---------------------------------------------------
     def _log_path(self) -> Path | None:

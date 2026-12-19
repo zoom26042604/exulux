@@ -12,10 +12,10 @@ import time
 import urllib.request
 from pathlib import Path
 
-from ..paths import VENDOR
+from ..paths import DATA, FROZEN, VENDOR
 
 URL = "https://repoe-fork.github.io/poe2/"
-CACHE = VENDOR / "repoe"
+CACHE = (DATA if FROZEN else VENDOR) / "repoe"
 INDEXES = ("base_items.min.json", "uniques.min.json")
 RETRY = 24 * 3600  # un nom absent peut venir d'un patch récent : on relit les index, au plus une fois par jour
 

@@ -3,10 +3,11 @@ from __future__ import annotations
 
 import json
 
+from ..builds.rolls import ROLLS_LUA
 from ..builds.tiers import TIERS_LUA
 from ..pob import PobEngine
 
-_LUA = TIERS_LUA + r'''
+_LUA = TIERS_LUA + ROLLS_LUA + r'''
 local json = require "dkjson"
 local function arr(t) return setmetatable(t or {}, { __jsontype = "array" }) end
 local function finite(x) return type(x) == "number" and x == x and math.abs(x) < 1e300 and x or 0 end
@@ -123,8 +124,8 @@ end
 local function blankText(item, mods)
   local t = { "Rarity: RARE", "Candidate", item.baseName, "Quality: " .. (item.quality or 0) }
   local fixed = {}
-  for _, l in ipairs(item.runeModLines or {}) do fixed[#fixed + 1] = "{rune}" .. l.line end
-  for _, l in ipairs(item.implicitModLines or {}) do fixed[#fixed + 1] = l.line end
+  for _, l in ipairs(item.runeModLines or {}) do fixed[#fixed + 1] = "{rune}" .. poe2_shown(l) end
+  for _, l in ipairs(item.implicitModLines or {}) do fixed[#fixed + 1] = poe2_shown(l) end
   t[#t + 1] = "Implicits: " .. #fixed
   for _, l in ipairs(fixed) do t[#t + 1] = l end
   for _, m in ipairs(mods) do for _, l in ipairs(m.lines) do t[#t + 1] = l end end
@@ -151,6 +152,36 @@ local function reachable(item)
   end
   table.sort(list, function(a, b) return a.id < b.id end)
   return list
+end
+
+-- Le même objet, avec d'autres valeurs sur ses lignes : { [ligne] = { nombres } }
+local function reroll(item, values)
+  local copy = new("Item"):Item(item:BuildRaw())
+  for i, l in ipairs(copy.explicitModLines) do
+    local shown = poe2_shown(l)
+    l.line, l.range = values[i] and poe2_set_rolls(shown, values[i]) or shown, nil
+  end
+  return copy:BuildRaw()
+end
+
+-- Ce qu'apporteraient les meilleures valeurs possibles d'un unique, dont les lignes ne changent pas
+local function perfect(slotName, item, calc, base, weight)
+  local best, varies = {}, false
+  for i, r in ipairs(poe2_rolls(item)) do
+    local low, high, some = {}, {}, false
+    for n, t in ipairs(r.rolls) do
+      low[n], high[n], some = t.min or t.value, t.max or t.value, some or t.min ~= nil and t.min ~= t.max
+    end
+    if some then
+      local function score(v)
+        return gain(base, calc({ repSlotName = slotName, repItem = new("Item"):Item(reroll(item, { [i] = v })) }, false), weight).score
+      end
+      varies, best[i] = true, score(low) > score(high) and low or high
+    end
+  end
+  if not varies then return end
+  local g = gain(base, calc({ repSlotName = slotName, repItem = new("Item"):Item(reroll(item, best)) }, false), weight)
+  return { dps = g.dps, ehp = g.ehp }
 end
 
 -- Une pièce : ce que vaut l'actuelle, ce que vaudrait une trouvaille correcte, et les mods à chercher
@@ -182,6 +213,7 @@ function A.gear(slotName, weight)
   for _, m in ipairs(pick) do for _, l in ipairs(m.lines) do example[#example + 1] = l end end
   local g = gain(base, found, weight)
   return json.encode({ slot = slotName, name = item.title or item.name, base = item.baseName, rarity = item.rarity,
+    perfect = item.rarity == "UNIQUE" and perfect(slotName, item, calc, base, weight) or nil,
     look = look, example = example, dps = g.dps, ehp = g.ehp, score = g.score })
 end
 
@@ -194,13 +226,13 @@ function A.compare(text, weight)
   if not ok or not item or not item.base then return end
   if not text:find("\nQuality: ") then item:NormaliseQuality() end
   local calc, base = build.calcsTab:GetMiscCalculator()
-  local tiers, mods, fixed, slots = poe2_tiers(item, item.explicitModLines or {}), arr(), arr(), arr()
-  for i, l in ipairs(item.explicitModLines or {}) do
+  local tiers, mods, fixed, slots = poe2_tiers(item, item.explicitModLines or {}), arr(poe2_rolls(item)), arr(), arr()
+  for i, m in ipairs(mods) do
     local t = tiers[i] or {}
-    mods[i] = { line = l.line, affixes = t.mods and arr(t.mods), above = t.above }
+    m.affixes, m.above = t.mods and arr(t.mods), t.above
   end
   for _, list in ipairs({ item.runeModLines or {}, item.implicitModLines or {} }) do
-    for _, l in ipairs(list) do fixed[#fixed + 1] = l.line end
+    for _, l in ipairs(list) do fixed[#fixed + 1] = poe2_shown(l) end
   end
   local names = {}
   for name, slot in pairs(build.itemsTab.slots) do
@@ -273,6 +305,46 @@ function A.tree()
   return json.encode({ links = links, starts = starts })
 end
 
+-- Change les valeurs de l'objet porté. Un unique ne sort pas de ses plages. Renvoie son nouveau texte, ou une erreur
+function A.reroll(slotName, values)
+  values = json.decode(values)
+  local slot = build.itemsTab.slots[slotName]
+  local item = slot and build.itemsTab.items[slot.selItemId]
+  if not item then return json.encode({ error = "This slot is empty." }) end
+  local wanted = {}
+  for i, r in ipairs(poe2_rolls(item)) do
+    local v = values[i] or {}
+    for n, t in ipairs(r.rolls) do
+      v[n] = v[n] or t.value
+      if item.rarity == "UNIQUE" and r.known and v[n] ~= t.value and (not t.min or v[n] < t.min or v[n] > t.max) then
+        return json.encode({ error = t.min and ("“" .. r.line .. "” rolls from " .. t.min .. " to " .. t.max .. ".")
+          or ("“" .. r.line .. "” never changes on this unique.") })
+      end
+    end
+    wanted[i] = v
+  end
+  return json.encode({ raw = reroll(item, wanted) })
+end
+
+-- Uniques connus de PoB, et texte de l'un d'eux avec des valeurs moyennes
+function A.uniques()
+  local out = arr()
+  for name, item in pairs(main.uniqueDB.list) do if item.base then out[#out + 1] = name end end
+  table.sort(out)
+  return json.encode(out)
+end
+function A.unique(name)
+  local item = main.uniqueDB.list[name]
+  if not item then return end
+  local t = { "Rarity: UNIQUE", item.title, item.baseName }
+  local fixed, mods = {}, {}
+  for _, l in ipairs(item.implicitModLines) do if item:CheckModLineVariant(l) then fixed[#fixed + 1] = poe2_shown(l) end end
+  for _, l in ipairs(item.explicitModLines) do if item:CheckModLineVariant(l) then mods[#mods + 1] = poe2_shown(l) end end
+  t[#t + 1] = "Implicits: " .. #fixed
+  for _, list in ipairs({ fixed, mods }) do for _, l in ipairs(list) do t[#t + 1] = l end end
+  return json.encode(table.concat(t, "\n"))
+end
+
 function A.gems()
   local out = arr()
   for _, gem in pairs(build.data.gems) do
@@ -317,6 +389,17 @@ class Advisor:
 
     def compare(self, text: str, weight: float) -> dict | None:
         return self._call("compare", text.replace("\r\n", "\n"), weight)
+
+    def reroll(self, slot: str, values: dict[int, list[float]]) -> dict:
+        """Change les valeurs de l'objet porté : {"raw": texte} ou {"error": raison}."""
+        top = max(values, default=0)
+        return self._call("reroll", slot, json.dumps([values.get(i, []) for i in range(1, top + 1)]))
+
+    def uniques(self) -> list[str]:
+        return self._call("uniques")
+
+    def unique(self, name: str) -> str | None:
+        return self._call("unique", name)
 
     def export(self) -> dict:
         return self._call("export")

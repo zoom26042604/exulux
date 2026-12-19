@@ -1,6 +1,8 @@
 """État d'un personnage suivi, et les opérations dessus (sans PoB).
 
-état = {name, level, class, penalty, focus, conditions, quests, guide: {folder, stage}, build}
+état = {name, level, class, penalty, focus, conditions, quests, guide, build, plan?}
+`guide` : ce qu'on vise, {folder, stage} (étape d'un guide) ou {plan} (build préparé dans le compagnon).
+`plan` : vrai pour un build préparé, faux pour un personnage joué.
 `build` a la forme d'un fichier .build ; un objet peut y porter `raw`, son texte complet.
 """
 from __future__ import annotations

@@ -21,13 +21,12 @@
   legend { padding: 0; }
   summary { cursor: pointer; padding: .5rem 0; color: var(--gold-bright); }
 
-  h1, h2, .me .intro, .switch { overflow-wrap: anywhere; min-width: 0; }
+  h1, h2, .me .intro { overflow-wrap: anywhere; min-width: 0; }
 
   /* Entête plus basse que celle des guides : on vient pour les conseils */
   .top.me { min-height: 15.5rem; padding-block: var(--gap-3); align-items: end; }
   .me .art { top: -9.5rem; }
   .me .intro { gap: .5rem; }
-  .me .switch { align-self: start; }
   @media (max-width: 60rem) { .top.me { padding-top: min(11rem, 40vw); } }
 
   main > section > h2 { margin-bottom: var(--gap-2); }
@@ -48,6 +47,7 @@
 
   .now { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: var(--gap-5); align-items: start; }
   .now > div { display: grid; gap: var(--gap-5); }
+  #gems:empty { display: none; }
   .now section > h2 { margin-bottom: var(--gap-1); }
   .now details { margin-top: var(--gap-2); }
   .steps { display: grid; gap: var(--gap-2); }
@@ -114,6 +114,27 @@
   .acts .done b { color: var(--text-soft); }
   .acts .done:not(:has([type="radio"])) .reward { color: var(--text-soft); }
   .acts fieldset label { margin-top: .25rem; }
+
+  /* Un bandeau d'illustration par build, comme l'écran de choix du personnage */
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); gap: var(--gap-3); }
+  .tile { display: grid; align-content: start; gap: .25rem; min-width: 0; }
+  .tile > button { position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: end; width: 100%; min-height: 13rem; padding: var(--gap-2); background: var(--ground-deep); }
+  .tile img { position: absolute; z-index: -1; inset: -35% 0 auto; width: 100%; height: auto; mask: linear-gradient(#000 45%, transparent 82%); }
+  .tile button > span { display: grid; min-width: 0; line-height: 1.3; overflow-wrap: anywhere; text-shadow: 0 0 .5rem #000; }
+  .tile b { font: 400 var(--xl)/1.15 var(--display); }
+  .tile .who { font-size: var(--m); }
+  .tile button:hover b, .tile.open b { color: var(--gold-bright); }
+  .tile.open > button { outline: 2px solid var(--gold); }
+
+  .pick { margin-top: var(--gap-3); display: grid; gap: var(--gap-1); }
+  .pick input { width: min(24rem, 100%); }
+  .note { margin-bottom: .5rem; }
+  .note + .look { margin-top: 0; }
+  .rolls { display: grid; gap: var(--gap-2); margin-top: var(--gap-2); padding: var(--gap-3); background: var(--ground-deep); }
+  .rolls ul { display: grid; gap: .375rem; }
+  .rolls .text { color: var(--magic); }
+  .rolls li small { display: block; }
+  .rolls input { width: 5.5rem; min-height: 2.25rem; padding: .25rem .5rem; background: var(--panel-high); }
 
   .guides { display: grid; gap: var(--gap-4); max-width: 46rem; }
   .guides li { display: grid; gap: var(--gap-1); }

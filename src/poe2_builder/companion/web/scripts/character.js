@@ -11,6 +11,43 @@ const gemEditor = {
     supports: [...li.querySelectorAll("[data-support]")].map(i => i.value.trim()).filter(Boolean) })).filter(s => s.name),
 };
 
+// Valeurs d'un objet porté. Les modificateurs d'un unique sont fixes : seuls les nombres qui varient se changent.
+const rollEditor = {
+  open: false,
+  html() {
+    const it = equipment.find(equipment.chosen);
+    if (!it) return "";
+    const unique = it.rarity === "UNIQUE", unknown = unique && it.mods.some(m => !m.known);
+    const field = (m, i) => {
+      if (!m.rolls.length || unique && m.known && !m.rolls.some(r => r.min !== undefined)) return `<li><span class="text">${esc(m.line)}</span><small>never changes</small></li>`;
+      let n = 0;
+      const parts = m.line.split(/(-?\d[\d.]*)/).map((part, k) => {
+        if (k % 2 === 0) return esc(part);
+        const r = m.rolls[n], locked = unique && m.known && r?.min === undefined, html = locked || !r ? esc(part)
+          : `<input type="number" step="any" value="${r.value}" data-line="${i + 1}" data-n="${n}" aria-label="${esc(m.line)}"${r.min !== undefined && unique ? ` min="${r.min}" max="${r.max}"` : ""}>`;
+        n++;
+        return html;
+      });
+      const ranges = m.rolls.filter(r => r.min !== undefined).map(r => `${r.min} to ${r.max}`);
+      return `<li><span class="text">${parts.join("")}</span>${unique && ranges.length ? `<small>${ranges.join(", ")}</small>` : ""}</li>`;
+    };
+    return `<form data-form="reroll" class="rolls"><h3 class="${it.rarity}">Values of ${esc(itemName(it))}</h3>
+      <p class="hint">${unique ? "A unique always has the same modifiers. Only these numbers change from one to another." : "To change the modifiers themselves, paste the new item on the Gear page."}${
+        unknown ? " Path of Building does not know the ranges of some lines. Copy the item in game with Ctrl+Alt+C to add them." : ""}</p>
+      <ul>${it.mods.map(field).join("")}</ul><p class="row"><button class="button">Save values</button>${act("edit-rolls", "Cancel", false, "link")}</p></form>`;
+  },
+};
+actions["edit-rolls"] = open => { rollEditor.open = open; $("rolls").innerHTML = open ? rollEditor.html() : ""; $("rolls").querySelector("input")?.focus(); };
+actions.reroll = async (_, form) => {
+  const values = {};
+  for (const i of form.querySelectorAll("[data-line]")) (values[i.dataset.line] ??= [])[+i.dataset.n] = +i.value;
+  // Les nombres fixes d'une ligne sont renvoyés tels quels
+  const mods = equipment.find(equipment.chosen).mods;
+  for (const [line, v] of Object.entries(values)) mods[line - 1].rolls.forEach((r, n) => { v[n] ??= r.value; });
+  rollEditor.open = false;
+  await change("reroll", { slot: equipment.chosen, values }, "Values saved");
+};
+
 state.nodeActions = id => {
   if (app.view !== "character" || T.nodes[id][5] && T.nodes[id][5] !== stage().ascendancy) return "";
   const choice = app.me.attributes[id];
@@ -27,7 +64,8 @@ views.character = {
       <ol class="history">${app.me.history.map((h, i) => `<li><time>${esc(h.at)}</time><span>${esc(h.what)}<small>Level ${h.level}</small></span>${i ? act("restore", "Go back to this", { entry: h.id }, "link") : "<small>Now</small>"}</li>`).join("")}</ol></section>`,
   show(keep) {
     numbers.show(); equipment.show();
-    $("gear-note").insertAdjacentHTML("afterend", `<p class="row"><a class="button" href="#gear">Change an item</a>${act("take-off", "Take off the selected item", undefined, "link")}</p>`);
+    $("gear-note").insertAdjacentHTML("afterend", `<p class="row"><a class="button" href="#gear">Change item</a>${act("edit-rolls", "Edit its values", true, "link")}${act("take-off", "Take it off", undefined, "link")}</p><div id="rolls"></div>`);
+    $("gear").addEventListener("click", () => rollEditor.open && actions["edit-rolls"](true));
     if (!gemEditor.open) { skills.show(); $("skill-list").insertAdjacentHTML("afterend", `<p class="after">${act("edit-gems", "Edit gems", true)}</p>`); }
     tree.show(keep);
     document.querySelector(".tree-hint").textContent = "Drag to move. Click the tree, then scroll to zoom. Gold is taken, green is suggested next.";

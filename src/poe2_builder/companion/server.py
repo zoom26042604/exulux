@@ -9,16 +9,19 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 
-from ..paths import OUTPUT
+from ..paths import SITE
 from .service import Companion
 
 WEB = Path(__file__).parent / "web"
 SHARED = Path(__file__).parents[1] / "site" / "web" / "scripts"
 # Blocs communs avec les pages de guide, puis ceux du compagnon. main.js démarre l'application.
 SHARED_SCRIPTS = ["core", "details", "numbers", "equipment", "skills", "tree"]
-SCRIPTS = ["api", "now", "character", "item", "campaign", "guides", "settings", "main"]
+SCRIPTS = ["api", "now", "character", "item", "campaign", "builds", "settings", "main"]
 STYLES = ["app"]
-MAX_BODY = 2_000_000
+MAX_BODY = 20_000_000
+# Ajouté aux pages de guide : retour au compagnon, et liens extérieurs dans le vrai navigateur
+GUIDE_EXTRA = b"""<a href="/#builds" style="position:fixed;right:1rem;bottom:1rem;z-index:20;padding:.6rem 1rem;background:var(--gold);color:var(--ground-deep);text-decoration:none">Back to the companion</a>
+<script>for (const a of document.querySelectorAll('a[href^="http"]')) { a.target = "_blank"; a.rel = "noopener"; }</script>"""
 mimetypes.add_type("image/webp", ".webp")
 mimetypes.add_type("font/woff2", ".woff2")
 mimetypes.add_type("text/javascript", ".js")  # le registre de Windows peut dire autre chose
@@ -31,7 +34,8 @@ GET = {
     "live": lambda app, id: app.live(id),
 }
 POST = {
-    "create": lambda app, id, d: {"id": app.create(d.get("name"), d.get("class", ""), d.get("guide"), d.get("from"))},
+    "create": lambda app, id, d: {"id": app.create(
+        d.get("name"), d.get("class", ""), d.get("guide"), d.get("from"), d.get("stage"), d.get("copy"), bool(d.get("plan")))},
     "select": lambda app, id, d: app.select(id),
     "delete": lambda app, id, d: app.delete(id),
     "update": lambda app, id, d: app.update(id, d),
@@ -41,9 +45,12 @@ POST = {
     "attribute": lambda app, id, d: app.attribute(id, d["node"], d["attribute"]),
     "compare": lambda app, id, d: app.compare(id, d["text"]),
     "equip": lambda app, id, d: app.equip(id, d["slot"], d.get("text")),
+    "unique": lambda app, id, d: app.unique(d["name"]),
+    "reroll": lambda app, id, d: app.reroll(id, d["slot"], d["values"]),
     "skills": lambda app, id, d: app.skills(id, d["skills"]),
     "import": lambda app, id, d: app.import_build(id, d["text"]),
     "restore": lambda app, id, d: app.restore(id, d["entry"]),
+    "add-backup": lambda app, id, d: app.add_backup(d["text"]),
     "log": lambda app, id, d: app.set_log(d["on"], d.get("path")),
     "apply-log": lambda app, id, d: app.apply_log(id, d["end"], d["accept"], d.get("attributes", {}), d.get("rewards", [])),
 }
@@ -113,6 +120,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, bundle()[path[1:]].encode(), f"{mimetypes.guess_type(path)[0]}; charset=utf-8")
         if path == "/app/files/character.build":
             return self._download(lambda: self.app.export(id))
+        if path == "/app/files/builds.json":
+            return self._download(lambda: ("poe2-companion-builds.json", self.app.backup()))
         if path == "/app/files/target.build":
             return self._download(lambda: self._target(query))
         for prefix, root in (("/assets/", self.app.assets), ("/guides/", self.guides)):
@@ -156,13 +165,17 @@ class Handler(BaseHTTPRequestHandler):
         file = (root / name).resolve()
         if file.is_dir():
             file /= "index.html"
+        if not file.is_file() and file.parent.name == "fonts":  # police du joueur, absente des guides installés
+            root = self.app.assets.resolve()
+            file = root / "fonts" / file.name
         if not file.is_relative_to(root) or not file.is_file():
             return self._json(404, {"error": "Unknown page."})
         kind = mimetypes.guess_type(file.name)[0] or "application/octet-stream"
-        self._send(200, file.read_bytes(), kind + ("; charset=utf-8" if kind.startswith("text/") else ""))
+        extra = GUIDE_EXTRA if root == self.guides.resolve() and file.suffix == ".html" else b""
+        self._send(200, file.read_bytes() + extra, kind + ("; charset=utf-8" if kind.startswith("text/") else ""))
 
 
-def make_server(app: Companion, port: int, guides: Path = OUTPUT / "site") -> ThreadingHTTPServer:
+def make_server(app: Companion, port: int, guides: Path = SITE) -> ThreadingHTTPServer:
     handler = type("CompanionHandler", (Handler,), {"app": app, "guides": guides})
     server = ThreadingHTTPServer(("127.0.0.1", port), handler)
     server.daemon_threads = True
