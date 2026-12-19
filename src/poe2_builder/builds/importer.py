@@ -1,6 +1,7 @@
 """Charge un BuildFile dans le moteur Path of Building (arbre, gemmes, équipement, contexte)."""
 from __future__ import annotations
 
+import re
 from xml.sax.saxutils import quoteattr
 
 from ..pob.engine import PobEngine
@@ -91,7 +92,7 @@ def to_pob_xml(b: BuildFile, tree: TreeIndex, level: int = 90) -> tuple[str, lis
 _EQUIP_LUA = r'''
 return function(slotName, text, uniqueName)
   local item
-  if uniqueName then
+  if uniqueName and not text then
     local found
     for name, it in pairs(main.uniqueDB.list) do
       if name == uniqueName or name:sub(1, #uniqueName + 2) == uniqueName .. ", " then found = it break end
@@ -102,7 +103,7 @@ return function(slotName, text, uniqueName)
     item = new("Item"):Item(text)
     if not item.base then return "base inconnue: " .. (text:match("\n([^\n]+)\n") or text) end
   end
-  item:NormaliseQuality()
+  if not (text and text:find("\nQuality: ")) then item:NormaliseQuality() end -- qualité connue : on la garde
   build.itemsTab:AddItem(item, true)
   local slot = build.itemsTab.slots[slotName]
   if not slot then return "slot inconnu: " .. slotName end
@@ -116,12 +117,23 @@ end
 
 
 def _item_text(entry: dict) -> str:
-    lines = entry["additional_text"].split("\n")
-    base = lines[0].strip()
-    mods = [l.split(". ", 1)[1] if l[:1].isdigit() and ". " in l else l for l in lines[1:]]
-    rarity = "RARE" if len(mods) > 2 else "MAGIC" if mods else "NORMAL"
-    head = [f"Rarity: {rarity}", "Imported Item", base] if rarity == "RARE" else [f"Rarity: {rarity}", base]
-    return "\n".join(head + mods)
+    """Texte d'objet pour PoB : base, puis mods numérotés.
+
+    Les lignes sans numéro (`Name: …`, `Quality: 11`, `Implicits: 1`) décrivent un objet réel.
+    """
+    base, *lines = [l.strip() for l in entry["additional_text"].split("\n")]
+    name, mods, count = entry.get("unique_name"), [], 0
+    for l in lines:
+        if l.startswith("Name: "):
+            name = l[6:]
+        elif m := re.match(r"\d+\. (.+)", l):
+            mods.append(m[1])
+            count += 1
+        else:
+            mods.append(l)
+    rarity = "UNIQUE" if entry.get("unique_name") else "RARE" if count > 2 else "MAGIC" if count else "NORMAL"
+    titled = rarity in ("UNIQUE", "RARE")
+    return "\n".join([f"Rarity: {rarity}", *([name or "Imported Item"] if titled else []), base, *mods])
 
 
 # Aligne la campagne (pénalité de résistance, récompenses de quête) et les gemmes sur le
@@ -147,6 +159,23 @@ for _, group in ipairs(build.skillsTab.socketGroupList) do
     end
   end
   build.skillsTab:ProcessSocketGroup(group)
+end
+'''
+
+# Personnage réel : ses récompenses remplacent celles que PoB déduit du niveau. Elles passent par
+# les mods libres de PoB, car sa liste de quêtes peut être en retard sur le jeu.
+_CHARACTER_LUA = r'''
+return function(penalty, rewards)
+  local input = build.configTab.input
+  for _, quest in ipairs(data.questRewards) do
+    if quest.useConfig then
+      input["quest" .. quest.Description .. quest.Area .. quest.Info] = quest.Options and "None" or false
+    end
+  end
+  if penalty then input.resistancePenalty = penalty end
+  input.customMods = rewards
+  build.configTab:BuildModList()
+  build.buildFlag = true
 end
 '''
 
@@ -209,12 +238,16 @@ def _choose_attributes(eng: PobEngine, b: BuildFile, tree: TreeIndex) -> list[st
 
 
 def load_into_engine(eng: PobEngine, b: BuildFile, tree: TreeIndex, level: int | None = None) -> list[str]:
-    """Charge le build dans PoB. Sans `level`, il est estimé d'après les passifs alloués."""
+    """Charge le build dans PoB. Sans `level` : celui du personnage, sinon estimé d'après les passifs."""
+    if level is None and b.character:
+        level = b.character["level"]
     if level is None:
         level = estimate_level(eng, b, tree)
     xml, warnings = to_pob_xml(b, tree, level)
     eng.load_xml(xml, b.name)
     eng.run(_CONTEXT_LUA)
+    if b.character:
+        eng.run(_CHARACTER_LUA)(b.character.get("resistancePenalty"), "\n".join(b.character.get("questRewards", [])))
     known_gem = eng.run("return function(id) return build.data.gemsByGameId[id] ~= nil end")
     for skill in b.skills:
         if _active(skill, level):
@@ -228,7 +261,7 @@ def load_into_engine(eng: PobEngine, b: BuildFile, tree: TreeIndex, level: int |
         if not slot:
             warnings.append(f"Slot non géré : {entry['inventory_id']}#{entry.get('slot_x')}")
             continue
-        text = None if entry.get("unique_name") else _item_text(entry)
+        text = _item_text(entry) if entry.get("additional_text") else None
         err = equip(slot, text, entry.get("unique_name"))
         if err:
             warnings.append(f"{slot}: {err}")

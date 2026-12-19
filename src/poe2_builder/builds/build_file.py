@@ -6,6 +6,9 @@ Format source (JSON) :
   passives[]        : {id: stringId du nœud, weapon_set?, additional_text?}
   skills[]          : {id: gameId de la gemme, support_skills[], level_interval?}
   inventory_slots[] : {inventory_id, slot_x, unique_name? | additional_text (base + mods)}
+
+Pour un personnage réel, `<nom>.character.json` à côté du `.build` donne ce que ce format ne
+contient pas : {"level", "resistancePenalty", "questRewards": [lignes de mod obtenues]}.
 """
 from __future__ import annotations
 
@@ -54,10 +57,12 @@ class BuildFile:
     skills: list[dict]
     items: list[dict]
     raw: dict = field(repr=False, default_factory=dict)
+    character: dict | None = None  # situation réelle du personnage, si elle est connue
 
     @classmethod
     def load(cls, path: str | Path) -> "BuildFile":
         d = json.loads(Path(path).read_text(encoding="utf-8"))
+        character = Path(path).with_suffix(".character.json")
         passives = {p["id"]: p for p in reversed(_allocated(d.get("passives", [])))}
         choices = {i: _ATTRIBUTE_TEXT.search(p.get("additional_text") or "") for i, p in passives.items()}
         return cls(
@@ -71,4 +76,5 @@ class BuildFile:
             skills=d.get("skills", []),
             items=d.get("inventory_slots", []),
             raw=d,
+            character=json.loads(character.read_text(encoding="utf-8")) if character.exists() else None,
         )

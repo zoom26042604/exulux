@@ -50,17 +50,26 @@ def layer(path: Path, index: int) -> Image.Image:
 class IconStore:
     """Écrit chaque icône demandée une seule fois et renvoie son nom de fichier."""
 
-    def __init__(self, out: Path, sources: dict[str, tuple[Path, int]]):
+    def __init__(self, out: Path, sources: dict[str, tuple[Path, int | list[int]]]):
         self.out, self.sources = out, sources
         self.names: dict[str, str] = {}
         out.mkdir(parents=True, exist_ok=True)
+
+    def image(self, name: str) -> Image.Image | None:
+        """Image d'origine. Une source est un n° d'image, ou [x, y, largeur, hauteur, n°]."""
+        if name not in self.sources:
+            return None
+        path, where = self.sources[name]
+        if isinstance(where, int):
+            return layer(path, where)
+        x, y, w, h, index = where
+        return layer(path, index).crop((x, y, x + w, y + h))
 
     def get(self, icon: str | None) -> str | None:
         if not icon or icon not in self.sources:
             return None
         if icon not in self.names:
-            path, index = self.sources[icon]
             name = f"{len(self.names)}.webp"
-            layer(path, index).save(self.out / name, quality=88)
+            self.image(icon).save(self.out / name, quality=88)
             self.names[icon] = name
         return self.names[icon]

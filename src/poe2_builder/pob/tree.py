@@ -10,7 +10,10 @@ class TreeIndex:
 
     def __init__(self, version: str | None = None):
         self.version = version or active_league().tree_version
-        t = json.loads((POB_SRC / "TreeData" / self.version / "tree.json").read_text(encoding="utf-8"))
+        file = POB_SRC / "TreeData" / self.version / "tree.json"
+        if not file.exists():
+            raise RuntimeError(f"Cette version de PoB n'a pas l'arbre {self.version}.")
+        t = json.loads(file.read_text(encoding="utf-8"))
         self.by_string_id = {n["stringId"]: int(k) for k, n in t["nodes"].items() if "stringId" in n}
         self.nodes = t["nodes"]
         self.ascendancies: dict[str, tuple[str, str]] = {}  # "Druid1" -> ("Druid", "Oracle")

@@ -1,0 +1,20 @@
+@layer components {
+  .overview { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: var(--gap-3) var(--gap-5); }
+  .overview > div:first-child { display: grid; gap: var(--gap-2); max-width: 42rem; align-content: start; }
+  .overview > div:first-child p { font-size: 1.125rem; line-height: 1.6; }
+  .verdict { display: grid; gap: var(--gap-3); align-content: start; }
+  .verdict ul { display: grid; gap: .25rem; margin-top: .25rem; }
+  .verdict .good h3 { color: var(--up); }
+  .verdict .bad h3 { color: var(--down); }
+  .rotation { list-style: decimal; padding-left: 1.75rem; display: grid; gap: var(--gap-2); max-width: 46rem; font-size: 1.125rem; }
+  .rotation li { padding-left: .5rem; }
+  .rotation li::marker { color: var(--gold); font-family: var(--display); font-size: 1.375rem; }
+  .quests { columns: 18rem; column-gap: var(--gap-4); }
+  .quests > div { break-inside: avoid; margin-bottom: var(--gap-3); }
+  .quests h3 { color: var(--gold); margin-bottom: var(--gap-1); }
+  .quests dl { display: grid; gap: var(--gap-1); }
+  .quests dt, .quests dd { line-height: 1.35; }
+  .quests dd { color: var(--text-soft); font-size: var(--s); }
+  .quests dd strong { color: var(--up); font-weight: 600; }
+  @media (max-width: 60rem) { .overview { grid-template-columns: minmax(0, 1fr); } }
+}

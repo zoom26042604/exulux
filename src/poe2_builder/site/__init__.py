@@ -1,4 +1,4 @@
 """Génération des pages de guide statiques (une page par build, ouvrable sans serveur)."""
-from .generate import generate
+from .generate import archive, generate
 
-__all__ = ["generate"]
+__all__ = ["archive", "generate"]

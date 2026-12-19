@@ -1,0 +1,34 @@
+import json
+
+from poe2_builder.site import art
+
+
+def item(name, cls, file):
+    return {"name": name, "item_class": cls, "is_alternate_art": False, "visual_identity": {"dds_file": file}}
+
+
+def test_art_is_downloaded_once_and_missing_names_are_accepted(tmp_path, monkeypatch):
+    files = {
+        "base_items.min.json": json.dumps({"a": item("Iron Ring", "Ring", "Art/Ring.dds"),
+                                           "b": item("Heft", "Support Skill Gem", "Art/Heft.dds"),
+                                           "c": item("Blank", "Active Skill Gem", "Art/BlankGem.dds")}).encode(),
+        "uniques.min.json": json.dumps({"x": item("Blackheart", "Ring", "Art/Blackheart.dds")}).encode(),
+        "Art/Ring.webp": b"ring", "Art/Heft.webp": b"heft", "Art/Blackheart.webp": b"heart",
+    }
+    asked = []
+
+    def fake(path):
+        asked.append(path)
+        return files[path]
+
+    monkeypatch.setattr(art, "download", fake)
+    for _ in range(2):
+        g = art.GameArt(tmp_path / "out", tmp_path / "cache")
+        assert (g.out / g.get("base", "Iron Ring")).read_bytes() == b"ring"
+        assert g.get("unique", "Blackheart") and g.get("support", "Heft")
+        assert g.get("gem", "Blank") is None and g.get("base", "Unknown") is None
+    assert len(asked) == len(files)
+
+
+def test_page_survives_without_network(tmp_path):
+    assert art.GameArt(tmp_path / "out", tmp_path / "cache").get("base", "Iron Ring") is None

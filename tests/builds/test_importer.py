@@ -91,3 +91,28 @@ def test_gem_text():
 def test_unknown_gem_is_reported(engine, tree):
     warnings = load_into_engine(engine, BuildFile.load(LATE), tree)
     assert any("SupportGemImaginary" in w for w in warnings)
+
+
+def test_real_character_uses_its_own_level_and_rewards(engine, tree, tmp_path):
+    f = tmp_path / "me.build"
+    f.write_text(LATE.read_text(encoding="utf-8"), encoding="utf-8")
+    load_into_engine(engine, BuildFile.load(f), tree, level=59)
+    guessed = engine.stats(["Spirit", "FireResist"])
+    character = {"level": 59, "resistancePenalty": -50, "questRewards": ["+7 to Spirit"]}
+    (tmp_path / "me.character.json").write_text(json.dumps(character), encoding="utf-8")
+    load_into_engine(engine, BuildFile.load(f), tree)
+    assert engine.info()["level"] == 59
+    assert engine.stats(["Spirit"])["Spirit"] == guessed["Spirit"] - 60 + 7  # les récompenses devinées sont retirées
+
+
+def test_unique_unknown_to_pob_is_read_from_its_text(engine, tree, tmp_path):
+    d = json.loads(LATE.read_text(encoding="utf-8"))
+    d["inventory_slots"] = [{"inventory_id": "Helm1", "slot_x": 0, "unique_name": "Imaginary Crown",
+                             "additional_text": "Heavy Crown\nQuality: 0\nImplicits: 0\n1. +28 to Armour\n2. 17% increased Armour and Energy Shield"}]
+    f = tmp_path / "u.build"
+    f.write_text(json.dumps(d), encoding="utf-8")
+    warnings = load_into_engine(engine, BuildFile.load(f), tree)
+    assert not [w for w in warnings if "introuvable" in w]
+    item = engine.run("local i = build.itemsTab.items[build.itemsTab.slots.Helmet.selItemId] "
+                      "return i.title .. '|' .. i.rarity .. '|' .. i.armourData.Armour")
+    assert item == "Imaginary Crown|UNIQUE|146"  # (97 + 28) x 1,17, comme en jeu : qualité laissée à 0

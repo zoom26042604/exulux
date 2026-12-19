@@ -1,0 +1,22 @@
+@layer components {
+  .stage-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--gap-1) var(--gap-4); align-items: end; margin-bottom: var(--gap-3); }
+  .stage-head h2 { font-size: 2rem; }
+  .stage-head > div { max-width: 44rem; }
+  .stage-file { display: grid; justify-items: end; gap: var(--gap-1); text-align: right; }
+  /* Fiche de personnage : libellé à gauche, valeur à droite, comme dans le jeu */
+  .figures { display: grid; gap: var(--gap-3); align-content: start; }
+  .figures dl { display: grid; gap: .3rem; align-content: start; }
+  .figures dl > div { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--gap-2); align-items: baseline; line-height: 1.35; }
+  .figures dt { color: var(--text-soft); }
+  .figures dd { text-align: right; }
+  .figures dd small { display: block; line-height: 1.2; }
+  .figures .main { font-size: var(--l); }
+  .figures .main dt { font-size: var(--m); }
+  .fire { color: var(--fire); } .cold { color: var(--cold); } .lightning { color: var(--lightning); } .chaos { color: var(--chaos); }
+  .figures .resists dt { color: inherit; }
+  .figures .resists dd { color: var(--text); }
+  .figures .resists dd small { display: inline; margin-left: .25rem; }
+  .limits summary { cursor: pointer; padding: .375rem 0; color: var(--text-soft); font-size: var(--s); }
+  .limits ul { display: grid; gap: var(--gap-1); padding: var(--gap-1) 0 0 1rem; list-style: disc; color: var(--text-soft); font-size: var(--s); overflow-wrap: anywhere; }
+  @media (max-width: 45rem) { .stage-head { grid-template-columns: minmax(0, 1fr); gap: var(--gap-2); } .stage-file { justify-items: start; text-align: left; } }
+}

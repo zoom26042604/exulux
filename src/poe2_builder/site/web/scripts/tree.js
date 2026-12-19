@@ -1,0 +1,178 @@
+// Arbre passif dessiné sur un canvas, avec les cadres du jeu et la liste des passifs importants.
+const tree = (() => {
+  const RADIUS = { Notable: 62, Keystone: 88, Socket: 62, Normal: 34 };
+  const FRAME = { Notable: ["notable", 1.5], Keystone: ["keystone", 1.5], Socket: ["socket", 1.35], Normal: ["normal", 1.45] };
+  const ART_SPAN = 1.12; // l'illustration déborde un peu des passifs d'ascendance
+  let cv, cx, colors, view = { x: 0, y: 0, k: .05 }, ascendancy = false, exploring = false, hover = null, focus = null, queued = false;
+  const images = {};
+  const image = src => {
+    if (!images[src]) { const i = images[src] = new Image(); i.onload = redraw; i.src = src; }
+    return images[src].complete && images[src].naturalWidth ? images[src] : null;
+  };
+  const isStart = n => n[2].endsWith("ClassStart");
+  const isBig = n => ["Notable", "Keystone"].includes(T.nodes[n.id]?.[2]);
+  const visible = (id, n) => ascendancy ? n[5] === stage().ascendancy : !n[5] && (!n[6] || state.alloc.has(+id));
+
+  const html = () => `<section id="passives"><div class="tree-head"><h2>Passive tree</h2><p id="points"></p></div>
+    <div class="tree-view" id="tree-view"><canvas id="tree" tabindex="0" role="img" aria-label="Passive tree. The list of key passives follows."></canvas>
+      <div class="tree-tools"><button id="t-main" aria-pressed="true">Whole tree</button><button id="t-asc" aria-pressed="false">Ascendancy</button>
+        <button id="t-out" aria-label="Zoom out">−</button><button id="t-in" aria-label="Zoom in">+</button><button id="t-fit">Fit</button>
+        <button id="t-explore" aria-pressed="false">Move with fingers</button></div></div>
+    <p class="hint tree-hint">Drag to move. Click the tree, then scroll to zoom. Gold is taken, bright gold is new at this stage.</p>
+    <h3>Key passives</h3><ul class="notables" id="notables"></ul></section>`;
+
+  function show() {
+    const s = stage(), p = previous();
+    const gone = p ? p.nodes.filter(n => !state.alloc.has(n.id)).length : 0;
+    $("points").textContent = `${s.nodes.length} passives` + (p ? `, ${state.added.size} new and ${gone} refunded since ${p.label}` : "");
+    $("notables").innerHTML = s.nodes.filter(isBig).sort((a, b) => state.added.has(b.id) - state.added.has(a.id) || a.name.localeCompare(b.name)).map(n =>
+      `<li><button data-node="${n.id}">${n.icon ? `<img src="${icon(n.icon)}" alt="" width="64" height="64" loading="lazy">` : ""}<span>${esc(n.name)}</span>${state.added.has(n.id) ? "<small class=\"up\">new</small>" : ""}</button></li>`).join("");
+    fit();
+  }
+
+  function setAscendancy(on) {
+    ascendancy = on;
+    $("t-asc").setAttribute("aria-pressed", on); $("t-main").setAttribute("aria-pressed", !on);
+  }
+  const bounds = nodes => {
+    const xs = nodes.map(n => n[0]), ys = nodes.map(n => n[1]);
+    return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+  };
+  const shown = () => Object.entries(T.nodes).filter(([id, n]) => visible(id, n));
+  function fit() {
+    focus = null;
+    const all = shown(), taken = all.filter(([id]) => ascendancy || state.alloc.has(+id));
+    if (!all.length) return redraw();
+    const b = bounds((taken.length ? taken : all).map(([, n]) => n)), margin = ascendancy ? 500 : 700;
+    view = { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2,
+      k: Math.min(cv.clientWidth / (b.x1 - b.x0 + margin), cv.clientHeight / (b.y1 - b.y0 + margin), .45) };
+    redraw();
+  }
+  function goTo(id) {
+    const n = T.nodes[id];
+    setAscendancy(!!n[5]); fit();
+    if (!n[5]) view = { x: n[0], y: n[1], k: .2 };
+    focus = id; redraw();
+    $("tree-view").scrollIntoView({ block: "center" }); // sans animation : la fiche se place d'après la position finale
+    const r = cv.getBoundingClientRect();
+    details.node(id, r.left + r.width / 2 + (n[0] - view.x) * view.k + 24, r.top + r.height / 2 + (n[1] - view.y) * view.k, true);
+  }
+
+  function redraw() { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; draw(); }); } }
+  function draw() {
+    const dpr = devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight, px = 1 / view.k;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, cv.width, cv.height);
+    cx.setTransform(dpr * view.k, 0, 0, dpr * view.k, dpr * (w / 2 - view.x * view.k), dpr * (h / 2 - view.y * view.k));
+    if (ascendancy && B.art) {
+      const art = image(`${ASSETS}/art/${B.art}`), nodes = shown().map(([, n]) => n);
+      if (art && nodes.length) {
+        const b = bounds(nodes), size = Math.max(b.x1 - b.x0, b.y1 - b.y0) * ART_SPAN;
+        cx.globalAlpha = .45; cx.drawImage(art, (b.x0 + b.x1 - size) / 2, (b.y0 + b.y1 - size) / 2, size, size); cx.globalAlpha = 1;
+      }
+    }
+    const lines = [[], [], []];
+    for (const [a, b, shape] of T.edges) {
+      if (!visible(a, T.nodes[a]) || !visible(b, T.nodes[b])) continue;
+      const has = id => state.alloc.has(id) || isStart(T.nodes[id]), on = has(a) && has(b) && (state.alloc.has(a) || state.alloc.has(b));
+      lines[!on ? 0 : state.added.has(a) || state.added.has(b) ? 2 : 1].push(shape);
+    }
+    [[colors.idle, Math.max(9, px)], [colors.taken, Math.max(20, 2.5 * px)], [colors.fresh, Math.max(22, 3 * px)]].forEach(([color, width], i) => {
+      cx.strokeStyle = color; cx.lineWidth = width; cx.beginPath();
+      for (const s of lines[i]) {
+        if (s.length === 4) { cx.moveTo(s[0], s[1]); cx.lineTo(s[2], s[3]); }
+        else { cx.moveTo(s[0] + s[2] * Math.cos(s[3]), s[1] + s[2] * Math.sin(s[3])); cx.arc(s[0], s[1], s[2], s[3], s[4]); }
+      }
+      cx.stroke();
+    });
+    for (const [id, n] of shown()) {
+      if (isStart(n)) continue;
+      const a = state.alloc.get(+id), fresh = state.added.has(+id), marked = +id === hover || +id === focus;
+      const r = Math.max(RADIUS[n[2]] ?? 34, a ? (n[2] === "Normal" ? 3 : w < 600 ? 7 : 10) * px : 1.2 * px);
+      cx.beginPath(); cx.arc(n[0], n[1], r, 0, 7);
+      cx.fillStyle = a ? fresh ? colors.fresh : colors.taken : n[2] === "Normal" ? colors.idle : colors.idleBig; cx.fill();
+      if (a && r * view.k > 6) {
+        const pic = a.icon && image(icon(a.icon));
+        if (pic) { cx.save(); cx.clip(); cx.drawImage(pic, n[0] - r, n[1] - r, 2 * r, 2 * r); cx.restore(); }
+        const [file, span] = FRAME[n[2]] ?? FRAME.Normal, frame = image(`${ASSETS}/frames/${file}.webp`), f = r * span;
+        if (frame) cx.drawImage(frame, n[0] - f, n[1] - f, 2 * f, 2 * f);
+      }
+      if (marked || fresh && n[2] !== "Normal") {
+        cx.beginPath(); cx.arc(n[0], n[1], r * 1.5, 0, 7);
+        cx.lineWidth = (marked ? 3 : 2) * px; cx.strokeStyle = marked ? colors.text : colors.fresh; cx.stroke();
+      }
+    }
+  }
+
+  function nearest(mx, my, reach) {
+    const x = (mx - cv.clientWidth / 2) / view.k + view.x, y = (my - cv.clientHeight / 2) / view.k + view.y;
+    let best = null, distance = Math.max(80, reach / view.k) ** 2;
+    for (const [id, n] of shown()) {
+      const d = (n[0] - x) ** 2 + (n[1] - y) ** 2;
+      if (d < distance && !isStart(n)) { distance = d; best = +id; }
+    }
+    return best;
+  }
+  function zoom(factor, mx = cv.clientWidth / 2, my = cv.clientHeight / 2) {
+    const k = Math.max(.01, Math.min(.9, view.k * factor)), dx = mx - cv.clientWidth / 2, dy = my - cv.clientHeight / 2;
+    view.x += dx * (1 / view.k - 1 / k); view.y += dy * (1 / view.k - 1 / k); view.k = k; redraw();
+  }
+  function explore(on) {
+    exploring = on; $("tree-view").classList.toggle("exploring", on);
+    $("t-explore").setAttribute("aria-pressed", on); $("t-explore").textContent = on ? "Back to scrolling" : "Move with fingers";
+  }
+
+  function start() {
+    cv = $("tree"); cx = cv.getContext("2d");
+    const css = getComputedStyle(document.documentElement), probe = document.createElement("i");
+    document.body.append(probe);
+    const read = name => { probe.style.color = css.getPropertyValue(name); return getComputedStyle(probe).color; };
+    colors = { idle: read("--tree-idle"), idleBig: read("--tree-idle-big"), taken: read("--gold"), fresh: read("--gold-bright"), text: read("--text") };
+    probe.remove();
+
+    const at = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    const fingers = new Map();
+    let moved = 0;
+    cv.addEventListener("pointerdown", e => {
+      fingers.set(e.pointerId, at(e)); moved = 0;
+      if (e.pointerType === "mouse" || exploring) cv.setPointerCapture(e.pointerId);
+    });
+    cv.addEventListener("pointermove", e => {
+      const now = at(e), was = fingers.get(e.pointerId);
+      if (was && (e.pointerType === "mouse" || exploring)) {
+        const other = [...fingers].find(([id]) => id !== e.pointerId)?.[1];
+        if (other) zoom(Math.hypot(now[0] - other[0], now[1] - other[1]) / (Math.hypot(was[0] - other[0], was[1] - other[1]) || 1), ...other);
+        else { view.x -= (now[0] - was[0]) / view.k; view.y -= (now[1] - was[1]) / view.k; redraw(); }
+        moved += Math.hypot(now[0] - was[0], now[1] - was[1]);
+        fingers.set(e.pointerId, now); if (moved > 4) details.hide(true);
+      } else if (e.pointerType === "mouse") {
+        const id = nearest(...now, 8);
+        if (id !== hover) { hover = id; redraw(); }
+        id ? details.node(id, e.clientX, e.clientY) : details.hide();
+      }
+    });
+    const release = e => fingers.delete(e.pointerId);
+    cv.addEventListener("pointerup", release); cv.addEventListener("pointercancel", release);
+    cv.addEventListener("pointerleave", () => { hover = null; details.hide(); redraw(); });
+    cv.addEventListener("click", e => {
+      if (moved > 4) return;
+      const id = nearest(...at(e), e.pointerType === "touch" ? 20 : 8);
+      focus = id; redraw();
+      id ? details.node(id, e.clientX, e.clientY, true) : details.hide(true);
+    });
+    cv.addEventListener("wheel", e => { if (document.activeElement === cv) { e.preventDefault(); zoom(Math.exp(-e.deltaY * .0015), ...at(e)); } }, { passive: false });
+    cv.addEventListener("keydown", e => {
+      const step = 60 / view.k, move = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+      if (move) { e.preventDefault(); view.x += move[0]; view.y += move[1]; redraw(); }
+      if (e.key === "+" || e.key === "=") zoom(1.3);
+      if (e.key === "-") zoom(1 / 1.3);
+    });
+    $("t-main").onclick = () => { setAscendancy(false); fit(); };
+    $("t-asc").onclick = () => { setAscendancy(true); fit(); };
+    $("t-in").onclick = () => zoom(1.4); $("t-out").onclick = () => zoom(1 / 1.4); $("t-fit").onclick = fit;
+    $("t-explore").onclick = () => explore(!exploring);
+    $("notables").addEventListener("click", e => { const b = e.target.closest("[data-node]"); if (b) { e.stopPropagation(); goTo(+b.dataset.node); } });
+    new ResizeObserver(redraw).observe(cv);
+  }
+  return { html, show, start };
+})();

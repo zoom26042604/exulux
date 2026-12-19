@@ -1,5 +1,6 @@
 """Ligne de commande : `uv run poe2 <commande>`."""
 import argparse
+import datetime
 import time
 import webbrowser
 from pathlib import Path
@@ -42,14 +43,67 @@ def cmd_stats(args: argparse.Namespace) -> None:
 
 
 def cmd_site(args: argparse.Namespace) -> None:
-    from .league import active_league
+    from .league import active_league, all_leagues
     from .site import generate
     out, league = Path(args.out), active_league()
     print(f"{league.name}, {league.game_version}")
-    for b in generate(league, out):
-        print(f"{b['title']}  ->  {out / b['folder'] / 'index.html'}")
+    generate(league, [x for x in all_leagues() if x.end], out)
+    print(f"Pages : {out / 'index.html'}")
     if args.open:
         webbrowser.open((out / "index.html").resolve().as_uri())
+
+
+def cmd_update(args: argparse.Namespace) -> None:
+    from .builds.check import compare, snapshot_with
+    from .league import active_league, edit
+    from .paths import OUTPUT, POB_DIR
+    from .pob.install import CANDIDATE, install, install_candidate, remove_candidate
+    league = active_league()
+    try:
+        commit, date = install_candidate(args.commit)
+        if commit == league.pob_commit:
+            print(f"Path of Building n'a pas bougé depuis le {league.pob_date} ({commit[:7]}).")
+            return
+        print(f"PoB {league.pob_commit[:7]} ({league.pob_date}) -> {commit[:7]} ({date})")
+        OUTPUT.mkdir(exist_ok=True)
+        before, after = (snapshot_with(d, league.builds, league.tree_version, OUTPUT / "check.json") for d in (POB_DIR, CANDIDATE))
+        diffs = compare(before, after)
+    finally:
+        remove_candidate()
+    for d in diffs:
+        print(f"\n[{d.status}] {d.stage}")
+        for p in d.problems:
+            print(f"  - {p}")
+        for p in d.fixed:
+            print(f"  + réglé : {p}")
+        for k, (a, b) in d.stats.items():
+            print(f"  {k} : {a:,.0f} -> {b:,.0f}" + (f" ({(b - a) / abs(a):+.0%})" if a else ""))
+    count = {s: sum(d.status == s for d in diffs) for s in ("cassé", "modifié", "intact")}
+    print("\n" + ", ".join(f"{n} {s}{'s' if n > 1 else ''}" for s, n in count.items()))
+    if args.accept:
+        install(commit)
+        edit(league.folder, pobCommit=commit, pobDate=date)
+        print("Version adoptée. Régénère les pages avec `uv run poe2 site`.")
+    else:
+        print(f"Rien n'a été changé. Pour adopter : uv run poe2 update --commit {commit} --accept")
+
+
+def cmd_league_close(args: argparse.Namespace) -> None:
+    from .league import active_league, edit
+    from .site import archive
+    league = active_league()
+    archive(league, args.end)
+    edit(league.folder, end=args.end)
+    print(f"{league.name} est figée dans {league.archive}. Crée la suivante avec `uv run poe2 league new`.")
+
+
+def cmd_league_new(args: argparse.Namespace) -> None:
+    from .league import create
+    print("Créée :", create(args.id, args.name, args.start, args.tree))
+
+
+def _date(text: str) -> str:
+    return datetime.date.fromisoformat(text).isoformat()
 
 
 def main() -> None:
@@ -67,5 +121,23 @@ def main() -> None:
     s.add_argument("--out", default=OUTPUT / "site")
     s.add_argument("--open", action="store_true", help="ouvre le résultat dans le navigateur")
     s.set_defaults(func=cmd_site)
+    s = sub.add_parser("update", help="teste une autre version de PoB sur les builds, sans rien changer")
+    s.add_argument("--commit", help="commit de PoB, identifiant complet (défaut : le plus récent)")
+    s.add_argument("--accept", action="store_true", help="adopte cette version après le rapport")
+    s.set_defaults(func=cmd_update)
+    s = sub.add_parser("league", help="termine une league ou en commence une")
+    actions = s.add_subparsers(required=True)
+    s = actions.add_parser("close", help="fige les pages de la league en cours")
+    s.add_argument("--end", type=_date, default=datetime.date.today().isoformat(), help="date de fin, AAAA-MM-JJ")
+    s.set_defaults(func=cmd_league_close)
+    s = actions.add_parser("new", help="crée le dossier de la league suivante")
+    s.add_argument("id", help="ex. 1.1")
+    s.add_argument("name", help="ex. \"Conquerors of Wraeclast\"")
+    s.add_argument("--start", type=_date, required=True, help="date de début, AAAA-MM-JJ")
+    s.add_argument("--tree", required=True, help="version de l'arbre dans PoB, ex. 1_1")
+    s.set_defaults(func=cmd_league_new)
     args = ap.parse_args()
-    args.func(args)
+    try:
+        args.func(args)
+    except RuntimeError as e:  # erreurs prévues : le message suffit
+        raise SystemExit(f"Erreur : {e}")

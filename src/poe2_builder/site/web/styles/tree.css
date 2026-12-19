@@ -1,0 +1,22 @@
+@layer components {
+  #passives { display: grid; gap: var(--gap-2); }
+  .tree-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem var(--gap-3); }
+  .tree-head h2 { margin: 0; }
+  .tree-head p { color: var(--text-soft); }
+  .tree-view { position: relative; margin: var(--gap-2) calc(-1 * var(--edge)) 0; background: var(--ground-deep); }
+  #tree { display: block; width: 100%; height: min(80vh, 52rem); cursor: grab; touch-action: pan-y; }
+  #tree:active { cursor: grabbing; }
+  #tree:focus-visible { outline-offset: -4px; }
+  .exploring #tree { touch-action: none; }
+  .tree-tools { position: absolute; inset: auto var(--edge) 1rem; display: flex; flex-wrap: wrap; gap: .5rem; pointer-events: none; }
+  .tree-tools button { pointer-events: auto; min-height: 2.5rem; min-width: 2.5rem; padding: 0 1rem; background: var(--panel-high); text-align: center; }
+  .tree-tools button:hover { background: var(--tree-idle-big); }
+  .tree-tools [aria-pressed="true"] { color: var(--gold-bright); }
+  #t-explore { display: none; }
+  .notables { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15.5rem), 1fr)); gap: .25rem var(--gap-3); }
+  .notables button { display: flex; align-items: center; gap: .75rem; width: 100%; min-height: 3rem; line-height: 1.15; }
+  .notables img { width: 2.5rem; height: 2.5rem; border-radius: 50%; }
+  .notables button:hover span { color: var(--gold-bright); }
+  #passives h3 { margin-top: var(--gap-3); }
+  @media (pointer: coarse) { #t-explore { display: block; } .tree-hint { display: none; } #tree { height: 65vh; } }
+}

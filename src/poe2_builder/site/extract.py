@@ -8,15 +8,17 @@ from pathlib import Path
 
 from ..builds.build_file import BuildFile
 from ..builds.importer import SLOT_MAP, load_into_engine
+from ..builds.tiers import TIERS_LUA
 from ..paths import POB_SRC
 from ..pob import PobEngine
 from ..pob.tree import TreeIndex
 
 STATS = ["CombinedDPS", "TotalDPS", "PoisonDPS", "Life", "EnergyShield", "Mana", "Spirit", "SpiritUnreserved",
          "TotalEHP", "FireResist", "ColdResist", "LightningResist", "ChaosResist", "Armour", "Evasion",
+         "FireResistMax", "ColdResistMax", "LightningResistMax", "ChaosResistMax",
          "CritChance", "Speed", "Str", "Dex", "Int", "ReqStr", "ReqDex", "ReqInt"]
 
-_STAGE_LUA = r'''
+_STAGE_LUA = TIERS_LUA + r'''
 local json = require "dkjson"
 local function arr(t) return setmetatable(t, { __jsontype = "array" }) end
 local out = { items = arr{}, skills = arr{}, nodes = arr{} }
@@ -26,12 +28,22 @@ local function lines(list)
   for _, l in ipairs(list or {}) do r[#r + 1] = l.line end
   return r
 end
+local function withTiers(item)
+  local r, tiers = arr{}, poe2_tiers(item, item.explicitModLines or {})
+  for i, l in ipairs(item.explicitModLines or {}) do
+    local t = tiers[i] or {}
+    r[i] = { line = l.line, affixes = t.mods and arr(t.mods), above = t.above }
+  end
+  return r
+end
 for slotName, slot in pairs(build.itemsTab.slots) do
   local item = build.itemsTab.items[slot.selItemId]
   if item and not slot.nodeId then
+    local fixed = lines(item.runeModLines) -- les runes s'affichent avec les implicites, sans tier
+    for _, l in ipairs(lines(item.implicitModLines)) do fixed[#fixed + 1] = l end
     out.items[#out.items + 1] = { slot = slotName, name = item.title or item.name, base = item.baseName,
       rarity = item.rarity, level = item.requirements and item.requirements.level,
-      implicits = lines(item.implicitModLines), mods = lines(item.explicitModLines) }
+      implicits = fixed, mods = withTiers(item) }
   end
 end
 
@@ -168,14 +180,14 @@ def passive_tree(eng: PobEngine) -> dict:
     }
 
 
-def icon_sources(tree: TreeIndex) -> dict[str, tuple[Path, int]]:
-    """Nom d'icône -> (fichier de textures, n° d'image), pour les passifs et les gemmes."""
+def icon_sources(tree: TreeIndex) -> dict[str, tuple[Path, int | list[int]]]:
+    """Nom d'image -> (fichier de textures, position) : passifs, gemmes, cadres et illustrations."""
     folder = POB_SRC / "TreeData" / tree.version
     coords = json.loads((folder / "tree.json").read_text(encoding="utf-8"))["ddsCoords"]
     sources = {}
     for file, entries in coords.items():
-        if file.startswith("skills_"):
-            sources |= {name: (folder / file, i) for name, i in entries.items() if isinstance(i, int)}
+        if file.startswith(("skills_", "group-background_", "ascendancy-background_1500")):
+            sources |= {name: (folder / file, where) for name, where in entries.items()}
     folder = POB_SRC / "Data" / "Skills"
     text = (folder / "SkillAssets.lua").read_text(encoding="utf-8")
     for block in re.finditer(r'\["(gem-icons[^"]+)"\]=\{(.*?)\n\t\t\}', text, re.S):

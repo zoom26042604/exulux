@@ -1,0 +1,13 @@
+@layer components {
+  .home { padding-top: var(--gap-4); gap: var(--gap-4); }
+  .league > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--gap-2); margin-bottom: var(--gap-2); }
+  .league > header p, .empty { color: var(--text-soft); }
+  .builds { display: grid; gap: var(--gap-2); }
+  .build { display: grid; grid-template-columns: 15rem minmax(0, 1fr); align-items: center; gap: var(--gap-4); background: var(--ground-deep); text-decoration: none; }
+  .build img { width: 100%; height: 13rem; object-fit: cover; object-position: 50% 22%; }
+  .build > div { grid-column: 2; display: grid; gap: .25rem; padding: var(--gap-2) var(--gap-3) var(--gap-2) 0; max-width: 40rem; }
+  .build h3 { font-size: 2rem; }
+  .build:hover h3 { color: var(--gold-bright); }
+  .build .range, .build .kind { color: var(--text-soft); font-size: var(--s); }
+  @media (max-width: 45rem) { .build { grid-template-columns: minmax(0, 1fr); gap: 0; } .build > div { grid-column: 1; padding: var(--gap-2); } }
+}
