@@ -1,0 +1,11 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Dépendances téléchargées (uv run poe2 setup)
+vendor/
+
+# Archives brutes
+*.zip

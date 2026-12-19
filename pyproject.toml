@@ -1,0 +1,23 @@
+[project]
+name = "poe2-builder"
+version = "0.1.0"
+description = "Analyse et generation de builds Path of Exile 2 via le moteur Path of Building"
+requires-python = ">=3.12"
+dependencies = [
+    "lupa>=2.9",
+]
+
+[project.scripts]
+poe2 = "poe2_builder.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
