@@ -3,18 +3,10 @@
 __pycache__/
 *.pyc
 .pytest_cache/
+.ruff_cache/
 
-# Dépendances téléchargées (uv run poe2 setup)
-vendor/
+# Path of Building et police, téléchargés (uv run exulux setup)
+/vendor/
 
-# Archives brutes
-*.zip
-
-# Pages générées (uv run poe2 site)
+# Fichiers fabriqués : installateur, images, essais
 /output/
-
-# Personnages suivis (uv run poe2 play)
-/data/
-
-# Police non redistribuable, copiée dans les pages archivées
-leagues/*/archive/assets/fonts/fontin-*.ttf

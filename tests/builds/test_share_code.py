@@ -1,4 +1,4 @@
-from poe2_builder.builds.share_code import decode_pob_code, encode_pob_code
+from exulux.builds.share_code import decode_pob_code, encode_pob_code
 
 
 def test_pob_code_roundtrip():

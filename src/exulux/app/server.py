@@ -1,0 +1,165 @@
+"""Serveur web local de l'application. Il n'écoute que sur cet ordinateur."""
+from __future__ import annotations
+
+import json
+import mimetypes
+import re
+import traceback
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, quote, unquote, urlsplit
+
+from ..paths import WEB
+from .service import App
+
+# Ordre d'assemblage. main.js démarre l'application.
+SCRIPTS = ["core", "details", "numbers", "equipment", "skills", "tree", "api", "now", "character", "runes", "item", "campaign", "builds",
+           "characters", "guide", "settings", "main"]
+STYLES = ["tokens", "base", "header", "tabs", "numbers", "equipment", "skills", "tree", "details", "app"]
+MAX_BODY = 20_000_000
+mimetypes.add_type("image/webp", ".webp")
+mimetypes.add_type("font/woff2", ".woff2")
+mimetypes.add_type("text/javascript", ".js")  # le registre de Windows peut dire autre chose
+
+GET = {
+    "overview": lambda app, id: app.overview(),
+    "character": lambda app, id: app.character(id),
+    "advice": lambda app, id: app.advice(id),
+    "gear": lambda app, id: app.gear(id),
+    "live": lambda app, id: app.live(id),
+    "release": lambda app, id: app.newer(),
+}
+POST = {
+    "create": lambda app, id, d: {"id": app.create(
+        d.get("name"), d.get("class", ""), d.get("text"), d.get("copy"), bool(d.get("plan")), d.get("guide"))},
+    "select": lambda app, id, d: app.select(id),
+    "delete": lambda app, id, d: app.delete(id),
+    "update": lambda app, id, d: app.update(id, d),
+    "quest": lambda app, id, d: app.quest(id, d["reward"], d["value"]),
+    "take": lambda app, id, d: app.take(id, d.get("nodes"), d.get("node")),
+    "refund": lambda app, id, d: app.refund(id, d["node"]),
+    "attribute": lambda app, id, d: app.attribute(id, d["node"], d["attribute"]),
+    "compare": lambda app, id, d: app.compare(id, d["text"]),
+    "equip": lambda app, id, d: app.equip(id, d["slot"], d.get("text")),
+    "unique": lambda app, id, d: app.unique(d["name"]),
+    "reroll": lambda app, id, d: app.reroll(id, d["slot"], d["values"]),
+    "runes": lambda app, id, d: app.runes(id, d["slot"], d["index"]),
+    "sockets": lambda app, id, d: app.sockets(id, d["slot"], d["runes"]),
+    "skills": lambda app, id, d: app.skills(id, d["skills"]),
+    "import": lambda app, id, d: app.import_build(id, d["text"]),
+    "restore": lambda app, id, d: app.restore(id, d["entry"]),
+    "add-backup": lambda app, id, d: app.add_backup(d["text"]),
+    "log": lambda app, id, d: app.set_log(d["on"], d.get("path")),
+    "apply-log": lambda app, id, d: app.apply_log(id, d["end"], d["accept"], d.get("attributes", {}), d.get("rewards", [])),
+}
+
+
+def bundle() -> dict[str, str]:
+    """Script et style de l'application, assemblés dans l'ordre."""
+    read = lambda kind, names: "\n".join((WEB / kind / f"{n}.{'js' if kind == 'scripts' else 'css'}").read_text(encoding="utf-8") for n in names)
+    return {"app.js": f"(() => {{\n{read('scripts', SCRIPTS)}\n}})();\n", "app.css": read("styles", STYLES)}
+
+
+class Handler(BaseHTTPRequestHandler):
+    app: App
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, format, *args) -> None:
+        pass
+
+    def _send(self, status: int, body: bytes, kind: str, **headers) -> None:
+        self.send_response(status)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Cache-Control", "no-cache")
+        for k, v in headers.items():
+            self.send_header(k.replace("_", "-"), v)
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def _json(self, status: int, data) -> None:
+        self._send(status, json.dumps(data, ensure_ascii=False).encode(), "application/json; charset=utf-8")
+
+    def _local(self) -> bool:
+        """Refuse les autres sites ouverts dans le navigateur : nom de domaine détourné ou requête venue d'ailleurs."""
+        port = self.server.server_address[1]
+        allowed = {f"127.0.0.1:{port}", f"localhost:{port}"}
+        origin = self.headers.get("Origin")
+        return self.headers.get("Host") in allowed and (not origin or origin in {f"http://{h}" for h in allowed})
+
+    def _api(self, call) -> None:
+        try:
+            self._json(200, call() if callable(call) else call)
+        except LookupError as e:
+            self._json(404, {"error": str(e) if not isinstance(e, KeyError) else f"Missing value: {e}"})
+        except ValueError as e:
+            self._json(400, {"error": str(e)})
+        except Exception:  # erreur imprévue de PoB : l'outil continue, le détail est dans le terminal
+            traceback.print_exc()
+            self._json(500, {"error": "Path of Building could not calculate this. Nothing was changed."})
+
+    def do_GET(self) -> None:
+        if not self._local():
+            return self._json(403, {"error": "Local use only."})
+        url = urlsplit(self.path)
+        path, query = unquote(url.path), parse_qs(url.query)
+        id = int(query["id"][0]) if re.fullmatch(r"\d+", query.get("id", [""])[0]) else 0
+        if path.startswith("/api/"):
+            action = GET.get(path[5:])
+            return self._api(lambda: action(self.app, id)) if action else self._json(404, {"error": "Unknown request."})
+        if path == "/":
+            return self._file(WEB, "index.html")
+        if path in ("/app.js", "/app.css"):
+            return self._send(200, bundle()[path[1:]].encode(), f"{mimetypes.guess_type(path)[0]}; charset=utf-8")
+        if path == "/app/files/character.build":
+            return self._download(lambda: self.app.export(id))
+        if path == "/app/files/builds.json":
+            return self._download(lambda: ("exulux-builds.json", self.app.backup()))
+        if path.startswith("/assets/"):
+            return self._file(self.app.assets, path[8:])
+        self._json(404, {"error": "Unknown page."})
+
+    do_HEAD = do_GET
+
+    def do_POST(self) -> None:
+        size = self.headers.get("Content-Length", "")
+        if not size.isdigit() or int(size) > MAX_BODY:
+            self.close_connection = True
+            return self._json(413, {"error": "This is too long."})
+        body = self.rfile.read(int(size))
+        if not self._local() or not self.headers.get("Content-Type", "").startswith("application/json"):
+            return self._json(403, {"error": "Local use only."})
+        try:
+            data = json.loads(body)
+            id = data.pop("id", 0)
+        except (ValueError, AttributeError, TypeError):
+            return self._json(400, {"error": "This request cannot be read."})
+        action = POST.get(self.path.removeprefix("/api/"))
+        self._api(lambda: action(self.app, id, data)) if action else self._json(404, {"error": "Unknown request."})
+
+    def _download(self, call) -> None:
+        try:
+            name, text = call()
+        except (ValueError, LookupError) as e:
+            return self._json(404, {"error": str(e)})
+        self._send(200, text.encode(), "application/json; charset=utf-8",
+                   Content_Disposition=f"attachment; filename*=UTF-8''{quote(name)}")
+
+    def _file(self, root: Path, name: str) -> None:
+        root = root.resolve()
+        file = (root / name).resolve()
+        if file.is_dir():
+            file /= "index.html"
+        if not file.is_relative_to(root) or not file.is_file():
+            return self._json(404, {"error": "Unknown page."})
+        kind = mimetypes.guess_type(file.name)[0] or "application/octet-stream"
+        self._send(200, file.read_bytes(), kind + ("; charset=utf-8" if kind.startswith("text/") else ""))
+
+
+def make_server(app: App, port: int) -> ThreadingHTTPServer:
+    handler = type("AppHandler", (Handler,), {"app": app})
+    server = ThreadingHTTPServer(("127.0.0.1", port), handler)
+    server.daemon_threads = True
+    return server

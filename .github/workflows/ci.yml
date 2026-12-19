@@ -1,0 +1,28 @@
+# Vérifie chaque proposition de changement. Windows, comme le programme.
+name: Tests
+on:
+  push:
+    branches: [dev]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  tests:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: vendor/PathOfBuilding-PoE2
+          key: pob-${{ hashFiles('leagues/*/league.json', 'src/exulux/pob/install.py') }}
+      - run: uv sync --locked
+      - run: uv run exulux setup
+      - run: uv run ruff check
+      - run: uv run pytest -q

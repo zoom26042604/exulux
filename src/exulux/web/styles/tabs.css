@@ -1,0 +1,9 @@
+@layer components {
+  .tabs { position: sticky; top: 0; z-index: 10; display: flex; gap: var(--gap-4); padding: 0 var(--edge); background: var(--ground-deep);
+    overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tabs ul { display: flex; }
+  .tabs a { display: flex; align-items: center; min-height: var(--bar); padding: 0 .75rem; white-space: nowrap; text-decoration: none; color: var(--text-soft); font: 1.125rem/1 var(--display); }
+  .tabs a:hover { color: var(--text); }
+  .tabs a[aria-current] { background: var(--ground); color: var(--gold-bright); }
+}
