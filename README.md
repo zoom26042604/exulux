@@ -1,140 +1,55 @@
-# PoE2 Builder
+# Exulux
 
-Analyse et génération de builds **Path of Exile 2** (campagne → endgame) en s'appuyant sur le vrai moteur
-de calcul de [Path of Building PoE2](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2),
-exécuté en headless depuis Python.
+A build companion for **Path of Exile 2**, from the first zone to the endgame. It keeps your characters, tells you what to take next, and
+checks if the item you just found is better than yours. Every number comes from
+[Path of Building](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2), which runs inside.
 
-## Installer le programme
+The name is Latin: *exul*, the exile, and *lux*, the light.
 
-Lancer `PoE2-Companion-Setup-<version>.exe` : il s'installe sans droits d'administrateur et ajoute un raccourci. Path of Building et les
-guides de la league sont dedans. Windows peut afficher « éditeur inconnu », car le programme n'est pas signé :
-« Informations complémentaires », puis « Exécuter quand même ».
+## Install
 
-Les personnages et les builds sont dans `%LOCALAPPDATA%\PoE2 Companion`. Une mise à jour ou une désinstallation n'y touche pas. Pour
-changer d'ordinateur : Settings, « Save a copy », puis « Add these builds » sur l'autre.
+Windows 10 or 11, 64-bit. Download `Exulux-Setup-….exe` from the [latest release](https://github.com/zoom26042604/exulux/releases/latest) and run it.
+No administrator rights needed.
 
-## Travailler sur le projet
+Windows may say the publisher is unknown, because the program is not signed. Choose “More info”, then “Run anyway”. Each release has a
+`.sha256` file if you want to check the download.
 
-Prérequis : [uv](https://docs.astral.sh/uv/) et git.
+The **Guide** page inside the program explains the rest.
+
+## What it does
+
+| Page | What it tells you |
+|---|---|
+| All characters | every character you play, of any class |
+| Now | next passives, gems to change, gear to replace, rewards left in your zone |
+| Gear | if an item copied from the game is better than yours, and what to look for in each slot |
+| Character | the full sheet: items, runes, gems and tree, all editable, with a history you can go back in |
+| Campaign | permanent rewards you have and have not taken |
+| Builds | the builds you plan for this class, from nothing, a copy, a Path of Building code or a .build file |
+
+## Your data
+
+Everything stays on your computer, in `%LOCALAPPDATA%\Exulux`. Updating or uninstalling does not touch it. Exulux goes online for two things:
+item pictures, from [RePoE](https://repoe-fork.github.io/poe2/), and once a day the number of the latest version, from GitHub.
+
+“Follow my game” is off until you turn it on. It reads the game's log file, skips the chat, and never touches the game.
+
+## Work on it
+
+You need [uv](https://docs.astral.sh/uv/) and git. See [CONTRIBUTING.md](CONTRIBUTING.md) for branches, versions and code layout (in French, like the
+comments in the code).
 
 ```bash
 uv sync
-uv run poe2 setup    # télécharge Path of Building (version épinglée) dans vendor/
-uv run poe2 check    # vérifie que le moteur démarre
+uv run exulux setup    # downloads the right version of Path of Building
+uv run exulux play     # opens Exulux in the browser
+uv run pytest
 ```
 
-## Le compagnon
+## Credits
 
-```bash
-uv run poe2 app      # dans sa fenêtre
-uv run poe2 play     # dans le navigateur, pour développer
-```
+Exulux is under the [MIT licence](LICENSE). It is not affiliated with or endorsed by Grinding Gear Games. Path of Exile 2 and its art belong to them.
 
-Il suit un personnage du niveau 1 à l'endgame :
-
-| Page | Ce qu'elle dit |
-|---|---|
-| Now | prochains passifs, gemmes à changer, équipement à remplacer, récompenses de la zone |
-| Gear | si un objet copié dans le jeu (Ctrl+C) vaut mieux que l'actuel, et quoi chercher par emplacement |
-| Character | fiche complète, gemmes et arbre modifiables, historique avec retour en arrière, fichier pour le jeu |
-| Campaign | récompenses permanentes obtenues et restantes |
-| Builds | tous les personnages, les builds préparés, les guides, et de quoi en créer |
-| Settings | niveau, priorité, import d'un code Path of Building, copie de tous les builds |
-
-Les gains sont calculés par Path of Building. Un passif qui dépend d'une situation (ennemi cloué, choqué...) ne compte que si
-elle est cochée dans Settings. « Follow my game » lit le journal du jeu pour proposer les changements de niveau et de passifs ;
-il est désactivé par défaut, ignore le chat et ne touche jamais au jeu. Tout reste sur l'ordinateur.
-
-Un unique garde toujours les mêmes modificateurs, seules ses valeurs varient. Leurs plages viennent de Path of Building ou, pour un unique
-trop récent, de la copie avancée du jeu (Ctrl+Alt+C).
-
-## Autres commandes
-
-```bash
-uv run poe2 stats leagues/1.0/builds/raxx-plant-oracle-druid/endgame/2-endgame.build
-uv run poe2 stats leagues/1.0/builds                # tous les builds d'un dossier, niveau estimé d'après les passifs
-uv run poe2 stats leagues/1.0/builds --level 90     # niveau imposé
-uv run poe2 site --open                      # pages de guide dans output/site/, ouvertes dans le navigateur
-uv run pytest                                # tests
-```
-
-Les fichiers `.build` sont le format du *Build Planner* du jeu (Mobalytics, maxroll, PoB savent les exporter).
-Les placer dans `Documents\My Games\Path of Exile 2\BuildPlanner\` pour les voir en jeu.
-
-### Quand le jeu change
-
-**Un patch sort.** L'ajouter à `patches` dans `leagues/<id>/league.json`, puis :
-
-```bash
-uv run poe2 update                             # teste le dernier Path of Building : builds cassés, modifiés, intacts
-uv run poe2 update --commit <commit> --accept  # l'adopte, puis relancer `uv run poe2 site`
-```
-
-Sans `--accept`, rien ne change. Tant qu'un patch est plus récent que Path of Building, les pages le signalent.
-
-**Une league se termine.**
-
-```bash
-uv run poe2 league close --end 2027-04-20      # fige les pages dans leagues/<id>/archive/
-uv run poe2 league new 1.1 "Nom" --start 2027-04-30 --tree 1_1
-```
-
-Penser à écrire le `campaign.json` de la nouvelle league : sans lui, le compagnon marche mais ne compte pas les récompenses.
-
-Les pages figées restent sur l'accueil et ne dépendent plus de Path of Building.
-
-### Publier une version
-
-Monter `version` dans `pyproject.toml`, puis, avec [Inno Setup 6](https://jrsoftware.org/isinfo.php) installé :
-
-```bash
-uv run python packaging/build.py               # output/release/PoE2-Companion-Setup-<version>.exe
-```
-
-À refaire après une mise à jour de Path of Building, un nouveau guide ou une nouvelle league.
-
-### La police Fontin
-
-Les pages utilisent [Fontin](https://www.exljbris.com/fontin.html), la police du jeu. Sa licence permet de l'utiliser sur une page,
-mais pas de la redistribuer : elle n'est donc pas dans le dépôt. Télécharger la version « PC (TTF) » depuis cette page et mettre
-`Fontin-Regular.ttf`, `Fontin-Bold.ttf` et `Fontin-SmallCaps.ttf` dans `vendor/fonts/`
-(projet) ou `%LOCALAPPDATA%\PoE2 Companion\fonts\` (programme installé). Sans elle, les pages utilisent Alegreya Sans.
-
-Les images des objets et des gemmes viennent de [RePoE](https://repoe-fork.github.io/poe2/), un export des données du jeu. Elles sont
-téléchargées une seule fois, dans `vendor/repoe/`.
-
-## Organisation
-
-```
-leagues/                   le contenu : un dossier par league du jeu
-  1.0/
-    league.json            nom, dates, patchs, version de l'arbre et de Path of Building
-    campaign.json          récompenses permanentes de la campagne
-    builds/<build>/        guide.json (textes de la page, en anglais) + fichiers .build (leveling/, endgame/)
-                           + <fichier>.character.json pour un vrai personnage : niveau, pénalité, récompenses de quête
-    archive/               pages figées, une fois la league terminée
-src/poe2_builder/          le code : un dossier par sujet
-  cli.py                   commande `poe2`
-  league.py                lecture des leagues
-  paths.py                 emplacement de tous les dossiers
-  pob/                     Path of Building : installation, moteur de calcul, arbre passif
-  builds/                  fichiers .build, import dans PoB, comparaison entre versions, codes de partage
-  companion/               compagnon de jeu : conseils, suivi, serveur local ; web/ contient son interface
-  site/                    génération des pages ; web/ contient styles/, scripts/ et fonts/
-packaging/                 fabrication du programme et de son installateur
-tests/                     même découpage que src/, avec un build d'exemple dans fixtures/
-docs/                      research.md (connaissances du jeu), design/ (décisions)
-vendor/                    Path of Building (téléchargé, non versionné)
-output/                    pages générées (non versionné)
-```
-
-### Où aller pour…
-
-| Besoin | Endroit |
-|---|---|
-| Modifier un build ou le texte de sa page | `leagues/<id>/builds/<build>/` |
-| Corriger une récompense de campagne | `leagues/<id>/campaign.json` |
-| Changer un conseil du compagnon | `src/poe2_builder/companion/advisor.py` |
-| Noter un patch du jeu | `leagues/<id>/league.json` |
-| Changer les couleurs, tailles ou espacements | `src/poe2_builder/site/web/styles/tokens.css` |
-| Changer un bloc des pages | le fichier du même nom dans `web/styles/` et `web/scripts/` |
+Calculations: Path of Building Community, MIT. Item pictures: RePoE. Font: Alegreya Sans, OFL.
+[Fontin](https://www.exljbris.com/fontin.html), the font of the game, is used when you have it: put `Fontin-Regular.ttf`, `Fontin-Bold.ttf` and
+`Fontin-SmallCaps.ttf` in `%LOCALAPPDATA%\Exulux\fonts`. Its licence does not allow us to include it.

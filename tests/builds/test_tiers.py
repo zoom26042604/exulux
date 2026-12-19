@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from poe2_builder.builds.tiers import TIERS_LUA
+from exulux.builds.tiers import TIERS_LUA
 
 
 @pytest.fixture(scope="module")

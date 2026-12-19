@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from poe2_builder.league import active_league, all_leagues, create, edit
+from exulux.league import active_league, all_leagues, create, edit
 
 
 def write_league(root: Path, id: str, start: str, end: str | None, patches=()) -> None:
@@ -36,7 +36,7 @@ def test_game_version_is_the_latest_patch(tmp_path):
 
 
 def test_project_leagues_are_valid():
-    assert active_league().builds.is_dir()
+    assert (active_league().folder / "campaign.json").is_file()
 
 
 def test_pob_is_late_only_when_a_patch_came_after_it(tmp_path):

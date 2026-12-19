@@ -1,5 +1,5 @@
-from poe2_builder.builds.check import compare, snapshot
-from poe2_builder.paths import ROOT
+from exulux.builds.check import compare, snapshot
+from exulux.paths import ROOT
 
 
 def build(problems=(), **stats):

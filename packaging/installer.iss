@@ -1,16 +1,16 @@
 ; Installateur Windows. Lancé par packaging/build.py, qui donne Version, Source et Icon.
 ; Installation pour l'utilisateur seul : pas de droits d'administrateur.
 [Setup]
-AppId={{6D0B7C0E-6C0B-4E0C-9D8C-7A5C3E1F2B10}
-AppName=PoE2 Companion
+AppId={{B7C4B0D2-3F55-4C1B-9A57-5E0C6C1C7A41}
+AppName=Exulux
 AppVersion={#Version}
-DefaultDirName={autopf}\PoE2 Companion
+DefaultDirName={autopf}\Exulux
 PrivilegesRequired=lowest
 DisableProgramGroupPage=yes
 DisableDirPage=auto
-OutputBaseFilename=PoE2-Companion-Setup-{#Version}
+OutputBaseFilename=Exulux-Setup-{#Version}
 SetupIconFile={#Icon}
-UninstallDisplayIcon={app}\PoE2 Companion.exe
+UninstallDisplayIcon={app}\Exulux.exe
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -25,7 +25,7 @@ Name: "fr"; MessagesFile: "compiler:Languages\French.isl"
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"
 
-; Une mise à jour repart d'un dossier propre. Les personnages sont ailleurs, dans %LOCALAPPDATA%\PoE2 Companion
+; Une mise à jour repart d'un dossier propre. Les personnages sont ailleurs, dans %LOCALAPPDATA%\Exulux
 [InstallDelete]
 Type: filesandordirs; Name: "{app}\_internal"
 
@@ -33,8 +33,8 @@ Type: filesandordirs; Name: "{app}\_internal"
 Source: "{#Source}\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 
 [Icons]
-Name: "{autoprograms}\PoE2 Companion"; Filename: "{app}\PoE2 Companion.exe"
-Name: "{autodesktop}\PoE2 Companion"; Filename: "{app}\PoE2 Companion.exe"; Tasks: desktopicon
+Name: "{autoprograms}\Exulux"; Filename: "{app}\Exulux.exe"
+Name: "{autodesktop}\Exulux"; Filename: "{app}\Exulux.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\PoE2 Companion.exe"; Description: "{cm:LaunchProgram,PoE2 Companion}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\Exulux.exe"; Description: "{cm:LaunchProgram,Exulux}"; Flags: nowait postinstall skipifsilent

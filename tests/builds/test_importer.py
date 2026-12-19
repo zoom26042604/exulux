@@ -3,15 +3,12 @@ import json
 
 import pytest
 
-from poe2_builder.builds.build_file import BuildFile, parse_gem_text
-from poe2_builder.builds.importer import load_into_engine, to_pob_xml
-from poe2_builder.league import active_league
-from poe2_builder.paths import ROOT
-from poe2_builder.pob.tree import TreeIndex
+from exulux.builds.build_file import BuildFile, parse_gem_text
+from exulux.builds.importer import load_into_engine, to_pob_xml
+from exulux.paths import ROOT
 
 SAMPLE = ROOT / "tests/fixtures/builds/sample"
 EARLY, LATE = SAMPLE / "early.build", SAMPLE / "late.build"
-LEAGUE_BUILDS = sorted(active_league().builds.rglob("*.build"))
 
 
 def test_buildfile_maps_to_known_tree_nodes(tree):
@@ -28,9 +25,9 @@ def test_trailing_attribute_list_is_not_allocated():
     assert "strength7" not in b.passives and "strength95" in b.passives
 
 
-@pytest.mark.parametrize("path", LEAGUE_BUILDS, ids=lambda p: p.stem)
-def test_league_build_tree_fits_in_points_available(engine, path):
-    load_into_engine(engine, BuildFile.load(path), TreeIndex())
+@pytest.mark.parametrize("path", [EARLY, LATE], ids=lambda p: p.stem)
+def test_build_tree_fits_in_points_available(engine, tree, path):
+    load_into_engine(engine, BuildFile.load(path), tree)
     used = engine.run("return (build.spec:CountAllocNodes())")
     quest = engine.run("return build.maxWeaponSets")
     extra = engine.stats(["ExtraPoints"]).get("ExtraPoints", 0)

@@ -1,7 +1,7 @@
 """Fabrique le programme et son installateur Windows : `uv run python packaging/build.py`.
 
 Résultat dans output/release/. L'installateur demande Inno Setup 6 (https://jrsoftware.org/isinfo.php) ; sans lui, on s'arrête au dossier.
-La police Fontin n'est pas incluse : sa licence interdit de la redistribuer (cf. README).
+Ni la police Fontin (licence) ni les images des objets (téléchargées au besoin) ne sont incluses.
 """
 import os
 import shutil
@@ -12,10 +12,10 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from poe2_builder.league import active_league
-from poe2_builder.paths import POB_DIR, ROOT, VENDOR
+from exulux.league import active_league
+from exulux.paths import POB_DIR, ROOT
 
-NAME = "PoE2 Companion"
+NAME = "Exulux"
 OUT = ROOT / "output" / "release"
 WORK = ROOT / "output" / "package"
 STAGE = WORK / "content"  # ce qui accompagne le code, rangé comme dans le dépôt
@@ -36,14 +36,10 @@ def icon(file: Path) -> None:
 
 
 def content() -> None:
-    """Leagues, pages de guide, images déjà connues, et la partie de PoB qui sert aux calculs."""
+    """Leagues, et la partie de PoB qui sert aux calculs."""
     shutil.rmtree(STAGE, ignore_errors=True)
     tree = active_league().tree_version
-    subprocess.run([sys.executable, "-m", "poe2_builder.cli", "site"], check=True, stdin=subprocess.DEVNULL)
     shutil.copytree(ROOT / "leagues", STAGE / "leagues")
-    shutil.copytree(ROOT / "output" / "site", STAGE / "output" / "site", ignore=shutil.ignore_patterns("*.ttf"))
-    if (VENDOR / "repoe").exists():
-        shutil.copytree(VENDOR / "repoe", STAGE / "vendor" / "repoe")
     pob = STAGE / "vendor" / POB_DIR.name
     old_trees = [p.name for p in (POB_DIR / "src" / "TreeData").iterdir() if p.is_dir() and p.name[0].isdigit() and p.name != tree]
     shutil.copytree(POB_DIR / "src", pob / "src", ignore=lambda folder, names: {
@@ -53,13 +49,13 @@ def content() -> None:
 
 
 def program() -> Path:
-    icon(WORK / "companion.ico")
+    icon(WORK / "exulux.ico")
     main = WORK / "main.py"
-    main.write_text("from poe2_builder.companion.app import run\nrun()\n", encoding="utf-8")
+    main.write_text("from exulux.app.window import run\nrun()\n", encoding="utf-8")
     sep = os.pathsep
     subprocess.run([sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--windowed", "--onedir", "--name", NAME,
-                    "--icon", str(WORK / "companion.ico"), "--distpath", str(OUT), "--workpath", str(WORK / "pyinstaller"), "--specpath", str(WORK),
-                    "--collect-data", "poe2_builder", "--copy-metadata", "poe2-builder", "--hidden-import", "lupa.luajit21",
+                    "--icon", str(WORK / "exulux.ico"), "--distpath", str(OUT), "--workpath", str(WORK / "pyinstaller"), "--specpath", str(WORK),
+                    "--collect-data", "exulux", "--copy-metadata", "exulux", "--hidden-import", "lupa.luajit21",
                     "--add-data", f"{STAGE}{sep}.", str(main)], check=True)
     return OUT / NAME
 
@@ -70,9 +66,9 @@ def installer(version: str) -> Path | None:
     iscc = next((p for p in places if p and Path(p).is_file()), None)
     if not iscc:
         return None
-    subprocess.run([str(iscc), "/Q", f"/DVersion={version}", f"/DSource={OUT / NAME}", f"/DIcon={WORK / 'companion.ico'}", f"/O{OUT}",
+    subprocess.run([str(iscc), "/Q", f"/DVersion={version}", f"/DSource={OUT / NAME}", f"/DIcon={WORK / 'exulux.ico'}", f"/O{OUT}",
                     str(Path(__file__).with_name("installer.iss"))], check=True)
-    return OUT / f"PoE2-Companion-Setup-{version}.exe"
+    return OUT / f"Exulux-Setup-{version}.exe"
 
 
 if __name__ == "__main__":

@@ -1,8 +1,8 @@
 import pytest
 
-from poe2_builder.pob import PobEngine
-from poe2_builder.pob.tree import TreeIndex
-from poe2_builder.site.art import GameArt
+from exulux.pob import PobEngine
+from exulux.pob.tree import TreeIndex
+from exulux.sheet.art import GameArt
 
 
 @pytest.fixture(scope="session")
@@ -23,6 +23,6 @@ def no_network(tmp_path_factory):
         raise OSError("réseau coupé pendant les tests")
 
     with pytest.MonkeyPatch.context() as mp:
-        mp.setattr("poe2_builder.site.art.download", refuse)
+        mp.setattr("exulux.sheet.art.download", refuse)
         mp.setattr(GameArt.__init__, "__defaults__", (tmp_path_factory.mktemp("repoe"),))
         yield

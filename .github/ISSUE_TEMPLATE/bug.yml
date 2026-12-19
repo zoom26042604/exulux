@@ -1,0 +1,14 @@
+name: Something is wrong
+description: A crash, a wrong number, or a page that does not work
+labels: [bug]
+body:
+  - type: textarea
+    attributes: {label: "What happened?", description: What you did, what you expected, and what you saw.}
+    validations: {required: true}
+  - type: input
+    attributes: {label: Exulux version, description: At the bottom of the Settings page.}
+    validations: {required: true}
+  - type: textarea
+    attributes: {label: Item or build, description: "For a wrong number, paste the item text or the Path of Building code.", render: text}
+  - type: textarea
+    attributes: {label: Log, description: "Content of %LOCALAPPDATA%\\Exulux\\exulux.log if the program did not start.", render: text}

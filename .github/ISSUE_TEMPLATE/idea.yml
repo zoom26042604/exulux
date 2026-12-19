@@ -1,0 +1,7 @@
+name: Idea
+description: Something Exulux could do for you
+labels: [enhancement]
+body:
+  - type: textarea
+    attributes: {label: "What would it help you do?"}
+    validations: {required: true}
