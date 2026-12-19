@@ -17,7 +17,7 @@ const numbers = {
     const gap = missing(s);
     $("stage-name").textContent = `${s.label}, level ${s.level}`;
     $("stage-text").textContent = s.text;
-    $("build-file").href = `files/${encodeURIComponent(s.file)}`;
+    $("build-file").href = s.url ?? `files/${encodeURIComponent(s.file)}`;
     $("figures").innerHTML = `
       <dl>${row("CombinedDPS", "DPS", "", gap ? `<small class="down">without ${esc(gap.split(", ")[0])}</small>` : "", "main")}
         ${row("TotalEHP", "Effective hit pool", "", "", "main")}</dl>

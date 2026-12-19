@@ -1,0 +1,164 @@
+"""Le compagnon de bout en bout, avec PoB, une league d'essai et le serveur web."""
+import dataclasses
+import json
+import shutil
+import threading
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+import pytest
+
+from poe2_builder.builds.share_code import encode_pob_code
+from poe2_builder.companion.server import make_server
+from poe2_builder.companion.service import Companion
+from poe2_builder.companion.store import Store
+from poe2_builder.league import active_league
+
+FIXTURES = Path(__file__).parents[1] / "fixtures" / "builds"
+GLOVES = """Item Class: Gloves
+Rarity: Rare
+Blood Grip
+Jewelled Gloves
+--------
+Item Level: 55
+--------
++70 to maximum Life
++28% to Lightning Resistance"""
+
+
+@pytest.fixture(scope="module")
+def app(tmp_path_factory):
+    folder = tmp_path_factory.mktemp("companion")
+    league = active_league()
+    files = folder / "league"
+    shutil.copytree(FIXTURES, files / "builds")
+    (files / "campaign.json").write_text(json.dumps({"rewards": [
+        {"id": "crow", "act": 1, "area": "Grounds", "who": "Crow", "points": 2}]}), encoding="utf-8")
+    log = folder / "Client.txt"
+    log.write_text("", encoding="utf-8")
+    app = Companion(folder / "assets", Store(folder / "c.db"), dataclasses.replace(league, builds=files / "builds"), log)
+    yield app
+    app.close()
+
+
+@pytest.fixture
+def id(app):
+    return app.create("Ada", "Druid", "sample")
+
+
+def test_new_character_gets_a_route_it_can_take(app, id):
+    me = app.character(id)
+    assert me["stage"]["class"] == "Druid" and not me["stage"]["ascendancy"] and me["points"]["earned"] == 0
+    advice = app.advice(id)
+    assert advice["target"]["label"] == app.guides["sample"]["stages"][0]["label"] and advice["route"]
+    path = [n["sid"] for n in advice["route"][0]["path"]]
+    app.take(id, path)
+    assert app.character(id)["points"]["spent"] == len(path)
+    app.refund(id, advice["route"][0]["path"][0]["id"])  # le reste du chemin ne tient plus
+    assert app.character(id)["points"]["spent"] == 0
+    with pytest.raises(ValueError):
+        app.take(id, path[-1:] if len(path) > 1 else ["nope"])
+
+
+def test_item_is_compared_then_worn_and_undone(app, id):
+    found = app.compare(id, GLOVES)
+    assert [s["slot"] for s in found["slots"]] == ["Gloves"] and found["slots"][0]["ehp"] > 0
+    with pytest.raises(ValueError):
+        app.equip(id, "Helmet", GLOVES)
+    before = app.character(id)["stage"]["stats"]["Life"]
+    app.equip(id, "Gloves", GLOVES)
+    me = app.character(id)
+    assert me["stage"]["stats"]["Life"] > before
+    assert [g["slot"] for g in app.gear(id)] == ["Gloves"]
+    app.restore(id, me["history"][-1]["id"])
+    assert app.character(id)["stage"]["stats"]["Life"] == before
+    with pytest.raises(ValueError):
+        app.compare(id, "bonjour")
+
+
+def test_gems_and_settings_are_checked(app, id):
+    app.skills(id, [{"name": "Entangle", "level": 3, "supports": ["Unleash"]}])
+    assert app.character(id)["skills"] == [{"name": "Entangle", "level": 3, "supports": ["Unleash"]}]
+    for bad in ([{"name": "Nope"}], [{"name": "Entangle", "level": 99}]):
+        with pytest.raises(ValueError):
+            app.skills(id, bad)
+    for bad in ({"level": 0}, {"level": True}, {"focus": "x"}, {"guide": {"folder": "../x"}}, {"build": {}}, {"name": " "}):
+        with pytest.raises(ValueError):
+            app.update(id, bad)
+
+
+def test_game_log_proposes_then_applies(app, id):
+    log = app._default_log
+    app.set_log(True)
+    path = app.advice(id)["route"][0]["path"]
+    other = next(s for s, n in app.tree.by_string_id.items() if n not in {p["id"] for p in path}
+                 and not (app.links.get(n, set()) & (set(app.starts) | {p["id"] for p in path})))
+    with log.open("a", encoding="utf-8") as f:
+        for text in ["[SCENE] Set Source [Grounds]", ": You have received 2 Passive Skill Points.", ": Ada (Druid) is now level 9",
+                     *(f"Successfully allocated passive skill id: {s}, name: X" for s in [*(p["sid"] for p in path), other])]:
+            f.write(f"2026/12/19 12:00:00 1 a [INFO Client 1] {text}\n")
+    live = app.live(id)
+    changes = live["changes"]
+    assert live["scene"] == "Grounds" and [r["id"] for r in live["here"]] == ["crow"]
+    assert changes["level"] == 9 and {n["sid"] for n in changes["allocated"]} == {p["sid"] for p in path}
+    app.apply_log(id, changes["end"], True, {}, changes["points"][0]["rewards"])
+    me = app.character(id)
+    assert (me["level"], me["points"]["earned"], me["points"]["spent"]) == (9, 10, len(path))
+    assert app.live(id)["changes"] is None
+    app.set_log(False)
+    assert not app.live(id)["on"]
+
+
+def test_import_code_and_export_for_the_game(app, id):
+    app.equip(id, "Gloves", GLOVES)
+    app.take(id, [n["sid"] for n in app.advice(id)["route"][0]["path"]])
+    app.skills(id, [{"name": "Entangle", "level": 3, "supports": ["Unleash"]}])
+    before = app.character(id)
+    xml = app._thread.submit(lambda: (app._load(app.store.state(id)), app.engine.run("return build:SaveDB('code')"))[1]).result()
+    other = app.create("Bob", "Witch")
+    app.import_build(other, encode_pob_code(xml))
+    after = app.character(other)
+    assert after["stage"]["class"] == "Druid" and after["points"]["spent"] == before["points"]["spent"]
+    assert after["stage"]["stats"]["Life"] == pytest.approx(before["stage"]["stats"]["Life"])
+    assert [s["name"] for s in after["skills"]] == ["Entangle"]
+
+    name, text = app.export(other)
+    build = json.loads(text)
+    assert name == "Bob.build" and "raw" not in text
+    assert "+70 to maximum Life" in build["inventory_slots"][0]["additional_text"]
+    app.import_build(id, text)  # le fichier se relit
+    assert app.character(id)["points"]["spent"] == before["points"]["spent"]
+    with pytest.raises(ValueError):
+        app.import_build(id, "pas un code")
+
+
+def test_server_is_local_only(app, id, tmp_path):
+    server = make_server(app, 0, tmp_path)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{server.server_address[1]}"
+
+    def ask(path, body=None, **headers):
+        data = None if body is None else json.dumps(body).encode()
+        request = urllib.request.Request(url + path, data, {k.replace("_", "-"): v for k, v in headers.items()})
+        try:
+            with urllib.request.urlopen(request) as r:
+                return r.status, r.read()
+        except urllib.error.HTTPError as e:
+            return e.code, e.read()
+
+    kind = {"Content_Type": "application/json"}
+    try:
+        assert ask("/")[0] == ask("/app.js")[0] == ask("/app.css")[0] == ask("/assets/tree.js")[0] == 200
+        assert ask("/api/overview")[0] == 200
+        assert ask("/api/overview", Host="evil.example")[0] == 403
+        assert ask("/api/select", {"id": id}, **kind, Origin="https://evil.example")[0] == 403
+        assert ask("/api/select", {"id": id}, Content_Type="text/plain")[0] == 403
+        assert ask("/api/select", {"id": id}, **kind)[0] == 200
+        assert ask("/api/character?id=999")[0] == 404
+        assert ask("/api/update", {"id": id, "level": 500}, **kind)[0] == 400
+        assert ask("/assets/..%2f..%2fc.db")[0] == 404
+        assert ask(f"/app/files/character.build?id={id}")[0] == 200
+    finally:
+        server.shutdown()
+        server.server_close()

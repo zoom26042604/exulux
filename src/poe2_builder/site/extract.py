@@ -116,12 +116,18 @@ def _note(warning: str) -> str:
 def stage(eng: PobEngine, tree: TreeIndex, path: Path) -> dict:
     """Données d'une étape du build (un fichier .build)."""
     b = BuildFile.load(path)
-    warnings = load_into_engine(eng, b, tree)
+    return loaded(eng, b, load_into_engine(eng, b, tree))
+
+
+def loaded(eng: PobEngine, b: BuildFile, warnings: list[str]) -> dict:
+    """Données du build qui vient d'être chargé dans PoB."""
     data = json.loads(eng.run(_STAGE_LUA))
     data["nodes"].sort(key=lambda n: n["id"])  # Lua ne garantit pas l'ordre : pages identiques à données égales
     data["items"].sort(key=lambda i: i["slot"])
     data["level"] = eng.info()["level"]
     data["class"], data["ascendancy"] = eng.info()["class"], eng.info()["ascendancy"]
+    if data["ascendancy"] == "None":  # personnage qui n'a pas encore choisi
+        data["ascendancy"] = None
     data["stats"] = {k: round(v, 2) for k, v in eng.stats(STATS).items() if math.isfinite(v)}
     data["notes"] = [_note(w) for w in warnings]
     filled = {i["slot"] for i in data["items"]}

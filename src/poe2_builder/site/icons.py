@@ -1,6 +1,7 @@
 """Extraction des icônes du jeu fournies par PoB (tableaux de textures DDS compressés en zstd)."""
 from __future__ import annotations
 
+import hashlib
 import io
 import struct
 from functools import lru_cache
@@ -69,7 +70,8 @@ class IconStore:
         if not icon or icon not in self.sources:
             return None
         if icon not in self.names:
-            name = f"{len(self.names)}.webp"
-            self.image(icon).save(self.out / name, quality=88)
+            name = hashlib.md5(icon.encode()).hexdigest()[:12] + ".webp"  # stable : le navigateur peut le garder
+            if not (self.out / name).exists():
+                self.image(icon).save(self.out / name, quality=88)
             self.names[icon] = name
         return self.names[icon]

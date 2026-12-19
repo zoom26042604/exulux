@@ -1,0 +1,75 @@
+// Cadre de l'application : entête du personnage, navigation, et distribution des actions.
+const TABS = [["now", "Now"], ["gear", "Gear"], ["character", "Character"], ["campaign", "Campaign"], ["guides", "Guides"], ["settings", "Settings"]];
+
+function frame() {
+  const m = app.me, s = m && stage(), l = app.over.league, p = m?.points;
+  if (!m) return `<main>${views.welcome.html()}</main>`;
+  const others = app.over.characters;
+  return `<a class="skip" href="#main">Skip to the page</a><header class="top me">${m.art ? `<img class="art" src="${ASSETS}/art/${esc(m.art)}" alt="" width="1100" height="1100">` : ""}
+    <div class="intro">${others.length > 1 ? `<label class="switch"><span class="away">Character</span><select id="who">${options(others.map(c => [String(c.id), c.name]), String(m.id))}</select></label>` : ""}
+      <h1>${esc(m.name)}</h1><p class="who">${esc(s.ascendancy ?? "")} ${esc(s.class)}, level ${m.level}</p>
+      <p id="zone">${app.live?.scene ? `In ${esc(app.live.scene)}` : ""}</p>
+      <p class="row">${m.level < 100 ? act("level", `I am level ${m.level + 1}`, m.level + 1) : ""}${p.free > 0 ? `<span class="up">${plural(p.free, "passive point")} to spend</span>` : ""}</p>
+      <p class="age">${esc(l.name)}, version ${esc(l.gameVersion)}.${l.late ? " <strong>A game patch came out after Path of Building's data, so some numbers may be out of date.</strong>" : ""}</p></div></header>
+    <nav class="stages tabs" aria-label="Pages"><ul>${TABS.map(([id, label]) => `<li><a href="#${id}"${id === app.view ? ' aria-current="page"' : ""}>${label}</a></li>`).join("")}</ul></nav>
+    <main id="main" tabindex="-1">${views[app.view].html()}</main>`;
+}
+
+// `keep` : même page, donc on garde le défilement, le bouton actif et la position dans l'arbre
+function draw(keep) {
+  const focus = document.activeElement?.dataset, y = scrollY;
+  details.hide(true);
+  $("app").innerHTML = frame();
+  document.title = app.me ? `${app.me.name}, ${TABS.find(([id]) => id === app.view)[1]}` : "Create a character";
+  if (!app.me) return;
+  const view = views[app.view];
+  view.start?.(); view.show?.(keep);
+  const tab = document.querySelector(".tabs [aria-current]"), bar = tab.closest("nav"), r = tab.getBoundingClientRect();
+  bar.scrollLeft += r.left - (innerWidth - r.width) / 2;
+  if (!keep) return;
+  scrollTo(0, y);
+  const key = focus && ["act", "rewardCheck", "stagePick"].find(k => focus[k]);
+  if (key) [...document.querySelectorAll(`[data-${key.replace(/[A-Z]/g, c => "-" + c.toLowerCase())}]`)].find(e => e.dataset[key] === focus[key])?.focus({ preventScroll: true });
+}
+
+async function refresh() {
+  app.over = await request("overview");
+  if (app.over.current == null) { app.me = null; return draw(); }
+  const same = app.me?.id === app.over.current;
+  app.me = { id: app.over.current };
+  app.me = await read("character");
+  Object.assign(B, { stages: [{ ...app.me.stage, url: `/app/files/character.build?id=${app.me.id}` }], gems: { ...B.gems, ...app.me.gems } });
+  state.alloc = new Map(stage().nodes.map(n => [n.id, n]));
+  for (const id of state.alloc.keys()) state.planned.delete(id);
+  if (!same) state.planned = new Set();
+  draw(same);
+}
+
+const asked = () => TABS.some(([id]) => id === location.hash.slice(1)) ? location.hash.slice(1) : "now";
+addEventListener("hashchange", () => {
+  if (location.hash === "#main") return;
+  app.view = asked(); gemEditor.open = false;
+  draw(); scrollTo(0, Math.min(scrollY, $("main")?.offsetTop ?? 0));
+});
+document.addEventListener("click", e => {
+  const skip = e.target.closest(".skip");
+  if (skip) { e.preventDefault(); return $("main").focus(); }
+  const b = e.target.closest("[data-act]");
+  if (!b) return;
+  e.preventDefault();
+  if (!document.body.hasAttribute("aria-busy")) actions[b.dataset.act](b.dataset.v === undefined ? undefined : JSON.parse(b.dataset.v), b);
+});
+document.addEventListener("submit", e => { e.preventDefault(); if (e.target.dataset.form) actions[e.target.dataset.form](undefined, e.target); });
+document.addEventListener("change", async e => {
+  if (e.target.id !== "who") return;
+  await request("select", { id: +e.target.value });
+  app.live = null; items.found = null; items.text = "";
+  await refresh(); live.update();
+});
+actions.level = level => change("update", { level }, `Level ${level}. You have a point to spend.`);
+
+document.body.append(details.box);
+document.body.insertAdjacentHTML("beforeend", "<p id=\"message\" role=\"status\" hidden></p>");
+app.view = asked();
+refresh().then(() => live.update()).catch(e => { $("app").innerHTML = `<main><h1>The companion did not start</h1><p>${esc(e.message)}</p></main>`; });
+setInterval(() => live.update(), 5000);

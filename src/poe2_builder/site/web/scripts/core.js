@@ -5,7 +5,8 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};
 const fmt = n => Math.round(n).toLocaleString("en-US").replace("-", "−");
 const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
-const state = { stage: 0, alloc: new Map(), added: new Set() };
+const state = { stage: 0, alloc: new Map(), added: new Set(),
+  planned: new Set(), nodeActions: null }; // ces deux-là ne servent qu'au compagnon
 const stage = () => B.stages[state.stage];
 const previous = () => B.stages[state.stage - 1];
 

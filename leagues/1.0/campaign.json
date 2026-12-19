@@ -1,0 +1,39 @@
+{
+ "sources": [
+  "https://exilecompanion.com/poe2-campaign-guide/rewards",
+  "https://metabot.gg/en/path-of-exile-2/permanent-bonuses"
+ ],
+ "checked": "2026-12-19",
+ "rewards": [
+  {"id": "beira", "act": 1, "area": "Clearfell", "who": "Beira of the Rotten Pack", "mods": ["+10% to Cold Resistance"]},
+  {"id": "crowbell", "act": 1, "area": "Hunting Grounds", "who": "The Crowbell", "points": 2},
+  {"id": "king-in-the-mists", "act": 1, "area": "Freythorn", "who": "The King in the Mists", "mods": ["+30 to Spirit"]},
+  {"id": "una-lute", "act": 1, "area": "Ogham Farmlands", "who": "Una's Lute", "turnIn": "Clearfell Encampment", "points": 2},
+  {"id": "candlemass", "act": 1, "area": "Ogham Manor", "who": "Candlemass", "mods": ["+20 to maximum Life"]},
+  {"id": "kabala", "act": 2, "area": "Keth", "who": "Kabala, Constrictor Queen", "points": 2},
+  {"id": "sun-clan-relic", "act": 2, "area": "Valley of the Titans", "who": "Sun Clan Relic altar", "options": [["30% increased Charm Charges gained", "+1 Charm Slot"], ["30% increased Charm Effect Duration", "+1 Charm Slot"]]},
+  {"id": "final-letter", "act": 2, "area": "Deshar", "who": "Final Letter, for Shambrin", "turnIn": "The Ardura Caravan", "points": 2},
+  {"id": "garukhan", "act": 2, "area": "The Spires of Deshar", "who": "Sisters of Garukhan shrine", "mods": ["+10% to Lightning Resistance"]},
+  {"id": "silverfist", "act": 3, "area": "Jungle Ruins", "who": "Mighty Silverfist", "points": 2},
+  {"id": "venom-draught", "act": 3, "area": "The Venom Crypts", "who": "Venom Draught, for Servi", "turnIn": "Ziggurat Encampment", "options": [["25% increased Stun Threshold"], ["30% increased Elemental Ailment Threshold"], ["25% increased Mana Regeneration Rate"]]},
+  {"id": "blackjaw", "act": 3, "area": "Jiquani's Machinarium", "who": "Blackjaw, the Remnant", "mods": ["+10% to Fire Resistance"]},
+  {"id": "ignagduk", "act": 3, "area": "The Azak Bog", "who": "Ignagduk, the Bog Witch", "mods": ["+30 to Spirit"]},
+  {"id": "sacrificial-heart", "act": 3, "area": "Aggorat", "who": "Sacrificial Heart", "points": 2},
+  {"id": "omniphobia", "act": 4, "area": "Journey's End", "who": "Omniphobia", "turnIn": "Kingsmarch", "points": 2},
+  {"id": "goddess-of-justice", "act": 4, "area": "Abandoned Prison", "who": "Goddess of Justice", "options": [["30% increased Life Recovery from Flasks"], ["30% increased Mana Recovery from Flasks"]]},
+  {"id": "tribal-medicine", "act": 4, "area": "Whakapanu Island", "who": "Great White One, then Kaimana", "turnIn": "Kingsmarch", "options": [["30% increased Global Armour, Evasion and Energy Shield"], ["+15% of Armour also applies to Elemental Damage", "Gain Deflection Rating equal to 12% of Evasion Rating", "12% faster start of Energy Shield Recharge"]]},
+  {"id": "navali", "act": 4, "area": "Eye of Hinekora", "who": "Navali's Rest", "mods": ["5% increased maximum Mana"]},
+  {"id": "tawhoa", "act": 4, "area": "Halls of the Dead", "who": "Tawhoa's test", "options": [["+5 to Dexterity"], ["+5% to Lightning Resistance"]]},
+  {"id": "tasalio", "act": 4, "area": "Halls of the Dead", "who": "Tasalio's test", "options": [["+5 to Intelligence"], ["+5% to Cold Resistance"]]},
+  {"id": "ngamahu", "act": 4, "area": "Halls of the Dead", "who": "Ngamahu's test", "options": [["+5 to Strength"], ["+5% to Fire Resistance"]]},
+  {"id": "yama", "act": 4, "area": "Trial of the Ancestors", "who": "Yama the White", "points": 2},
+  {"id": "cisterns", "act": 5, "area": "The Cisterns", "who": "Restoring the Supply, for Elwynian", "turnIn": "The Hideaway", "mods": ["5% increased maximum Life"]},
+  {"id": "thrax", "act": 5, "area": "The Grand Arena", "who": "Thrax, Cyclops of Trarthus", "turnIn": "The Hideaway", "points": 2},
+  {"id": "armando", "act": 5, "area": "Den of Pleasure", "who": "Armando the Showman", "turnIn": "The Hideaway", "points": 2},
+  {"id": "gemcrust-skull", "act": 5, "area": "Blighted Crypt", "who": "Gemcrust Skull", "turnIn": "The Hideaway", "mods": ["+40 to Spirit"]},
+  {"id": "high-templar-library", "act": 5, "area": "Estate of the High Templar", "who": "Library book", "mods": ["+5% to Chaos Resistance"], "unconfirmed": true},
+  {"id": "act-5-fish", "act": 5, "area": "Act 5", "who": "Catch the fish", "points": 1, "unconfirmed": true},
+  {"id": "oriana", "act": 6, "area": "Oriana's Dream", "who": "Oriana the Fractured", "points": 2},
+  {"id": "doryani", "act": 6, "area": "The Ziggurat Refuge", "who": "Doryani, at the end of the campaign", "points": 2, "unconfirmed": true}
+ ]
+}

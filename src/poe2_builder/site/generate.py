@@ -45,7 +45,7 @@ def _page(title: str, body: str, assets: str, scripts: list[str] = ()) -> str:
             f'<link rel="stylesheet" href="{assets}/style.css"></head><body>{body}{tags}</body></html>')
 
 
-def _write_assets(assets: Path, eng: PobEngine, tree: TreeIndex) -> IconStore:
+def write_assets(assets: Path, eng: PobEngine, tree: TreeIndex) -> IconStore:
     assets.mkdir(parents=True, exist_ok=True)
     for kind, names, ext in (("styles", STYLES, "css"), ("scripts", SCRIPTS, "js")):
         text = "\n".join((WEB / kind / f"{n}.{ext}").read_text(encoding="utf-8") for n in names)
@@ -70,7 +70,7 @@ def _write_assets(assets: Path, eng: PobEngine, tree: TreeIndex) -> IconStore:
     return icons
 
 
-def _write_art(ascendancy: str, character: str, assets: Path, icons: IconStore) -> str | None:
+def write_art(ascendancy: str, character: str, assets: Path, icons: IconStore) -> str | None:
     """Illustration de l'ascendance (à défaut, de la classe)."""
     for name in (ascendancy, character):
         if (art := icons.image(f"Classes{name}")) is not None:
@@ -79,6 +79,24 @@ def _write_art(ascendancy: str, character: str, assets: Path, icons: IconStore) 
             art.resize((1100, 1100), Image.LANCZOS).save(assets / "art" / file, quality=86)
             return file
     return None
+
+
+def add_pictures(data: dict, icons: IconStore, pictures: GameArt) -> None:
+    """Ajoute leurs images aux passifs et aux objets d'une étape."""
+    for n in data["nodes"]:
+        n["icon"] = icons.get(n.get("icon"))
+    for i in data["items"]:
+        unique = i["rarity"] == "UNIQUE"
+        i["art"] = pictures.get("unique", i["name"].split(", ")[0]) if unique else pictures.get("base", i["base"])
+
+
+def gem_cards(eng: PobEngine, names: set[str], icons: IconStore, pictures: GameArt) -> dict[str, dict]:
+    gems = {}
+    for name in sorted(names):
+        if info := extract.gem(eng, name):
+            art = pictures.get("support", name) if info["support"] else None
+            gems[name] = info | {"icon": icons.get(info.get("icon")), "art": art}
+    return gems
 
 
 def _build_page(eng: PobEngine, tree: TreeIndex, league: League, folder: Path, out: Path, icons: IconStore) -> dict:
@@ -90,23 +108,15 @@ def _build_page(eng: PobEngine, tree: TreeIndex, league: League, folder: Path, o
     for s in guide["stages"]:
         data = extract.stage(eng, tree, folder / s["file"])
         data["notes"] += s.get("notes", [])  # limites propres à ce build, écrites dans guide.json
-        for n in data["nodes"]:
-            n["icon"] = icons.get(n.get("icon"))
-        for i in data["items"]:
-            unique = i["rarity"] == "UNIQUE"
-            i["art"] = pictures.get("unique", i["name"].split(", ")[0]) if unique else pictures.get("base", i["base"])
+        add_pictures(data, icons, pictures)
         name = Path(s["file"]).name
         shutil.copy(folder / s["file"], page / "files" / name)
         stages.append(s | data | {"file": name, "group": "Endgame" if "endgame" in Path(s["file"]).parts else "Campaign"})
     names = {g["name"] for s in stages for skill in s["skills"] for g in skill}
     names |= set(re.findall(r"\[\[(.+?)\]\]", json.dumps(guide, ensure_ascii=False)))
-    gems = {}
-    for name in sorted(names):
-        if info := extract.gem(eng, name):
-            art = pictures.get("support", name) if info["support"] else None
-            gems[name] = info | {"icon": icons.get(info.get("icon")), "art": art}
+    gems = gem_cards(eng, names, icons, pictures)
     last = stages[-1]
-    art = _write_art(last["ascendancy"], last["class"], out / "assets", icons)
+    art = write_art(last["ascendancy"], last["class"], out / "assets", icons)
     _js(page / "data.js", "BUILD", guide | {"stages": stages, "gems": gems, "art": art, "league": {
         "name": league.name, "gameVersion": league.game_version, "pobDate": league.pob_date,
         "late": league.pob_may_be_late, "end": league.end}})
@@ -122,7 +132,7 @@ def _league_site(league: League, out: Path) -> None:
     """Dossier autonome d'une league, calculé avec PoB."""
     eng, tree = PobEngine(), TreeIndex(league.tree_version)
     eng.g.newBuild()
-    icons = _write_assets(out / "assets", eng, tree)
+    icons = write_assets(out / "assets", eng, tree)
     done = [_build_page(eng, tree, league, g.parent, out, icons) for g in sorted(league.builds.glob("*/guide.json"))]
     (out / "builds.json").write_text(json.dumps(done, ensure_ascii=False, indent=1), encoding="utf-8")
 

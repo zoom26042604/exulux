@@ -13,5 +13,8 @@ vendor/
 # Pages générées (uv run poe2 site)
 /output/
 
+# Personnages suivis (uv run poe2 play)
+/data/
+
 # Police non redistribuable, copiée dans les pages archivées
 leagues/*/archive/assets/fonts/fontin-*.ttf

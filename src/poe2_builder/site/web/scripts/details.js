@@ -13,8 +13,8 @@ const details = (() => {
   };
   const node = id => {
     const a = state.alloc.get(id), n = T.nodes[id];
-    const when = a ? state.added.has(id) && previous() ? `Taken since ${previous().label}` : "Taken" : "Not taken";
-    return card(`<h3>${esc(a?.name ?? n[3])}</h3><p class="sub">${esc(when)}</p>${lines(a?.stats ?? n[4])}`);
+    const when = a ? state.added.has(id) && previous() ? `Taken since ${previous().label}` : "Taken" : state.planned.has(id) ? "Suggested next" : "Not taken";
+    return card(`<h3>${esc(a?.name ?? n[3])}</h3><p class="sub">${esc(when)}</p>${lines(a?.stats ?? n[4])}${state.nodeActions?.(id) ?? ""}`);
   };
   const content = el => el.dataset.gem ? gem(el.dataset.gem) : el.dataset.slot ? equipment.card(el.dataset.slot) : node(+el.dataset.node);
 

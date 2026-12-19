@@ -21,13 +21,13 @@ const tree = (() => {
     <p class="hint tree-hint">Drag to move. Click the tree, then scroll to zoom. Gold is taken, bright gold is new at this stage.</p>
     <h3>Key passives</h3><ul class="notables" id="notables"></ul></section>`;
 
-  function show() {
+  function show(keepView) {
     const s = stage(), p = previous();
     const gone = p ? p.nodes.filter(n => !state.alloc.has(n.id)).length : 0;
     $("points").textContent = `${s.nodes.length} passives` + (p ? `, ${state.added.size} new and ${gone} refunded since ${p.label}` : "");
     $("notables").innerHTML = s.nodes.filter(isBig).sort((a, b) => state.added.has(b.id) - state.added.has(a.id) || a.name.localeCompare(b.name)).map(n =>
       `<li><button data-node="${n.id}">${n.icon ? `<img src="${icon(n.icon)}" alt="" width="64" height="64" loading="lazy">` : ""}<span>${esc(n.name)}</span>${state.added.has(n.id) ? "<small class=\"up\">new</small>" : ""}</button></li>`).join("");
-    fit();
+    keepView === true ? redraw() : fit();
   }
 
   function setAscendancy(on) {
@@ -88,9 +88,10 @@ const tree = (() => {
     for (const [id, n] of shown()) {
       if (isStart(n)) continue;
       const a = state.alloc.get(+id), fresh = state.added.has(+id), marked = +id === hover || +id === focus;
-      const r = Math.max(RADIUS[n[2]] ?? 34, a ? (n[2] === "Normal" ? 3 : w < 600 ? 7 : 10) * px : 1.2 * px);
+      const planned = !a && state.planned.has(+id);
+      const r = Math.max(RADIUS[n[2]] ?? 34, a ? (n[2] === "Normal" ? 3 : w < 600 ? 7 : 10) * px : planned ? 4 * px : 1.2 * px);
       cx.beginPath(); cx.arc(n[0], n[1], r, 0, 7);
-      cx.fillStyle = a ? fresh ? colors.fresh : colors.taken : n[2] === "Normal" ? colors.idle : colors.idleBig; cx.fill();
+      cx.fillStyle = planned ? colors.planned : a ? fresh ? colors.fresh : colors.taken : n[2] === "Normal" ? colors.idle : colors.idleBig; cx.fill();
       if (a && r * view.k > 6) {
         const pic = a.icon && image(icon(a.icon));
         if (pic) { cx.save(); cx.clip(); cx.drawImage(pic, n[0] - r, n[1] - r, 2 * r, 2 * r); cx.restore(); }
@@ -127,7 +128,7 @@ const tree = (() => {
     const css = getComputedStyle(document.documentElement), probe = document.createElement("i");
     document.body.append(probe);
     const read = name => { probe.style.color = css.getPropertyValue(name); return getComputedStyle(probe).color; };
-    colors = { idle: read("--tree-idle"), idleBig: read("--tree-idle-big"), taken: read("--gold"), fresh: read("--gold-bright"), text: read("--text") };
+    colors = { idle: read("--tree-idle"), idleBig: read("--tree-idle-big"), taken: read("--gold"), fresh: read("--gold-bright"), text: read("--text"), planned: read("--up") };
     probe.remove();
 
     const at = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };

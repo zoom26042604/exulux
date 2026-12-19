@@ -14,7 +14,29 @@ uv run poe2 setup    # télécharge Path of Building (version épinglée) dans v
 uv run poe2 check    # vérifie que le moteur démarre
 ```
 
-## Utilisation
+## Le compagnon
+
+```bash
+uv run poe2 play     # ou double-clic sur companion.cmd
+```
+
+Une page s'ouvre dans le navigateur, pour suivre un personnage du niveau 1 à l'endgame :
+
+| Page | Ce qu'elle dit |
+|---|---|
+| Now | prochains passifs, gemmes à changer, équipement à remplacer, récompenses de la zone |
+| Gear | si un objet copié dans le jeu (Ctrl+C) vaut mieux que l'actuel, et quoi chercher par emplacement |
+| Character | fiche complète, gemmes et arbre modifiables, historique avec retour en arrière, fichier pour le jeu |
+| Campaign | récompenses permanentes obtenues et restantes |
+| Guides | build suivi et étape visée |
+| Settings | niveau, priorité, import d'un code Path of Building, autre personnage |
+
+Les gains sont calculés par Path of Building. Un passif qui dépend d'une situation (ennemi cloué, choqué...) ne compte que si
+elle est cochée dans Settings. « Follow my game » lit le journal du jeu pour proposer les changements de niveau et de passifs ;
+il est désactivé par défaut, ignore le chat et ne touche jamais au jeu. Tout reste sur l'ordinateur, dans `data/companion.db`
+(à copier pour une sauvegarde).
+
+## Autres commandes
 
 ```bash
 uv run poe2 stats leagues/1.0/builds/raxx-plant-oracle-druid/endgame/2-endgame.build
@@ -45,6 +67,8 @@ uv run poe2 league close --end 2027-04-20      # fige les pages dans leagues/<id
 uv run poe2 league new 1.1 "Nom" --start 2027-04-30 --tree 1_1
 ```
 
+Penser à écrire le `campaign.json` de la nouvelle league : sans lui, le compagnon marche mais ne compte pas les récompenses.
+
 Les pages figées restent sur l'accueil et ne dépendent plus de Path of Building.
 
 ### La police Fontin
@@ -62,6 +86,7 @@ téléchargées une seule fois, dans `vendor/repoe/`.
 leagues/                   le contenu : un dossier par league du jeu
   1.0/
     league.json            nom, dates, patchs, version de l'arbre et de Path of Building
+    campaign.json          récompenses permanentes de la campagne
     builds/<build>/        guide.json (textes de la page, en anglais) + fichiers .build (leveling/, endgame/)
                            + <fichier>.character.json pour un vrai personnage : niveau, pénalité, récompenses de quête
     archive/               pages figées, une fois la league terminée
@@ -71,10 +96,12 @@ src/poe2_builder/          le code : un dossier par sujet
   paths.py                 emplacement de tous les dossiers
   pob/                     Path of Building : installation, moteur de calcul, arbre passif
   builds/                  fichiers .build, import dans PoB, comparaison entre versions, codes de partage
+  companion/               compagnon de jeu : conseils, suivi, serveur local ; web/ contient son interface
   site/                    génération des pages ; web/ contient styles/, scripts/ et fonts/
 tests/                     même découpage que src/, avec un build d'exemple dans fixtures/
 docs/                      research.md (connaissances du jeu), design/ (décisions)
 vendor/                    Path of Building (téléchargé, non versionné)
+data/                      personnages suivis et leur historique (non versionné)
 output/                    pages générées (non versionné)
 ```
 
@@ -83,6 +110,8 @@ output/                    pages générées (non versionné)
 | Besoin | Endroit |
 |---|---|
 | Modifier un build ou le texte de sa page | `leagues/<id>/builds/<build>/` |
+| Corriger une récompense de campagne | `leagues/<id>/campaign.json` |
+| Changer un conseil du compagnon | `src/poe2_builder/companion/advisor.py` |
 | Noter un patch du jeu | `leagues/<id>/league.json` |
 | Changer les couleurs, tailles ou espacements | `src/poe2_builder/site/web/styles/tokens.css` |
 | Changer un bloc des pages | le fichier du même nom dans `web/styles/` et `web/scripts/` |

@@ -53,6 +53,25 @@ def cmd_site(args: argparse.Namespace) -> None:
         webbrowser.open((out / "index.html").resolve().as_uri())
 
 
+def cmd_play(args: argparse.Namespace) -> None:
+    from .companion.server import make_server
+    from .companion.service import Companion
+    print("Démarrage de Path of Building...")
+    app = Companion(OUTPUT / "companion")
+    try:
+        server = make_server(app, args.port)
+    except OSError:
+        raise RuntimeError(f"le port {args.port} est déjà pris. Le compagnon est peut-être déjà ouvert ; sinon : --port {args.port + 1}") from None
+    url = f"http://127.0.0.1:{args.port}/"
+    print(f"Compagnon : {url}  (Ctrl+C pour l'arrêter)")
+    if not args.no_open:
+        webbrowser.open(url)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
 def cmd_update(args: argparse.Namespace) -> None:
     from .builds.check import compare, snapshot_with
     from .league import active_league, edit
@@ -121,6 +140,10 @@ def main() -> None:
     s.add_argument("--out", default=OUTPUT / "site")
     s.add_argument("--open", action="store_true", help="ouvre le résultat dans le navigateur")
     s.set_defaults(func=cmd_site)
+    s = sub.add_parser("play", help="ouvre le compagnon : suivi du personnage et conseils")
+    s.add_argument("--port", type=int, default=8750)
+    s.add_argument("--no-open", action="store_true", help="n'ouvre pas le navigateur")
+    s.set_defaults(func=cmd_play)
     s = sub.add_parser("update", help="teste une autre version de PoB sur les builds, sans rien changer")
     s.add_argument("--commit", help="commit de PoB, identifiant complet (défaut : le plus récent)")
     s.add_argument("--accept", action="store_true", help="adopte cette version après le rapport")

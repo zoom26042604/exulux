@@ -8,7 +8,8 @@ Format source (JSON) :
   inventory_slots[] : {inventory_id, slot_x, unique_name? | additional_text (base + mods)}
 
 Pour un personnage réel, `<nom>.character.json` à côté du `.build` donne ce que ce format ne
-contient pas : {"level", "resistancePenalty", "questRewards": [lignes de mod obtenues]}.
+contient pas : {"level", "resistancePenalty", "questRewards": [lignes de mod obtenues], "quests": {récompense de
+campaign.json: true ou n° d'option}, "conditions": [options de PoB à cocher, ex. "conditionEnemyPinned"]}.
 """
 from __future__ import annotations
 
@@ -61,8 +62,12 @@ class BuildFile:
 
     @classmethod
     def load(cls, path: str | Path) -> "BuildFile":
-        d = json.loads(Path(path).read_text(encoding="utf-8"))
         character = Path(path).with_suffix(".character.json")
+        return cls.from_dict(json.loads(Path(path).read_text(encoding="utf-8")),
+                             json.loads(character.read_text(encoding="utf-8")) if character.exists() else None)
+
+    @classmethod
+    def from_dict(cls, d: dict, character: dict | None = None) -> "BuildFile":
         passives = {p["id"]: p for p in reversed(_allocated(d.get("passives", [])))}
         choices = {i: _ATTRIBUTE_TEXT.search(p.get("additional_text") or "") for i, p in passives.items()}
         return cls(
@@ -76,5 +81,5 @@ class BuildFile:
             skills=d.get("skills", []),
             items=d.get("inventory_slots", []),
             raw=d,
-            character=json.loads(character.read_text(encoding="utf-8")) if character.exists() else None,
+            character=character,
         )

@@ -49,13 +49,16 @@ const equipment = {
   card(slot) {
     const it = this.find(slot), old = this.find(slot, previous());
     if (!it) return "";
-    const frame = ["left", "middle", "right"].map(s => `--${s}:url(${ASSETS}/slots/${it.rarity}-${s}.png)`).join(";");
     const replaced = old && itemName(old) !== itemName(it);
+    return this.sheet(it, replaced ? `<p class="before">Replaces ${esc(itemName(old))} from ${esc(previous().label)}.</p>` : "");
+  },
+
+  sheet(it, after = "") {
+    const frame = ["left", "middle", "right"].map(s => `--${s}:url(${ASSETS}/slots/${it.rarity}-${s}.png)`).join(";");
     return `<h3 class="card-title ${it.rarity}" style="${frame}">${esc(itemName(it))}${it.base && itemName(it) !== it.base ? `<span>${esc(it.base)}</span>` : ""}</h3>
       <div class="card-body">${it.level ? `<p class="req">Requires level ${it.level}</p>` : ""}
       ${it.missing ? "<p>Path of Building does not have this item yet, so its modifiers are unknown here.</p>" : ""}
-      ${it.implicits.length ? `<ul class="plain">${it.implicits.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}${this.mods(it)}
-      ${replaced ? `<p class="before">Replaces ${esc(itemName(old))} from ${esc(previous().label)}.</p>` : ""}</div>`;
+      ${it.implicits.length ? `<ul class="plain">${it.implicits.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}${this.mods(it)}${after}</div>`;
   },
 
   choose(slot) {

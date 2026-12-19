@@ -64,7 +64,8 @@ def _skills_xml(skills: list[dict], level: int) -> str:
 def to_pob_xml(b: BuildFile, tree: TreeIndex, level: int = 90) -> tuple[str, list[str]]:
     """Construit le XML PoB (arbre + gemmes). Retourne (xml, avertissements)."""
     warnings: list[str] = []
-    class_name, asc_name = tree.ascendancies.get(b.ascendancy, ("", ""))
+    # Avant la première ascendance, un personnage réel n'a que sa classe
+    class_name, asc_name = tree.ascendancies.get(b.ascendancy, ((b.character or {}).get("class", ""), ""))
     if not class_name:
         warnings.append(f"Ascendance inconnue : {b.ascendancy}")
     hashes = []
@@ -121,6 +122,8 @@ def _item_text(entry: dict) -> str:
 
     Les lignes sans numéro (`Name: …`, `Quality: 11`, `Implicits: 1`) décrivent un objet réel.
     """
+    if entry.get("raw"):  # texte copié en jeu ou venu de PoB, que PoB lit tel quel
+        return entry["raw"]
     base, *lines = [l.strip() for l in entry["additional_text"].split("\n")]
     name, mods, count = entry.get("unique_name"), [], 0
     for l in lines:
@@ -165,7 +168,7 @@ end
 # Personnage réel : ses récompenses remplacent celles que PoB déduit du niveau. Elles passent par
 # les mods libres de PoB, car sa liste de quêtes peut être en retard sur le jeu.
 _CHARACTER_LUA = r'''
-return function(penalty, rewards)
+return function(penalty, rewards, conditions)
   local input = build.configTab.input
   for _, quest in ipairs(data.questRewards) do
     if quest.useConfig then
@@ -174,6 +177,7 @@ return function(penalty, rewards)
   end
   if penalty then input.resistancePenalty = penalty end
   input.customMods = rewards
+  for name in conditions:gmatch("%S+") do input[name] = true end
   build.configTab:BuildModList()
   build.buildFlag = true
 end
@@ -247,7 +251,8 @@ def load_into_engine(eng: PobEngine, b: BuildFile, tree: TreeIndex, level: int |
     eng.load_xml(xml, b.name)
     eng.run(_CONTEXT_LUA)
     if b.character:
-        eng.run(_CHARACTER_LUA)(b.character.get("resistancePenalty"), "\n".join(b.character.get("questRewards", [])))
+        eng.run(_CHARACTER_LUA)(b.character.get("resistancePenalty"), "\n".join(b.character.get("questRewards", [])),
+                                 " ".join(b.character.get("conditions", [])))
     known_gem = eng.run("return function(id) return build.data.gemsByGameId[id] ~= nil end")
     for skill in b.skills:
         if _active(skill, level):
@@ -261,7 +266,7 @@ def load_into_engine(eng: PobEngine, b: BuildFile, tree: TreeIndex, level: int |
         if not slot:
             warnings.append(f"Slot non géré : {entry['inventory_id']}#{entry.get('slot_x')}")
             continue
-        text = _item_text(entry) if entry.get("additional_text") else None
+        text = _item_text(entry) if entry.get("additional_text") or entry.get("raw") else None
         err = equip(slot, text, entry.get("unique_name"))
         if err:
             warnings.append(f"{slot}: {err}")
