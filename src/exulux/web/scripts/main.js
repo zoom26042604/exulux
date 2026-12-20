@@ -15,7 +15,7 @@ function frame() {
     <div class="intro"><p class="row"><a class="link" href="#characters">All characters</a>${hero ? act("open", `Back to ${esc(hero.name)}`, { id: hero.id }, "link") : ""}${newVersion()}</p>
       <h1>${esc(m.name)}</h1><p class="who">${esc([s.ascendancy, s.class].filter(Boolean).join(" "))}, level ${m.level}${m.plan ? ", a build you are planning" : ""}</p>
       <p id="zone">${app.live?.scene ? `In ${esc(app.live.scene)}` : ""}</p>
-      <p class="row">${m.level < 100 && !m.plan ? act("level", `I am level ${m.level + 1}`, m.level + 1) : ""}${p.free > 0 ? `<span class="up">${plural(p.free, "passive point")} to spend</span>` : ""}</p>
+      <p class="row">${m.level < 100 && !m.plan ? act("level", `I am level ${m.level + 1}`, m.level + 1) : ""}${m.level > 1 && !m.plan ? act("level", `Back to level ${m.level - 1}`, m.level - 1, "link") : ""}${p.free > 0 ? `<span class="up">${plural(p.free, "passive point")} to spend</span>` : ""}</p>
       <p class="age">${esc(l.name)}, version ${esc(l.gameVersion)}.${l.late ? " <strong>A game patch came out after Path of Building's data, so some numbers may be out of date.</strong>" : ""}</p></div></header>
     <nav class="tabs" aria-label="Pages"><ul>${TABS.map(([id, label]) => `<li><a href="#${id}"${id === app.view ? ' aria-current="page"' : ""}>${label}</a></li>`).join("")}</ul></nav>
     <main id="main" tabindex="-1">${views[app.view].html()}</main>`;
@@ -74,7 +74,7 @@ async function switchTo(id) {
   app.live = null; items.found = null; items.text = "";
   await refresh(); live.update();
 }
-actions.level = level => change("update", { level }, `Level ${level}. You have a point to spend.`);
+actions.level = level => change("update", { level }, level > app.me.level ? `Level ${level}. You have a point to spend.` : `Back to level ${level}`);
 
 document.body.append(details.box);
 document.body.insertAdjacentHTML("beforeend", "<p id=\"message\" role=\"status\" hidden></p>");

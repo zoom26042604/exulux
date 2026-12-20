@@ -2,6 +2,11 @@
 
 Versions follow [SemVer](https://semver.org): a new feature raises the middle number, a fix raises the last one.
 
+## Unreleased
+
+- Every passive of the tree shows its icon and frame, dimmed until you take it, as in the game.
+- You can go back a level from the top of the page.
+
 ## 1.0.0 (2026-12-19)
 
 First version of Exulux.

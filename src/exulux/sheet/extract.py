@@ -183,13 +183,13 @@ def passive_tree(eng: PobEngine) -> dict:
     }
 
 
-def icon_sources(tree: TreeIndex) -> dict[str, tuple[Path, int | list[int]]]:
-    """Picture name -> (texture file, position): passives, gems, frames and artwork."""
+def icon_sources(tree: TreeIndex, passives: str = "skills_") -> dict[str, tuple[Path, int | list[int]]]:
+    """Picture name -> (texture file, position): passives, gems, frames and artwork. `passives`: files of their icons."""
     folder = POB_SRC / "TreeData" / tree.version
     coords = json.loads((folder / "tree.json").read_text(encoding="utf-8"))["ddsCoords"]
     sources = {}
     for file, entries in coords.items():
-        if file.startswith(("skills_", "group-background_", "ascendancy-background_1500")):
+        if file.startswith((passives, "group-background_", "ascendancy-background_1500")):
             sources |= {name: (folder / file, where) for name, where in entries.items()}
     folder = POB_SRC / "Data" / "Skills"
     text = (folder / "SkillAssets.lua").read_text(encoding="utf-8")

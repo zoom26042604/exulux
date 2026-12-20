@@ -55,6 +55,10 @@ const tree = (() => {
     details.node(id, r.left + r.width / 2 + (n[0] - view.x) * view.k + 24, r.top + r.height / 2 + (n[1] - view.y) * view.k, true);
   }
 
+  function drawFrame(n, r, kind) {
+    const [file, span] = FRAME[n[2]] ?? FRAME.Normal, frame = image(`${ASSETS}/frames/${file}${kind}.webp`), f = r * span;
+    if (frame) cx.drawImage(frame, n[0] - f, n[1] - f, 2 * f, 2 * f);
+  }
   function redraw() { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; draw(); }); } }
   function draw() {
     const dpr = devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight, px = 1 / view.k;
@@ -82,8 +86,9 @@ const tree = (() => {
       }
       cx.stroke();
     });
+    const halfW = w / 2 * px + 150, halfH = h / 2 * px + 150, sheet = image(`${ASSETS}/icons/${T.icons.file}`);
     for (const [id, n] of shown()) {
-      if (isStart(n)) continue;
+      if (isStart(n) || Math.abs(n[0] - view.x) > halfW || Math.abs(n[1] - view.y) > halfH) continue;
       const a = state.alloc.get(+id), marked = +id === hover || +id === focus;
       const planned = !a && state.planned.has(+id);
       const r = Math.max(RADIUS[n[2]] ?? 34, a ? (n[2] === "Normal" ? 3 : w < 600 ? 7 : 10) * px : planned ? 4 * px : 1.2 * px);
@@ -92,8 +97,11 @@ const tree = (() => {
       if (a && r * view.k > 6) {
         const pic = a.icon && image(icon(a.icon));
         if (pic) { cx.save(); cx.clip(); cx.drawImage(pic, n[0] - r, n[1] - r, 2 * r, 2 * r); cx.restore(); }
-        const [file, span] = FRAME[n[2]] ?? FRAME.Normal, frame = image(`${ASSETS}/frames/${file}.webp`), f = r * span;
-        if (frame) cx.drawImage(frame, n[0] - f, n[1] - f, 2 * f, 2 * f);
+        drawFrame(n, r, "");
+      } else if (!a && r * view.k > 4) {
+        const { columns, size } = T.icons, i = n[7];
+        if (sheet && i >= 0) cx.drawImage(sheet, i % columns * size, Math.floor(i / columns) * size, size, size, n[0] - r, n[1] - r, 2 * r, 2 * r);
+        drawFrame(n, r, planned ? "-next" : "-off");
       }
       if (marked) {
         cx.beginPath(); cx.arc(n[0], n[1], r * 1.5, 0, 7);

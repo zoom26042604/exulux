@@ -1,12 +1,14 @@
 """Pictures, styles and shared data shown by the interface."""
 from __future__ import annotations
 
+import hashlib
 import json
+import math
 import re
 import shutil
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from ..paths import DATA, POB_SRC, VENDOR, WEB
 from ..pob import PobEngine
@@ -19,12 +21,40 @@ SLOT_ICONS = ["amulet", "belt", "body_armour", "boots", "flask", "gloves", "helm
               "shield", "weapon", "weapon_swap", "shield_swap"]
 HEADERS = {"rare": "RARE", "unique": "UNIQUE", "magic": "MAGIC", "white": "NORMAL"}  # title frames of items
 FONTS = (VENDOR / "fonts", DATA / "fonts")  # Fontin, the game's font: can be used in the application, but not redistributed (see README)
-FRAMES = {"normal": "PSSkillFrameActive", "notable": "NotableFrameAllocated", "keystone": "KeystoneFrameAllocated",
-          "socket": "JewelFrameAllocated"}
+# Frames of passives: taken, suggested next, and not taken
+FRAMES = {"normal": "PSSkillFrameActive", "notable": "NotableFrameAllocated", "keystone": "KeystoneFrameAllocated", "socket": "JewelFrameAllocated",
+          "normal-next": "PSSkillFrameHighlighted", "notable-next": "NotableFrameCanAllocate", "keystone-next": "KeystoneFrameCanAllocate",
+          "socket-next": "JewelFrameCanAllocate", "normal-off": "PSSkillFrame", "notable-off": "NotableFrameUnallocated",
+          "keystone-off": "KeystoneFrameUnallocated", "socket-off": "JewelFrameUnallocated"}
+SPRITE = 96  # size of a passive in the sheet of dimmed icons
 
 
 def _js(path: Path, name: str, data) -> None:
     path.write_text(f"window.{name}={json.dumps(data, ensure_ascii=False, separators=(',', ':'))};", encoding="utf-8")
+
+
+def _dimmed_icons(assets: Path, tree: TreeIndex, data: dict) -> None:
+    """One sheet with the icon of every passive not taken, as round pictures. Each passive gets its place in it."""
+    sources = extract.icon_sources(tree, "skills-disabled_")
+    found = {i: tree.nodes[str(i)].get("icon") for i in data["nodes"] if str(i) in tree.nodes}
+    names = sorted({n for n in found.values() if n in sources})
+    columns = math.ceil(math.sqrt(len(names)))
+    place = {n: i for i, n in enumerate(names)}
+    for i, node in data["nodes"].items():
+        node.append(place.get(found.get(i), -1))
+    key = hashlib.md5(json.dumps([SPRITE, [(n, sources[n][0].stat().st_size, sources[n][1]) for n in names]]).encode()).hexdigest()[:12]
+    file = assets / "icons" / f"tree-{key}.webp"  # changes with the pictures: the browser can keep it
+    data["icons"] = {"file": file.name, "columns": columns, "size": SPRITE}
+    if file.exists():
+        return
+    store, sheet = IconStore(assets / "icons", sources), Image.new("RGBA", (columns * SPRITE, columns * SPRITE))
+    mask = Image.new("L", (SPRITE * 4, SPRITE * 4))
+    ImageDraw.Draw(mask).ellipse((0, 0, SPRITE * 4 - 1, SPRITE * 4 - 1), fill=255)
+    mask = mask.resize((SPRITE, SPRITE), Image.LANCZOS)
+    for name, i in place.items():
+        icon = store.image(name).resize((SPRITE, SPRITE), Image.LANCZOS)
+        sheet.paste(icon, (i % columns * SPRITE, i // columns * SPRITE), mask)
+    sheet.save(file, quality=86)
 
 
 def write_assets(assets: Path, eng: PobEngine, tree: TreeIndex) -> IconStore:
@@ -38,8 +68,10 @@ def write_assets(assets: Path, eng: PobEngine, tree: TreeIndex) -> IconStore:
             shutil.copy(POB_SRC / "Assets" / f"itemsheader{name}{side}.png", assets / "slots" / f"{rarity}-{side}.png")
     for name in SLOT_ICONS:
         shutil.copy(POB_SRC / "Assets" / f"icon_{name}.png", assets / "slots" / f"{name}.png")
-    _js(assets / "tree.js", "TREE", extract.passive_tree(eng))
     icons = IconStore(assets / "icons", extract.icon_sources(tree))
+    data = extract.passive_tree(eng)
+    _dimmed_icons(assets, tree, data)
+    _js(assets / "tree.js", "TREE", data)
     (assets / "frames").mkdir(exist_ok=True)
     for name, source in FRAMES.items():
         if (frame := icons.image(source)) is not None:  # without a picture, the tree draws a plain circle

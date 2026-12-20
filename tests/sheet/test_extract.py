@@ -32,6 +32,8 @@ def test_pictures_exist(engine, tree, late, tmp_path):
     icons = write_assets(tmp_path, engine, tree)
     add_pictures(late, icons, GameArt(tmp_path / "items"))
     nodes = json.loads((tmp_path / "tree.js").read_text(encoding="utf-8").split("=", 1)[1].rstrip(";"))["nodes"]
+    icons_of = [n[7] for n in nodes.values()]
+    assert len(icons_of) > 1000 and sum(i >= 0 for i in icons_of) > .95 * len(icons_of)  # passives not taken have a picture too
     for n in late["nodes"]:
         assert str(n["id"]) in nodes
         assert Image.open(tmp_path / "icons" / n["icon"]).size[0] >= 64
