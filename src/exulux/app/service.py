@@ -417,7 +417,7 @@ class App:
         trials = {self.tree.by_string_id[p["id"]] for p in plan["build"]["passives"]
                   if p["id"] in self.tree.by_string_id and p["id"].startswith("Ascendancy")}
         climb = self.advisor.route(trials, len(trials), char.FOCUS[plan["focus"]]) if trials else []
-        shown = lambda step: {k: step[k] for k in ("id", "name", "type", "stats")} | {
+        shown = lambda step: {k: step.get(k) for k in ("id", "name", "type", "stats", "dps", "ehp")} | {
             "icon": self.icons.get(step.get("icon")), "cost": len(step["path"]), "path": [n["id"] for n in step["path"]]}
         out, spent, low, climbed, trial, had = [], 0, 0, 0, 0, {}
         for a in self.campaign.acts:

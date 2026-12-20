@@ -38,10 +38,10 @@ const road = {
       ${b.gems.length ? `<h4>Gems to get</h4><ul class="road-gems">${b.gems.map(g => `<li><button data-gem="${esc(g.name)}">${gemPicture(g.name)}<span><b>${esc(g.name)}</b><small>${g.new ? `new, from level ${g.level}` : "add these supports"}</small></span></button>
         ${g.supports.length ? `<p class="with">${g.supports.map(x => `<button data-gem="${esc(x)}" aria-label="${esc(x)}">${gemPicture(x)}</button>`).join("")}</p>` : ""}</li>`).join("")}</ul>` : ""}${b.gone.length ? `<p>You no longer need ${b.gone.map(esc).join(" and ")}.</p>` : ""}
       <h4>Passives, in this order</h4>${b.passives.length ? `<ol class="road-passives">${b.passives.map(p => `<li><button class="step" data-node="${p.id}">${p.icon ? `<img src="${icon(p.icon)}" alt="" width="64" height="64">` : "<i></i>"}
-        <span><b>${esc(p.name)}</b><small>${plural(p.cost, "point")}${taken(p) ? ", <span class=\"up\">taken</span>" : ""}</small></span></button></li>`).join("")}</ol>
+        <span><b>${esc(p.name)}</b><small>${plural(p.cost, "point")}${taken(p) ? ", <span class=\"up\">taken</span>" : ""}</small></span></button>${p.dps == null ? "" : effect(p.dps, p.ehp)}</li>`).join("")}</ol>
         <p>${act("road-tree", "Show them on the tree", a.act, "link")}</p>` : "<p>This build has no more passives to take here.</p>"}
       ${b.ascendancy.length ? `<h4>Ascendancy, after the trial</h4><ol class="road-passives">${b.ascendancy.map(p => `<li><button class="step" data-node="${p.id}">${p.icon ? `<img src="${icon(p.icon)}" alt="" width="64" height="64">` : "<i></i>"}
-        <span><b>${esc(p.name)}</b><small>${plural(p.cost, "point")}${taken(p) ? ", <span class=\"up\">taken</span>" : ""}</small></span></button></li>`).join("")}</ol>` : ""}
+        <span><b>${esc(p.name)}</b><small>${plural(p.cost, "point")}${taken(p) ? ", <span class=\"up\">taken</span>" : ""}</small></span></button>${p.dps == null ? "" : effect(p.dps, p.ehp)}</li>`).join("")}</ol>` : ""}
       <h4>Gear and gems</h4><p class="row"><a class="button" href="#gear">Gear to have by the end of act ${a.act}</a><a class="link" href="#gems">All the gems</a></p>`;
   },
 
