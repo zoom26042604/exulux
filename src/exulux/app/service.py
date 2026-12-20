@@ -24,7 +24,7 @@ from ..sheet import extract, trade
 from ..sheet.art import GameArt
 from ..sheet.assets import add_pictures, gem_cards, write_art, write_assets
 from . import character as char
-from . import game_log, release, screenshot, skill_panel
+from . import game_log, lootfilter, release, screenshot, skill_panel
 from .advisor import Advisor
 from .campaign import Campaign
 from .store import Store
@@ -298,6 +298,28 @@ class App:
     def _plan(self, state: dict) -> dict | None:
         """The build to follow: itself for a planned build, or the target of a character."""
         return state if state.get("plan") else self.store.state(t["plan"]) if (t := self._target(state)) else None
+
+    def loot_filter(self, id: int, base: str | None) -> dict:
+        """Saves a loot filter that highlights the gear to aim for, act by act, in front of the chosen filter."""
+        if not self._plan(self.store.state(id)):
+            raise ValueError("Choose a build to follow first, on the Builds page.")
+        stages, low = [], 1
+        for a in self.campaign.acts:
+            g = self.goal(id, a["act"])
+            stages.append(self._looked_for(g, f"act {a['act']}", a["levels"][0], a["levels"][1]))
+            low = a["levels"][1] + 1
+        g = self.goal(id, 0)
+        stages.append(self._looked_for(g, "after the campaign", low, None))
+        path = lootfilter.write(g["name"], stages, base or None)
+        return {"path": str(path), "count": sum(len(s["bases"]) + len(s["runes"]) for s in stages)}
+
+    @staticmethod
+    def _looked_for(g: dict, label: str, low: int, high: int | None) -> dict:
+        items = g["stage"]["items"]
+        runes = [r for i in items for r in (i.get("sockets") or {}).get("runes", []) if r != "None"]
+        return {"label": label, "from": low, "to": high, "runes": runes,
+                # flasks drop all the time: the filter would ring for each of them
+                "bases": [i["base"] for i in items if i.get("base") and not i["slot"].startswith("Flask")]}
 
     @_in_engine
     def goal(self, id: int, act: int = 0) -> dict | None:

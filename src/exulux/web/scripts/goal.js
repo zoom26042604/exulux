@@ -78,9 +78,18 @@ const goal = {
     if (!this.follows()) { $("goal-gear").innerHTML = `<p class="wide">Aim for a build, and this page shows the gear to have at the end of each act, even before you own anything.</p><p><a class="button" href="#builds">Choose a build</a></p>`; return; }
     try {
       const g = await this.load();
-      if (g && $("goal-gear")) { box.innerHTML = `${finder.head()}${this.tabs()}<div id="goal-gear">${this.gear(g)}</div>`; finder.slots(); }
+      if (g && $("goal-gear")) {
+        box.innerHTML = `${finder.head()}${this.tabs()}<div id="goal-gear">${this.gear(g)}</div>${finder.slot ? "" : `<section class="loot" id="loot"></section>`}`; finder.slots();
+        if (!finder.slot) fill("loot", "filters", list => this.loot(list));
+      }
     } catch (e) { if ($("goal-gear")) $("goal-gear").innerHTML = `<p class="down">${esc(e.message)}</p>`; }
   },
+
+  // Loot filter of the whole build, saved in the game's folder
+  loot: list => `<h3>Loot filter</h3><p class="wide">Exulux can save a filter named Exulux that makes the bases and runes of this page stand out, act by act, then keeps the filter you use now for everything else. In game: Options, Game, Item Filter, then choose Exulux.</p>
+    <form data-form="loot" class="fields"><label>Then keep <select name="base">${options([...list.map(f => [f.id, f.name]), ["", "Nothing else: the game shows the rest as usual"]], list[0]?.id ?? "")}</select></label>
+    <p><button class="button">Save the loot filter</button></p></form>
+    <p class="hint wide">Filters chosen on the website are only here once the game has downloaded them. Save again after you change your build or your filter.</p>`,
 
   // --- Gems page ---
   gemRows(g) {
@@ -143,3 +152,14 @@ actions["goal-socket"] = async id => {
   for (let i = 0; i < 50 && !$("tree-view"); i++) await new Promise(r => setTimeout(r, 100));
   if ($("tree-view")) tree.goTo(id);
 };
+
+actions.loot = async (v, form) => {
+  document.body.setAttribute("aria-busy", "true");
+  say("Saving the loot filter: Exulux prepares the gear of every act");
+  try {
+    const done = await send("loot-filter", { base: new FormData(form).get("base") });
+    say(`Saved ${done.path}. Choose Exulux in the game's options.`);
+  } catch (e) { say(e.message, true); }
+  finally { document.body.removeAttribute("aria-busy"); }
+};
+

@@ -8,6 +8,7 @@ Versions follow [SemVer](https://semver.org): something new raises the middle nu
 - Jewel sockets are named after the notable next to them, with a link that opens the tree on them.
 - Each passive and ascendancy point of the campaign shows what it brings in damage and survival.
 - The Passives page explains weapon set points.
+- The Gear page saves a loot filter named Exulux: the bases and runes to aim for stand out act by act, by area level, in front of the filter you use now.
 - Each item to aim for has a link to the official trade site, searching its kind of item with most of its modifiers, from the bottom of their range.
 
 ## 1.3.0 (2026-12-20)

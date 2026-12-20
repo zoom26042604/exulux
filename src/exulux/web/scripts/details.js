@@ -13,7 +13,7 @@ const details = (() => {
   };
   const node = id => {
     const a = state.alloc.get(id), n = T.nodes[id];
-    const when = a ? "Taken" : app.view === "passives" && tree.stepOf(id) ? `Step ${tree.stepOf(id).n} of the list` : state.planned.has(id) ? "Suggested next" : "Not taken";
+    const when = a ? "Taken" : app.view === "passives" && tree.stepOf(id) ? tree.stepOf(id).n ? `Step ${tree.stepOf(id).n} of the list` : "In the build, from an earlier act" : state.planned.has(id) ? "Suggested next" : "Not taken";
     return card(`<h3>${esc(a?.name ?? n[3])}</h3><p class="sub">${esc(when)}</p>${lines(a?.stats ?? n[4])}${state.nodeActions?.(id) ?? ""}`);
   };
   const content = el => el.dataset.unique ? finder.card(el.dataset.unique) : el.dataset.base ? finder.baseCard(el.dataset.base) : el.dataset.gem ? gem(el.dataset.gem) : el.dataset.slot ? equipment.card(el.dataset.slot) : node(+el.dataset.node);
