@@ -53,8 +53,15 @@ const uniqueNote = g => g.rarity !== "UNIQUE" ? "" : `<p class="note">A unique a
   ? `The best rolls this one can have would give ${[gain(g.perfect.dps, "damage"), gain(g.perfect.ehp, "survival")].filter(Boolean).join(" and ") || "no more damage or survival"}.`
   : "Its roll ranges are unknown here. Copy it in game with Ctrl+Alt+C to add them."} To go further, replace it with a rare that has:</p>`;
 
-const slotRow = g => `<li><div class="gear-head"><h3>${esc(g.slot)}</h3><small class="${g.rarity}">${esc(itemName(g))}</small>${effect(g.dps, g.ehp)}</div>${socketNote(g)}${uniqueNote(g)}
-  <ul class="look">${g.look.map(m => `<li><span class="mod">${esc(m.lines.join(" and "))}</span>${effect(m.dps, m.ehp)}</li>`).join("")}</ul></li>`;
+// A modifier to look for: the range of the best tier in reach, and every other tier behind a click
+const affixRow = m => {
+  const row = t => `<span class="tier t${t.tier}">T${t.tier}</span><span class="mod">${t.lines.map(l => esc(ranged(l))).join("<br>")}</span>`, best = m.tiers[m.best - 1];
+  if (m.tiers.length < 2) return `<li class="affix"><p>${row(best)}${effects(best.low, best.high)}</p></li>`;
+  return `<li><details class="affix"><summary>${row(best)}${effects(best.low, best.high)}</summary><ul>${m.tiers.map(t => t === best ? "" : `<li${t.level > app.me.level ? " class=\"locked\"" : ""}>${row(t)}${
+    t.level > app.me.level ? `<small>from item level ${t.level}</small>` : effects(t.low, t.high)}</li>`).join("")}</ul></details></li>`;
+};
+const slotRow = g => `<li><div class="gear-head"><h3>${esc(g.slot)}</h3><small class="${g.rarity}">${esc(itemName(g))}</small>${effects(g.low, g.high)}</div>${socketNote(g)}${uniqueNote(g)}
+  <ul class="look">${g.look.map(affixRow).join("")}</ul></li>`;
 
 actions.check = () => items.check($("item-text").value);
 actions.equip = async v => {

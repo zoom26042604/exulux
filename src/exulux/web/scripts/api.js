@@ -36,6 +36,12 @@ const act = (name, label, v, kind = "button") => `<button class="${kind}" data-a
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const percent = x => `${x > 0 ? "+" : "−"}${Math.abs(x * 100).toFixed(Math.abs(x) < .1 ? 1 : 0)}%`;
 const gain = (x, what) => Math.abs(x ?? 0) < .0005 ? "" : `<span class="${x > 0 ? "up" : "down"}">${percent(x)} ${what}</span>`;
+// From the lowest roll to the highest: "+31 to 36% damage"
+const span = (low, high, what) => {
+  const [a, b] = [low, high].sort((x, y) => Math.abs(x) - Math.abs(y)), from = percent(a), to = percent(b);
+  return from === to || a * b <= 0 ? gain(b, what) : `<span class="${b > 0 ? "up" : "down"}">${from.slice(0, -1)} to ${to.slice(1)} ${what}</span>`;
+};
+const effects = (low, high) => `<span class="effect">${span(low.dps, high.dps, "damage")} ${span(low.ehp, high.ehp, "survival")}</span>`;
 const effect = (dps, ehp) => `<span class="effect">${gain(dps, "damage")} ${gain(ehp, "survival")}${
   !gain(dps, "") && !gain(ehp, "") ? "<small>No gain that Path of Building can measure</small>" : ""}</span>`;
 const options = (list, chosen) => list.map(([v, label]) => `<option value="${esc(v)}"${v === chosen ? " selected" : ""}>${esc(label)}</option>`).join("");

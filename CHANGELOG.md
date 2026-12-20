@@ -11,7 +11,9 @@ Versions follow [SemVer](https://semver.org): something new raises the middle nu
 - The Campaign page is now a road, act by act: where to go, what to focus on, tips for the last boss, and the passives, gems and gear your build needs in each act.
 - Read your gems from a screenshot of the Skills panel: names, levels, and each support recognised by its icon. You check the result next to your own picture, and Exulux remembers what you correct. Items can be read from a screenshot too. Everything happens on your computer, and the game must be in English.
 - Supports show the same round icon as in the game.
-- Pages are in a new order. The passive tree has its own page, Gear opens on what to look for, and every page but the first starts higher.
+- Pages are in a new order. Gear opens on what to look for, and every page but the first starts higher.
+- The passive tree fills the window, or the whole screen. A list beside it says what to take now, what comes next and why, and the same steps are numbered on the tree. Characters without a build to aim for get suggestions too. Search lights every passive with a name or a stat.
+- “What to look for” shows the range and tier of each modifier, the gain from its lowest roll to its highest, and its other tiers.
 - Pictures come back by themselves after a network failure.
 
 ## 1.0.0 (2026-12-19)

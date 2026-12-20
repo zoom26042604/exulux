@@ -30,7 +30,8 @@ from .campaign import Campaign
 from .store import Store
 from .workshop import Workshop
 
-ROUTE_POINTS = 12  # length of the suggested route
+ROUTE_POINTS = 12, 40  # shortest and longest suggested route
+ROUTE_AHEAD = 10  # points shown after the ones to spend now
 MEMORY = 40  # results kept in memory
 SCENE_TAIL = 400_000  # bytes read again at the end of the log to find the current zone
 
@@ -173,30 +174,43 @@ class App:
     def advice(self, id: int) -> dict:
         """Passives and gems: what to take now."""
         state = self.store.state(id)
-        return self._remember(state, "advice", lambda: self._advice(state))
+        target = self._target(state)
+        gems = self._remember(state, "gems", lambda: self._gem_advice(
+            state, char.to_build(self.store.state(target["plan"]), self.campaign))) if target else []
+        return self._remember(state, "route", lambda: self._route(state)) | {"gems": gems}
+
+    @_in_engine
+    def route(self, id: int) -> dict:
+        """Passives only, in the order to take them."""
+        state = self.store.state(id)
+        return self._remember(state, "route", lambda: self._route(state))
 
     def _named(self, sid: str) -> dict:
-        return {"sid": sid, "name": self.tree.nodes[str(self.tree.by_string_id[sid])]["name"]}
+        id = self.tree.by_string_id[sid]
+        return {"id": id, "sid": sid, "name": self.tree.nodes[str(id)]["name"]}
 
-    def _advice(self, state: dict) -> dict:
+    def _route(self, state: dict) -> dict:
         weight, target = char.FOCUS[state["focus"]], self._target(state)
-        out = {"target": target, "route": [], "gems": [], "extra": [], "ascendancy": [], "progress": None}
+        length = min(max(char.points(state, self.campaign)["free"] + ROUTE_AHEAD, ROUTE_POINTS[0]), ROUTE_POINTS[1])
+        out = {"target": target, "route": [], "extra": [], "ascendancy": [], "progress": None, "attribute": self._attribute(state)}
         taken = {p["id"] for p in state["build"]["passives"] if p["id"] in self.tree.by_string_id}
         wanted: set[int] = set()
+        self._load(state)
         if target:
             build = char.to_build(self.store.state(target["plan"]), self.campaign)
-            ids = [i for i in build.passives if i in self.tree.by_string_id]
-            main = [i for i in ids if not i.startswith("Ascendancy")]
+            ids = {i for i in build.passives if i in self.tree.by_string_id}
+            main = {i for i in ids if not i.startswith("Ascendancy")}
             wanted = {self.tree.by_string_id[i] for i in main}
-            out["progress"] = {"have": len(set(main) & taken), "all": len(set(main))}
-            out["extra"] = [self._named(i) for i in sorted(taken - set(main)) if not i.startswith("Ascendancy")]
-            out["ascendancy"] = [self._named(i) for i in ids if i.startswith("Ascendancy") and i not in taken]
-            out["gems"] = self._gem_advice(state, build)
-            self._load(state)
-            out["route"] = self.advisor.route(wanted, ROUTE_POINTS, weight)
-        self._load(state)
+            out["progress"] = {"have": len(main & taken), "all": len(main)}
+            out["extra"] = [self._named(i) for i in sorted(taken - main) if not i.startswith("Ascendancy")]
+            if main - taken:
+                out["route"] = self.advisor.route(wanted, length, weight)
+            if trials := {self.tree.by_string_id[i] for i in ids - main - taken}:
+                out["ascendancy"] = self.advisor.route(trials, len(trials), weight)
+        else:
+            out["route"] = self.advisor.route(set(), length, weight)
         out["nearby"] = self.advisor.nearby(wanted, weight)
-        for step in out["route"] + out["nearby"]:
+        for step in out["route"] + out["nearby"] + out["ascendancy"]:
             step["icon"] = self.icons.get(step.get("icon"))
         return out
 

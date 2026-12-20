@@ -78,18 +78,24 @@ local function describe(path, g)
   return { id = goal.id, name = goal.dn, type = goal.type, icon = goal.icon, stats = stats, path = nodes, dps = g.dps, ehp = g.ehp }
 end
 
--- Route through the target tree: each turn, the path that brings the most per point
-function A.route(targets, limit, weight)
+-- Route through the target tree: each turn, the path that brings the most per point.
+-- Without a target, any notable within `reach` points. Keystones are left out: PoB does not weigh all their drawbacks.
+function A.route(targets, limit, weight, reach)
   local calc, base = build.calcsTab:GetMiscCalculator()
-  local wanted = {}
+  local wanted, free = {}, targets == ""
   for id in targets:gmatch("%d+") do wanted[tonumber(id)] = true end
+  local function allowed(n)
+    if free then return not n.ascendancyName and (n.type == "Normal" or n.type == "Notable") and n.pathDist and n.pathDist <= reach end
+    return wanted[n.id]
+  end
   local taken, steps, spent, current = {}, arr(), 0, base
   while spent < limit do
-    local found, path, through = paths(taken, function(n) return wanted[n.id] end)
+    local found, path, through = paths(taken, allowed)
     local best
     for _, node in ipairs(found) do
-      if big(node) or not through[node] then
-        local way, add = path(node), {}
+      local way = (big(node) or not free and not through[node]) and path(node)
+      if way and not (free and #way > limit - spent) then
+        local add = {}
         for n in pairs(taken) do add[n] = true end
         for _, n in ipairs(way) do add[n] = true end
         local out = calc({ addNodes = add }, false)
@@ -101,7 +107,7 @@ function A.route(targets, limit, weight)
         end
       end
     end
-    if not best then break end
+    if not best or free and best.g.score < 0.002 then break end
     for _, n in ipairs(best.way) do taken[n] = true end
     spent, current = spent + #best.way, best.out
     steps[#steps + 1] = describe(best.way, best.g)
@@ -149,23 +155,33 @@ local function blankText(item, mods)
   return table.concat(t, "\n")
 end
 
--- Best tier available at the character's level, for each series of affixes of the base
+-- The lines of a modifier at one point of their range: 0 is the lowest roll, 1 the highest
+local function rolled(mod, at)
+  local lines = {}
+  for i, line in ipairs(mod) do lines[i] = itemLib.applyRange(line, at) end
+  return { lines = lines }
+end
+
+-- Each series of affixes of the base: its tiers, best first (T1), and the best one the character's level allows
 local function reachable(item)
-  local series = {}
+  local series, list = {}, {}
   for id, mod in pairs(item.affixes or {}) do
-    if (mod.type == "Prefix" or mod.type == "Suffix") and mod.weightKey and mod.level <= build.characterLevel
-      and item:GetModSpawnWeight(mod) > 0 then
+    if (mod.type == "Prefix" or mod.type == "Suffix") and mod.weightKey and item:GetModSpawnWeight(mod) > 0 then
       local key = mod.type
       for _, line in ipairs(mod) do key = key .. "|" .. line:gsub("[%d%.]+", "#"):gsub("%(#%-#%)", "#") end
-      local old = series[key]
-      if not old or mod.level > old.mod.level or mod.level == old.mod.level and id > old.id then series[key] = { id = id, mod = mod } end
+      series[key] = series[key] or { tiers = {} }
+      table.insert(series[key].tiers, { id = id, mod = mod })
     end
   end
-  local list = {}
   for _, s in pairs(series) do
-    s.lines = {}
-    for i, line in ipairs(s.mod) do s.lines[i] = itemLib.applyRange(line, 0.5) end
-    list[#list + 1] = s
+    table.sort(s.tiers, function(a, b) return a.mod.level == b.mod.level and a.id > b.id or a.mod.level > b.mod.level end)
+    for i, t in ipairs(s.tiers) do
+      if t.mod.level <= build.characterLevel then
+        s.tier, s.id, s.mod, s.lines = i, t.id, t.mod, rolled(t.mod, 0.5).lines
+        list[#list + 1] = s
+        break
+      end
+    end
   end
   table.sort(list, function(a, b) return a.id < b.id end)
   return list
@@ -201,7 +217,8 @@ local function perfect(slotName, item, calc, base, weight)
   return { dps = g.dps, ehp = g.ehp }
 end
 
--- One slot: what the current item is worth, what a decent find would be worth, and the mods to look for
+-- One slot: what the current item is worth, what a decent find would be worth, and the mods to look for.
+-- A modifier rolls inside a range, so every gain goes from `low` to `high`
 function A.gear(slotName, weight)
   local slot = build.itemsTab.slots[slotName]
   local item = slot and build.itemsTab.items[slot.selItemId]
@@ -223,15 +240,24 @@ function A.gear(slotName, weight)
     if count[m.mod.type] < 2 and not groups[m.mod.group or m.id] then
       pick[#pick + 1], count[m.mod.type], groups[m.mod.group or m.id] = m, count[m.mod.type] + 1, true
     end
-    if #look < 6 then look[#look + 1] = { lines = arr(m.lines), kind = m.mod.type, dps = m.g.dps, ehp = m.g.ehp } end
+    if #look < 6 then
+      local tiers = arr()
+      for i, t in ipairs(m.tiers) do
+        tiers[i] = { tier = i, level = t.mod.level, lines = arr({ unpack(t.mod) }),
+          low = gain(from, with({ rolled(t.mod, 0) }), weight), high = gain(from, with({ rolled(t.mod, 1) }), weight) }
+      end
+      look[#look + 1] = { kind = m.mod.type, best = m.tier, tiers = tiers }
+    end
   end
-  local found = with(pick)
-  local example = arr()
-  for _, m in ipairs(pick) do for _, l in ipairs(m.lines) do example[#example + 1] = l end end
-  local g = gain(base, found, weight)
+  local function find(at)
+    local mods = {}
+    for i, m in ipairs(pick) do mods[i] = rolled(m.mod, at) end
+    return gain(base, with(mods), weight)
+  end
+  local g = find(0.5)
   return json.encode({ slot = slotName, name = item.title or item.name, base = item.baseName, rarity = item.rarity,
     perfect = item.rarity == "UNIQUE" and perfect(slotName, item, calc, base, weight) or nil,
-    sockets = poe2_sockets(item), look = look, example = example, dps = g.dps, ehp = g.ehp, score = g.score })
+    sockets = poe2_sockets(item), look = look, low = find(0), high = find(1), dps = g.dps, ehp = g.ehp, score = g.score })
 end
 
 local KEYS = { "CombinedDPS", "TotalEHP", "Life", "EnergyShield", "Mana", "Spirit", "Armour", "Evasion", "FireResist", "ColdResist",
@@ -428,9 +454,9 @@ class Advisor:
     def _call(self, name: str, *args):
         return call(self._lua, name, *args)
 
-    def route(self, targets: set[int], points: int, weight: float) -> list[dict]:
-        """Next passives to take in the target tree, in order."""
-        return self._call("route", " ".join(map(str, sorted(targets))), points, weight)
+    def route(self, targets: set[int], points: int, weight: float, reach: int = 7) -> list[dict]:
+        """Next passives to take in the target tree, in order. Without a target: the best notables up to `reach` points away."""
+        return self._call("route", " ".join(map(str, sorted(targets))), points, weight, reach)
 
     def nearby(self, targets: set[int], weight: float, reach: int = 4, count: int = 5) -> list[dict]:
         return self._call("nearby", " ".join(map(str, sorted(targets))), reach, count, weight)

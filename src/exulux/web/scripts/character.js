@@ -59,16 +59,6 @@ views.character = {
   },
   start() { equipment.start(); },
 };
-views.passives = {
-  html: tree.html,
-  show(keep) {
-    const p = app.me.points;
-    tree.show(keep);
-    $("points").textContent = `${p.spent} of ${p.earned} points used${p.free > 0 ? `, ${p.free} to spend` : ""}. Click a passive to take or refund it.`;
-  },
-  start() { tree.start(); },
-};
-
 actions["take-off"] = () => change("equip", { slot: equipment.chosen }, `${equipment.chosen} is empty`);
 actions.refund = v => change("refund", v, "Passive refunded");
 actions.attribute = v => change("attribute", v, `Now gives ${v.attribute}`);

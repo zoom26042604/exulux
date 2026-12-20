@@ -1,6 +1,7 @@
 """The application from end to end, with PoB, a trial league and the web server."""
 import dataclasses
 import json
+import re
 import threading
 import urllib.error
 import urllib.request
@@ -64,6 +65,29 @@ def test_new_character_gets_a_route_it_can_take(app, id):
     assert app.character(id)["points"]["spent"] == 0
     with pytest.raises(ValueError):
         app.take(id, path[-1:] if len(path) > 1 else ["nope"])
+
+
+def test_suggestions_without_a_build_to_aim_for(app):
+    lone = app.create("Lone", "Druid")
+    app.update(lone, {"level": 20})
+    steps = app.route(lone)["route"]
+    assert steps and all(s["type"] == "Notable" and s["dps"] + s["ehp"] > 0 for s in steps)
+    assert sum(len(s["path"]) for s in steps) <= 29  # the 19 free points, and 10 ahead
+    app.take(lone, [n["sid"] for s in steps[:2] for n in s["path"]])  # in this order, every path is connected
+    assert app.character(lone)["points"]["spent"] == sum(len(s["path"]) for s in steps[:2])
+
+
+def test_modifiers_to_look_for_have_ranges_and_tiers(app, id):
+    app.update(id, {"level": 40, "focus": "survival"})
+    app.equip(id, "Gloves", GLOVES)
+    gloves = app.gear(id)[0]
+    assert gloves["low"]["score"] <= gloves["score"] <= gloves["high"]["score"]
+    life = next(m for m in gloves["look"] if any("maximum Life" in line for line in m["tiers"][0]["lines"]))
+    levels = [t["level"] for t in life["tiers"]]
+    assert levels == sorted(levels, reverse=True) and [t["tier"] for t in life["tiers"]] == list(range(1, len(levels) + 1))
+    best = life["tiers"][life["best"] - 1]
+    assert best["level"] <= 40 < life["tiers"][life["best"] - 2]["level"]
+    assert re.search(r"\(\d+-\d+\)", best["lines"][0]) and 0 < best["low"]["ehp"] < best["high"]["ehp"]
 
 
 def test_item_is_compared_then_worn_and_undone(app, id):

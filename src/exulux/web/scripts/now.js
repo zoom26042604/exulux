@@ -46,7 +46,7 @@ const step = (s, i, all, free) => {
   const nodes = all.slice(0, i + 1).flatMap(x => x.path.map(n => n.sid));
   return `<li class="${before <= free ? "ready" : ""}"><button class="step" data-node="${s.id}">${s.icon ? `<img src="${icon(s.icon)}" alt="" width="64" height="64">` : "<i></i>"}
     <span><b>${esc(s.name)}</b><small>${plural(cost, "point")}${cost > 1 ? `, through ${esc([...new Set(s.path.slice(0, -1).map(n => n.name))].join(", "))}` : ""}</small></span></button>
-    ${effect(s.dps, s.ehp)}${act("take", i && free !== Infinity ? "Take up to here" : "Take", { nodes }, "link")}</li>`;
+    ${effect(s.dps, s.ehp)}${before <= free ? act("take", i ? "Take up to here" : "Take", { nodes }, "link") : `<small>${plural(before - Math.max(0, free), "more point")}</small>`}</li>`;
 };
 
 const gemRow = g => {
@@ -59,22 +59,18 @@ const gemRow = g => {
 };
 
 const noGear = "<p>Your character wears nothing yet. Paste an item from the game on the Gear page and choose “Wear it”.</p>";
-const gearRow = g => `<li><div class="gear-head"><h3>${esc(g.slot)}</h3><small class="${g.rarity}">${esc(itemName(g))}</small>${effect(g.dps, g.ehp)}</div>${socketNote(g)}
-  <p>${g.rarity === "UNIQUE" ? "Its modifiers never change, so the gain comes from a good rare. Look" : "Look"} for ${g.look.slice(0, 4).map(m => `<span class="mod">${esc(m.lines.join(" and "))}</span>`).join(", ")}.</p></li>`;
+const gearRow = g => `<li><div class="gear-head"><h3>${esc(g.slot)}</h3><small class="${g.rarity}">${esc(itemName(g))}</small>${effects(g.low, g.high)}</div>${socketNote(g)}
+  <p>${g.rarity === "UNIQUE" ? "Its modifiers never change, so the gain comes from a good rare. Look" : "Look"} for ${g.look.slice(0, 4).map(m => `<span class="mod">${m.tiers[m.best - 1].lines.map(l => esc(ranged(l))).join(" and ")}</span>`).join(", ")}.</p></li>`;
 
 const advice = {
   passives(a) {
     const free = app.me.points.free, t = a.target;
     const head = free > 0 ? `You have ${plural(free, "point")} to spend.` : free < 0 ? `Your tree uses ${plural(-free, "point")} more than your level and rewards give. Check your level and the Campaign page.` : "Your next points, best first.";
-    if (!t) return `<h2>Next passives</h2><p>Aim for one of your builds to get a route through the tree.</p><p><a class="button" href="#builds">Choose a build</a></p>${this.nearby(a)}`;
-    return `<h2>Next passives</h2><p>${head}</p>
-      ${a.route.length ? `<ol class="steps">${a.route.map((s, i) => step(s, i, a.route, free)).join("")}</ol>` : `<p>You have every passive of ${esc(t.name)}. Choose what comes next on the Builds page.</p>`}
-      ${a.ascendancy.length ? `<p class="then">Ascendancy passives to take next: ${a.ascendancy.map(n => `<b>${esc(n.name)}</b>`).join(", ")}.</p>` : ""}
-      ${a.extra.length ? `<details><summary>${plural(a.extra.length, "passive")} you have that ${esc(t.name)} does not use</summary><p>${a.extra.map(n => esc(n.name)).join(", ")}. Refund them when you need the points.</p></details>` : ""}
-      ${this.nearby(a)}`;
+    const some = a.route.slice(0, 3);
+    return `<h2>Next passives</h2><p>${head}${t ? "" : ` These are the strongest near you. For a full route, <a href="#builds">aim for a build</a>.`}</p>
+      ${some.length ? `<ol class="steps">${some.map((s, i) => step(s, i, some, free)).join("")}</ol>` : t ? `<p>You have every passive of ${esc(t.name)}. Choose what comes next on the Builds page.</p>` : ""}
+      <p class="then"><a class="button" href="#passives">See the route on the tree</a></p>`;
   },
-  nearby: a => a.nearby.length ? `<details><summary>Strong passives near you, outside your build</summary><p class="hint">Read the full text before taking one: Path of Building does not weigh every drawback.</p>
-    <ol class="steps">${a.nearby.map(s => step(s, 0, [s], Infinity)).join("")}</ol></details>` : "",
   gems: a => !a.target ? "" : `<h2>Skill gems</h2>${a.gems.length ? `<ul class="gem-list">${[...a.gems].sort((x, y) => Math.max(x.from, app.me.level) - Math.max(y.from, app.me.level)).map(gemRow).join("")}</ul>` : `<p>Your gems match ${esc(a.target.name)}.</p>`}`,
 };
 

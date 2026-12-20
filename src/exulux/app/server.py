@@ -13,7 +13,7 @@ from ..paths import WEB
 from .service import App
 
 # Assembly order. main.js starts the application.
-SCRIPTS = ["core", "details", "numbers", "equipment", "skills", "tree", "api", "now", "bench", "character", "runes", "item", "bank", "screenshot", "campaign", "builds",
+SCRIPTS = ["core", "details", "numbers", "equipment", "skills", "tree", "api", "now", "bench", "character", "plan", "runes", "item", "bank", "screenshot", "campaign", "builds",
            "characters", "guide", "settings", "main"]
 STYLES = ["tokens", "base", "header", "tabs", "numbers", "equipment", "skills", "tree", "details", "app", "bench", "bank", "road"]
 MAX_BODY = 20_000_000
@@ -25,6 +25,7 @@ GET = {
     "overview": lambda app, id: app.overview(),
     "character": lambda app, id: app.character(id),
     "advice": lambda app, id: app.advice(id),
+    "route": lambda app, id: app.route(id),
     "gear": lambda app, id: app.gear(id),
     "live": lambda app, id: app.live(id),
     "bank": lambda app, id: app.bank(),

@@ -19,6 +19,7 @@
     --text-soft: oklch(.73 .012 80);
     --tree-idle: oklch(.36 .006 70);
     --tree-idle-big: oklch(.44 .008 70);
+    --tree-later: oklch(.45 .06 150);
 
     --gold: oklch(.74 .085 78);
     --gold-bright: oklch(.92 .1 92);
