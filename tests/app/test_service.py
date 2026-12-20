@@ -232,6 +232,21 @@ def test_planned_build_is_a_target_and_travels_in_a_copy(app, id):
         app.add_backup('{"builds": [{"id": 1}]}')
 
 
+def test_how_to_play_is_kept_in_the_plan_and_computes_nothing_again(app, id, goal):
+    first = app.goal(id, 0)
+    assert first["play"] == {"packs": "", "rares": "", "bosses": "", "danger": ""} and first["named"]
+    skill = first["named"][0]
+    loads = app._loaded
+    app.play(goal, {"packs": f"{skill}: on the pack\nThen move on", "bosses": " "})
+    again = app.goal(id, 0)
+    assert again["play"]["packs"] == f"{skill}: on the pack\nThen move on" and again["play"]["bosses"] == ""
+    assert app._loaded is loads and again["stage"] == first["stage"]  # only text: nothing computed again
+    with pytest.raises(ValueError):
+        app.play(id, {"packs": "A character follows a plan, it has none of its own"})
+    with pytest.raises(ValueError):
+        app.play(goal, {"walls": "not a kind of fight"})
+
+
 def test_unique_keeps_its_modifiers(app, id):
     text = app.unique("Earthbound, Voltaic Staff")["text"]
     app.equip(id, "Weapon 1", text)

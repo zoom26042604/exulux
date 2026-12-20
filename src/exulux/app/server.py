@@ -63,6 +63,7 @@ POST = {
     "teach": lambda app, id, d: app.teach(d["icons"]),
     "step": lambda app, id, d: app.step(id, d["step"], bool(d["done"])),
     "loot-filter": lambda app, id, d: app.loot_filter(id, d.get("base")),
+    "play": lambda app, id, d: app.play(id, d["play"]),
     "import": lambda app, id, d: app.import_build(id, d["text"]),
     "restore": lambda app, id, d: app.restore(id, d["entry"]),
     "add-backup": lambda app, id, d: app.add_backup(d["text"]),

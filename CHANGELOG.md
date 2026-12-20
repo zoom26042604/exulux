@@ -2,6 +2,10 @@
 
 Versions follow [SemVer](https://semver.org): something new raises the middle number, a fix or new game data raises the last one. They do not follow the versions of the game.
 
+## 1.5.0 (2026-12-21)
+
+- How to play: under the gems of each act, the order to press the skills against packs, rare monsters and bosses, and what to do when it goes wrong. A planned build writes it in a form; each act only shows the lines of the skills it has. Changing the text computes nothing again.
+
 ## 1.4.1 (2026-12-21)
 
 - Exulux uses about half the memory: around 470 MB instead of 900 MB after a few pages. Path of Building's leftovers are cleared before each build is loaded, and the game's textures are let go once their icons are written.

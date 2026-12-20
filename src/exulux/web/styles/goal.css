@@ -41,6 +41,14 @@
   .tree-which[hidden] { display: none; }
   .tree-which .chosen { color: var(--gold-bright); }
   .loot { margin-top: var(--gap-5); }
+  .play { margin-top: var(--gap-4); max-width: 52rem; }
+  .play h4 { margin: var(--gap-3) 0 var(--gap-1); color: var(--gold); font-weight: 400; }
+  .play ol { display: grid; gap: .5rem; list-style: none; }
+  .play li { display: grid; grid-template-columns: 2.25rem 1fr; gap: .75rem; align-items: center; --gem: 2.25rem; }
+  .play li p { margin: 0; }
+  .play li b { margin-right: .5em; }
+  .play-form { margin-top: var(--gap-4); max-width: 52rem; }
+  .play-form textarea { width: 100%; resize: vertical; }
   .jewel-in { margin-top: .25rem; }
   .jewel-in .goal-mods { margin: .125rem 0; }
   .loot select { max-width: 100%; }
