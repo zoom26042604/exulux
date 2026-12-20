@@ -145,7 +145,7 @@ class App:
                            "late": self.league.pob_may_be_late},
                 "characters": characters, "current": current,
                 "classes": sorted({c for c, _ in self.tree.ascendancies.values()}),
-                "conditions": char.CONDITIONS, "version": version("exulux"),
+                "conditions": char.CONDITIONS, "enemies": char.ENEMIES, "version": version("exulux"),
                 "drops": {k: v for k, v in self.campaign.drops.items() if k in ("supportSockets", "supportTier")},
                 "acts": [{k: a[k] for k in ("act", "levels", "focus")} for a in self.campaign.acts]}
 
@@ -163,7 +163,7 @@ class App:
                     "art": write_art(data["ascendancy"] or "", data["class"], self.assets, self.icons)}
         return self._remember(state, "character", compute) | {
             "id": id, "plan": bool(state.get("plan")), "name": state["name"], "level": state["level"], "penalty": state["penalty"], "focus": state["focus"],
-            "conditions": state["conditions"], "points": char.points(state, self.campaign),
+            "conditions": state["conditions"], "enemy": state.get("enemy", char.ENEMY), "points": char.points(state, self.campaign),
             "quests": state["quests"], "rewards": self.campaign.rewards, "skills": self._skill_names(state),
             "attributes": self._attributes(state), "follow": state.get("guide"), "target": self._target(state),
             "ascendancy": state["build"]["ascendancy"],
@@ -729,6 +729,8 @@ class App:
                     state["penalty"] = v
                 elif key == "focus" and v in char.FOCUS:
                     state["focus"] = v
+                elif key == "enemy" and v in char.ENEMIES:
+                    state["enemy"] = v
                 elif key == "conditions" and isinstance(v, list) and set(v) <= set(char.CONDITIONS):
                     state["conditions"] = sorted(v)
                 elif key == "ascendancy" and (v == "" or self.tree.ascendancies.get(v, (None,))[0] == state["class"]):
@@ -738,7 +740,7 @@ class App:
                 else:
                     raise ValueError(f"This value is not valid: {key}.")
         words = {"name": "Renamed", "level": f"Level {values.get('level')}", "penalty": "Resistance penalty", "focus": "Priority",
-                 "conditions": "Combat conditions", "ascendancy": "Ascendancy", "guide": "Target changed"}
+                 "conditions": "Combat conditions", "enemy": "Enemy", "ascendancy": "Ascendancy", "guide": "Target changed"}
         self._change(id, ", ".join(words.get(k, k) for k in values), edit)
 
     @_in_engine

@@ -176,8 +176,9 @@ end
 # Real character: its rewards replace those PoB deduces from the level. They go through PoB's
 # custom mods, because its quest list can be behind the game.
 _CHARACTER_LUA = r'''
-return function(penalty, rewards, conditions)
+return function(penalty, rewards, conditions, enemy)
   local input = build.configTab.input
+  if enemy then input.enemyIsBoss = enemy end
   for _, quest in ipairs(data.questRewards) do
     if quest.useConfig then
       input["quest" .. quest.Description .. quest.Area .. quest.Info] = quest.Options and "None" or false
@@ -321,7 +322,7 @@ def load_into_engine(eng: PobEngine, b: BuildFile, tree: TreeIndex, level: int |
     eng.run(_CONTEXT_LUA)
     if b.character:
         eng.run(_CHARACTER_LUA)(b.character.get("resistancePenalty"), "\n".join(b.character.get("questRewards", [])),
-                                 " ".join(b.character.get("conditions", [])))
+                                 " ".join(b.character.get("conditions", [])), b.character.get("enemy"))
     known_gem = eng.run("return function(id) return build.data.gemsByGameId[id] ~= nil end")
     for skill in b.skills:
         if _active(skill, level):

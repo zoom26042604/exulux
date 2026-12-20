@@ -304,7 +304,7 @@ def test_advice_counts_the_part_of_the_skill_that_pays(app):
 
 def test_overgrown_plants_hit_harder(app):
     id = app.create("Plants", "Druid")
-    app.update(id, {"level": 40})
+    app.update(id, {"level": 40, "enemy": "Pinnacle"})  # against weaker enemies, more damage also means stronger ailments
     app.skills(id, [{"name": "Thrashing Vines", "supports": []}])
     dry = app.character(id)["stage"]["stats"]["CombinedDPS"]
     app.update(id, {"conditions": ["PlantsOvergrown"]})
@@ -426,3 +426,15 @@ def test_an_item_written_as_text_keeps_the_line_of_its_base(app, id):
     items = {i["slot"]: i for i in app.character(id)["stage"]["items"]}
     assert items["Ring 1"]["implicits"] == ["+25% to Cold Resistance"]
     assert items["Helmet"]["defences"]["Evasion"]["value"] > 0
+
+
+def test_the_enemy_changes_the_numbers(app):
+    """A pinnacle boss resists more than a boss of the campaign."""
+    id = app.create("Enemy", "Druid")
+    app.update(id, {"level": 40})
+    app.skills(id, [{"name": "Thrashing Vines", "supports": []}])
+    boss = app.character(id)["stage"]["stats"]["CombinedDPS"]
+    app.update(id, {"enemy": "Pinnacle"})
+    assert app.character(id)["enemy"] == "Pinnacle"
+    assert app.character(id)["stage"]["stats"]["CombinedDPS"] < boss
+

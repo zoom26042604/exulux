@@ -12,6 +12,7 @@ views.settings = {
         <fieldset><legend>Advice favours</legend>${radios("focus", FOCUS, m.focus)}</fieldset>
         <label>Resistance penalty from the campaign <select name="penalty">${options([0, -10, -20, -30, -40, -50, -60].map(p => [String(p), `${p}%`]), String(m.penalty))}</select></label>
         <p class="hint">Change it until the resistances on the Character page match the ones in game.</p>
+        <label>Numbers are counted against <select name="enemy">${options(Object.entries(app.over.enemies), m.enemy)}</select></label>
         <fieldset><legend>When you fight, usually</legend>${Object.entries(app.over.conditions).map(([id, label]) => `<label><input type="checkbox" name="conditions" value="${id}"${m.conditions.includes(id) ? " checked" : ""}>${esc(label)}</label>`).join("")}</fieldset>
         <p class="hint">Passives and items that need one of these count for nothing until you tick it.</p>
         <p><button class="button">Save settings</button></p></form></section></div><div>
@@ -32,7 +33,7 @@ views.settings = {
 
 actions.settings = (_, form) => {
   const d = new FormData(form), ascendancy = d.get("ascendancy");
-  return change("update", { ...(ascendancy !== app.me.ascendancy && { ascendancy }), name: d.get("name"), level: +d.get("level"), focus: d.get("focus"), penalty: +d.get("penalty"), conditions: d.getAll("conditions") }, "Settings saved");
+  return change("update", { ...(ascendancy !== app.me.ascendancy && { ascendancy }), name: d.get("name"), level: +d.get("level"), focus: d.get("focus"), penalty: +d.get("penalty"), enemy: d.get("enemy"), conditions: d.getAll("conditions") }, "Settings saved");
 };
 actions.log = async (_, form) => { await change("log", { on: true, path: new FormData(form).get("path") || null }, "Following your game"); await live.update(); draw(true); };
 actions.import = async (_, form) => { if (await change("import", { text: new FormData(form).get("text") }, "Imported")) location.hash = "character"; };

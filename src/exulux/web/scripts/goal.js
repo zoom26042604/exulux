@@ -49,7 +49,7 @@ const goal = {
     return `<table class="goal-stats"><thead><tr><th scope="col">Important numbers</th><th scope="col">Aim for</th>${app.me.plan ? "" : "<th scope=\"col\">You have</th>"}</tr></thead><tbody>${[["Life", "Life"], ["EnergyShield", "Energy Shield"],
       ["FireResist", "Fire resistance", "%"], ["ColdResist", "Cold resistance", "%"], ["LightningResist", "Lightning resistance", "%"], ["ChaosResist", "Chaos resistance", "%"],
       ["Armour", "Armour"], ["Evasion", "Evasion"], ["TotalEHP", "Effective hit pool"], ["CombinedDPS", "Damage per second"]].map(row).join("")}</tbody></table>
-      ${g.act ? `<p class="hint wide">Resistances count a campaign penalty of ${g.penalty}%. Only the one of act 5 was checked in game.</p>` : ""}`;
+      ${g.act ? `<p class="hint wide">Resistances count a campaign penalty of ${g.penalty}%. Only the one of act 5 was checked in game.</p>` : ""}${counted()}`;
   },
 
   piece(i) {

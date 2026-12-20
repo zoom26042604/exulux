@@ -37,7 +37,8 @@ const plan = {
       ${later.length ? `<h3>${now.length ? "Then" : "Take next"}</h3><p>${now.length ? "Keep this order as you earn points."
         : free ? `The first step needs ${later[0].total} points and you have ${free}. ${act("take", "Start its path", { nodes: later[0].path.slice(0, free).map(n => n.sid) }, "link")}`
         : "You have no point to spend. Keep this order as you earn some."}</p>${now.length ? "" : order}
-        <ol class="plan-steps">${later.map(s => this.step(s, `<p class="hint">${plural(s.total - free, "more point")} needed</p>`)).join("")}</ol>` : ""}`;
+        <ol class="plan-steps">${later.map(s => this.step(s, `<p class="hint">${plural(s.total - free, "more point")} needed</p>`)).join("")}</ol>` : ""}
+      <p class="hint wide">Weapon set points come from the Books of Specialisation, up to 24 in the campaign. They are passive points like the others; on the tree, one of them can also go to a different passive in each weapon set. That only helps a build that switches weapons, so Exulux spends them as normal points.</p>`;
   },
 
   html() {

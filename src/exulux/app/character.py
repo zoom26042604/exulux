@@ -20,6 +20,10 @@ CONDITIONS = {"conditionEnemyPinned": "Enemies are pinned", "conditionEnemyShock
               "conditionEnemyFrozen": "Enemies are frozen", "conditionEnemyHeavyStunned": "Enemies are heavy stunned",
               "conditionEnemyBleeding": "Enemies are bleeding", "conditionEnemyArmourBroken": "Enemy armour is broken",
               "PlantsOvergrown": "Plants are Overgrown (Thunderstorm)"}
+# Who PoB measures damage and survival against (its "Is the enemy a Boss?" option). A standard boss scales with the
+# character's level; a pinnacle boss is at least level 82, with +50% to its elemental resistances.
+ENEMIES = {"None": "Normal monsters", "Boss": "Bosses of the campaign and maps", "Pinnacle": "Pinnacle bosses"}
+ENEMY = "Boss"
 ATTRIBUTES = ("Strength", "Dexterity", "Intelligence")
 PENALTIES = range(-60, 1, 10)
 SLOTS = {name: key for key, name in SLOT_MAP.items() if key[0] != "Charm1"}  # PoB name -> (inventory_id, slot_x)
@@ -33,7 +37,8 @@ def new(name: str, class_name: str, guide: dict | None = None) -> dict:
 def to_build(state: dict, campaign: Campaign) -> BuildFile:
     return BuildFile.from_dict(state["build"], {
         "level": state["level"], "class": state["class"], "resistancePenalty": state["penalty"],
-        "questRewards": campaign.mods(state["quests"]), "conditions": state["conditions"]})
+        "questRewards": campaign.mods(state["quests"]), "conditions": state["conditions"],
+        "enemy": state.get("enemy", ENEMY)})
 
 
 # --- gear -----------------------------------------------------------------

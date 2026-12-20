@@ -2,6 +2,13 @@
 
 Versions follow [SemVer](https://semver.org): something new raises the middle number, a fix or new game data raises the last one. They do not follow the versions of the game.
 
+## 1.4.0 (not released yet)
+
+- The numbers are counted against a boss of the campaign or maps, which scales with your level, instead of a pinnacle boss of level 82. Settings lets you choose normal monsters, bosses or pinnacle bosses, and every page with numbers says what they assume.
+- Jewel sockets are named after the notable next to them, with a link that opens the tree on them.
+- Each passive and ascendancy point of the campaign shows what it brings in damage and survival.
+- The Passives page explains weapon set points.
+
 ## 1.3.0 (2026-12-20)
 
 - Your build, act by act. Choose an act on the Campaign, Passives, Gems or Gear page, and all of them show what to have by the end of it.
