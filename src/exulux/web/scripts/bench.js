@@ -41,7 +41,7 @@ const bench = {
   changed() { return JSON.stringify(this.clean()) !== JSON.stringify(app.me.skills); },
   picksSkill() { return typeof this.target !== "number" || this.triggered; },
 
-  html: () => `<section id="gem-shot" class="gem-shot">${shots.gems()}</section><section id="bench" class="bench"><h2 class="away">Gems</h2><div id="rail" class="rail"></div><div id="stage" class="stage"></div>
+  html: () => `<section id="gem-shot" class="gem-shot">${shots.gems()}</section><section id="goal-gems"></section><section id="bench" class="bench"><h2 class="away">Gems</h2><div id="rail" class="rail"></div><div id="stage" class="stage"></div>
     <div id="vault" class="vault"></div></section>`,
 
   rail() {
@@ -211,7 +211,7 @@ views.gems = {
   async show() {
     try { await bank.load(); } catch (e) { return say(e.message, true); }
     if (!$("bench")) return;
-    bench.open(); bench.ask();
+    goal.showGems(); bench.open(); bench.ask();
   },
   start() {
     const root = $("bench");

@@ -349,3 +349,34 @@ def test_weakest_modifier_is_the_one_to_reforge(app):
     assert mark()["line"] == "+12 to maximum Mana"
     app.equip(id, "Ring 1", "Rarity: RARE\nBand\nSapphire Ring\n{fractured}+40 to maximum Life\n+12 to maximum Mana\n+20% to Fire Resistance")
     assert not mark()  # an item is reforged only once
+
+
+def test_the_build_by_act_is_a_goal_even_without_any_gear(tmp_path):
+    """Gear, passives and ascendancy of a target, cut down to what a character can have at the end of an act."""
+    league = active_league()
+    log = tmp_path / "Client.txt"
+    log.write_text("", encoding="utf-8")
+    app = App(tmp_path / "assets", Store(tmp_path / "c.db"), league, log)
+    try:
+        target = app.create("Goal", text=(SAMPLE / "early.build").read_text(encoding="utf-8"), plan=True)
+        me = app.create("Ada", "Druid", guide={"plan": target})
+        assert not app.character(me)["stage"]["items"]
+        first, third, done = app.goal(me, 1), app.goal(me, 3), app.goal(me)
+        assert first["level"] == 15 and first["level"] < third["level"] <= done["level"]
+        assert first["stage"]["items"] and all(i["level"] <= 15 for i in first["stage"]["items"])
+        taken = [{n["id"] for n in g["stage"]["nodes"]} for g in (first, third, done)]
+        assert taken[0] < taken[1] <= taken[2]
+        assert first["stage"]["stats"]["Life"] < third["stage"]["stats"]["Life"]
+        with pytest.raises(ValueError):
+            app.goal(me, 9)
+        assert app.goal(app.create("Bob", "Druid")) is None
+
+        # Nothing chosen yet: the target says which ascendancy to show, and its first passive chooses it
+        route = app.route(me)
+        chosen = app.character(target)["stage"]["ascendancy"]
+        assert app.character(me)["stage"]["ascendancy"] is None and app.character(me)["target"]["ascendancy"] == chosen
+        if route["ascendancy"]:
+            app.take(me, nodes=[n["sid"] for n in route["ascendancy"][0]["path"]])
+            assert app.character(me)["stage"]["ascendancy"] == chosen
+    finally:
+        app.close()

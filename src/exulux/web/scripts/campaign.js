@@ -40,8 +40,9 @@ const road = {
       <h4>Passives, in this order</h4>${b.passives.length ? `<ol class="road-passives">${b.passives.map(p => `<li><button class="step" data-node="${p.id}">${p.icon ? `<img src="${icon(p.icon)}" alt="" width="64" height="64">` : "<i></i>"}
         <span><b>${esc(p.name)}</b><small>${plural(p.cost, "point")}${taken(p) ? ", <span class=\"up\">taken</span>" : ""}</small></span></button></li>`).join("")}</ol>
         <p>${act("road-tree", "Show them on the tree", a.act, "link")}</p>` : "<p>This build has no more passives to take here.</p>"}
-      ${b.items.length ? `<h4>Its gear you can wear by then</h4><ul class="road-items">${b.items.map(i => `<li>${i.art ? `<img src="${ASSETS}/items/${esc(i.art)}" alt="">` : "<i></i>"}
-        <span><b class="${i.rarity}">${esc(itemName(i))}</b><small>${esc(i.slot)}${i.level > 1 ? `, level ${i.level}` : ""}</small></span></li>`).join("")}</ul>` : ""}`;
+      ${b.ascendancy.length ? `<h4>Ascendancy, after the trial</h4><ol class="road-passives">${b.ascendancy.map(p => `<li><button class="step" data-node="${p.id}">${p.icon ? `<img src="${icon(p.icon)}" alt="" width="64" height="64">` : "<i></i>"}
+        <span><b>${esc(p.name)}</b><small>${plural(p.cost, "point")}${taken(p) ? ", <span class=\"up\">taken</span>" : ""}</small></span></button></li>`).join("")}</ol>` : ""}
+      <h4>Gear and gems</h4><p class="row"><a class="button" href="#gear">Gear to have by the end of act ${a.act}</a><a class="link" href="#gems">All the gems</a></p>`;
   },
 
   // Rewards no step mentions
@@ -72,18 +73,16 @@ views.campaign = {
     try {
       const [data] = await Promise.all([read("road"), bank.load()]);
       if (road.who !== app.me?.id) return;
-      road.data = data; road.act ??= data.acts.length ? road.nowIn() : null;
+      road.data = data; goal.reset(); road.act = data.acts.length ? goal.act || road.nowIn() : null;
       const focus = document.activeElement?.id;
       road.draw();
       if (focus) $(focus)?.focus({ preventScroll: true });
     } catch (e) { say(e.message, true); }
   },
 };
-actions["road-act"] = n => { road.act = n; road.draw(); document.querySelector(`[data-act="road-act"][data-v="${n}"]`)?.focus({ preventScroll: true }); };
+actions["road-act"] = n => { road.act = goal.act = n; goal.picked = true; road.draw(); document.querySelector(`[data-act="road-act"][data-v="${n}"]`)?.focus({ preventScroll: true }); };
 actions["road-tree"] = act => {
-  if (plan.who !== app.me.id) plan.data = null;
-  plan.who = app.me.id;
-  plan.act = { act, name: road.data.name, steps: road.data.acts.find(a => a.act === act).build.passives };
+  goal.act = act; goal.picked = true;
   location.hash = "passives";
 };
 document.addEventListener("change", async e => {

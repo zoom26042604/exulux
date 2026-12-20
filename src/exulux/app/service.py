@@ -15,7 +15,7 @@ from threading import Lock
 from typing import Any
 
 from ..builds.build_file import BuildFile
-from ..builds.importer import SLOT_MAP, estimate_level, load_into_engine
+from ..builds.importer import SLOT_MAP, estimate_level, load_into_engine, slot_of
 from ..builds.share_code import decode_pob_code
 from ..league import League, active_league
 from ..pob import PobEngine
@@ -92,7 +92,8 @@ class App:
             plan = self.store.state(aim) if aim else None
         except LookupError:  # build deleted since then
             plan = None
-        return plan and {"plan": aim, "name": plan["name"], "level": plan["level"], "key": self._key(plan)}
+        return plan and {"plan": aim, "name": plan["name"], "level": plan["level"], "key": self._key(plan),
+                         "ascendancy": self.tree.ascendancies.get(plan["build"]["ascendancy"], (None, None))[1]}
 
     # --- loading into PoB ------------------------------------------------
     def _key(self, state: dict) -> str:
@@ -116,15 +117,18 @@ class App:
         return copy.deepcopy(self._memo[key])
 
     # --- reading ----------------------------------------------------------
+    def _picture(self, ascendancy: str | None, class_name: str) -> str | None:
+        look = ascendancy or class_name
+        if look not in self._art:
+            self._art[look] = write_art(ascendancy or "", class_name, self.assets, self.icons)
+        return self._art[look]
+
     def _summary(self, id: int) -> dict:
         s = self.store.state(id)
         target = self._target(s)
         ascendancy = self.tree.ascendancies.get(s["build"]["ascendancy"], (None, None))[1]
-        look = ascendancy or s["class"]
-        if look not in self._art:
-            self._art[look] = write_art(ascendancy or "", s["class"], self.assets, self.icons)
         return {"id": id, "name": s["name"], "plan": bool(s.get("plan")), "level": s["level"], "class": s["class"], "ascendancy": ascendancy,
-                "art": self._art[look], "aim": target and target["name"],
+                "art": self._picture(ascendancy, s["class"]), "aim": target and target["name"],
                 "last": self.store.history(id, 1)[0]["at"]}
 
     @_in_engine
@@ -137,7 +141,8 @@ class App:
                            "late": self.league.pob_may_be_late},
                 "characters": characters, "current": current,
                 "classes": sorted({c for c, _ in self.tree.ascendancies.values()}),
-                "conditions": char.CONDITIONS, "version": version("exulux")}
+                "conditions": char.CONDITIONS, "version": version("exulux"),
+                "acts": [{k: a[k] for k in ("act", "levels", "focus")} for a in self.campaign.acts]}
 
     @_in_engine
     def character(self, id: int) -> dict:
@@ -157,7 +162,7 @@ class App:
             "quests": state["quests"], "rewards": self.campaign.rewards, "skills": self._skill_names(state),
             "attributes": self._attributes(state), "follow": state.get("guide"), "target": self._target(state),
             "ascendancy": state["build"]["ascendancy"],
-            "ascendancies": sorted(([i, a] for i, (c, a) in self.tree.ascendancies.items() if c == state["class"]), key=lambda x: x[1]),
+            "ascendancies": sorted(([i, a, self._picture(a, c)] for i, (c, a) in self.tree.ascendancies.items() if c == state["class"]), key=lambda x: x[1]),
             "history": self.store.history(id)}
 
     def _attributes(self, state: dict) -> dict[int, str]:
@@ -201,6 +206,9 @@ class App:
         out = {"target": target, "route": [], "extra": [], "ascendancy": [], "progress": None, "attribute": self._attribute(state)}
         taken = {p["id"] for p in state["build"]["passives"] if p["id"] in self.tree.by_string_id}
         wanted: set[int] = set()
+        if target and not state["build"]["ascendancy"]:  # not chosen yet: the one of the target build
+            state = copy.deepcopy(state)
+            state["build"]["ascendancy"] = self.store.state(target["plan"])["build"]["ascendancy"]
         self._load(state)
         if target:
             build = char.to_build(self.store.state(target["plan"]), self.campaign)
@@ -268,13 +276,68 @@ class App:
     def road(self, id: int) -> dict:
         """The campaign act by act: where to go, what to take, and what the build needs at each act."""
         state = self.store.state(id)
-        plan = state if state.get("plan") else self.store.state(t["plan"]) if (t := self._target(state)) else None
+        plan = self._plan(state)
         acts = [a | {"steps": [s | {k: v for k in ("level", "bosses") if (v := self.areas.get((a["act"], s["area"]), {}).get(k))}
                                for s in a["steps"]]} for a in self.campaign.acts]
         if plan and acts:
             for act, needs in zip(acts, self._remember(plan, "road", lambda: self._needs(plan))):
                 act["build"] = needs
         return {"acts": acts, "done": self.store.get(f"road:{id}", []), "name": plan and plan["name"], "own": bool(state.get("plan"))}
+
+    def _plan(self, state: dict) -> dict | None:
+        """The build to follow: itself for a planned build, or the target of a character."""
+        return state if state.get("plan") else self.store.state(t["plan"]) if (t := self._target(state)) else None
+
+    @_in_engine
+    def goal(self, id: int, act: int = 0) -> dict | None:
+        """What the build should look like at the end of an act, or when complete (0): gear, gems, passives and numbers."""
+        plan = self._plan(self.store.state(id))
+        if not plan:
+            return None
+        if act and act not in {a["act"] for a in self.campaign.acts}:
+            raise ValueError("This act does not exist.")
+
+        def compute() -> dict:
+            state = self._at_act(plan, act) if act else copy.deepcopy(plan)
+            state["build"]["skills"] = [s for s in state["build"]["skills"] if self._in_use(s, state["level"])]
+            data = extract.loaded(self.engine, char.to_build(state, self.campaign), self._load(state))
+            add_pictures(data, self.icons, self.pictures)
+            names = {g["name"] for s in data["skills"] for g in s}
+            return {"name": plan["name"], "act": act, "level": state["level"], "penalty": state["penalty"], "stage": data, "skills": self._skill_names(state),
+                    "later": sorted({i["slot"] for i in self._slots(plan)} - {i["slot"] for i in data["items"]}),
+                    "gems": gem_cards(self.engine, names, self.icons, self.pictures)}
+        return self._remember(plan, f"goal {act}", compute)
+
+    def _slots(self, state: dict) -> list[dict]:
+        return [{"slot": s, "entry": e} for e in state["build"]["inventory_slots"] if (s := slot_of(e, self.tree)) and self._is_slot(s)]
+
+    def _at_act(self, plan: dict, act: int) -> dict:
+        """A planned build, cut down to what a character has at the end of an act."""
+        acts, needs = self.campaign.acts, self._remember(plan, "road", lambda: self._needs(plan))
+        past = [(a, n) for a, n in zip(acts, needs) if a["act"] <= act]
+        level = min(past[-1][0]["levels"][1], plan["level"])
+        taken = {self.sid[i] for _, n in past for p in n["passives"] + n["ascendancy"] for i in p["path"]}
+        state = copy.deepcopy(plan) | {"level": level, "penalty": max(past[-1][0].get("penalty", 0), plan["penalty"])}
+        state["quests"] = {r: v for r, v in plan["quests"].items() if self.campaign.by_id.get(r, {}).get("act", 0) <= act}
+        build = state["build"]
+        build["passives"] = [p for p in build["passives"] if p["id"] in taken]
+        build["skills"] = [s | {"additional_text": None} for s in build["skills"]]  # the level of a gem follows the character's
+        self._load(plan)
+        items = []
+        for i in self._slots(plan):
+            if char.is_jewel(i["slot"]) and i["entry"]["node"] not in taken:
+                continue
+            if raw := self.advisor.earlier(i["slot"], level):
+                items.append({k: v for k, v in i["entry"].items() if k in ("inventory_id", "slot_x", "node")} | {"raw": raw})
+        build["inventory_slots"] = items
+        return state
+
+    def _used_from(self, entry: dict) -> int:
+        """Level from which a skill of a build is used."""
+        return max(entry.get("level_interval", [1])[0], self.gem_bank.get(("skill", self._gem(entry["id"])), {}).get("from") or 1)
+
+    def _in_use(self, entry: dict, level: int) -> bool:
+        return self._used_from(entry) <= level <= entry.get("level_interval", [1, 100])[1]
 
     def _needs(self, plan: dict) -> list[dict]:
         """Passives, gems and items of a build, spread over the acts that allow them."""
@@ -289,22 +352,30 @@ class App:
         points = {a["act"]: a["levels"][1] - 1 + sum(r.get("points", 0) for r in self.campaign.rewards if r["act"] <= a["act"])
                   for a in self.campaign.acts}
         steps = self.advisor.route(set(ids), min(len(ids), points[last]), char.FOCUS[plan["focus"]])
-        out, spent, low = [], 0, 0
+        trials = {self.tree.by_string_id[p["id"]] for p in plan["build"]["passives"]
+                  if p["id"] in self.tree.by_string_id and p["id"].startswith("Ascendancy")}
+        climb = self.advisor.route(trials, len(trials), char.FOCUS[plan["focus"]]) if trials else []
+        shown = lambda step: {k: step[k] for k in ("id", "name", "type", "stats")} | {
+            "icon": self.icons.get(step.get("icon")), "cost": len(step["path"]), "path": [n["id"] for n in step["path"]]}
+        out, spent, low, climbed, trial = [], 0, 0, 0, 0
         for a in self.campaign.acts:
             top, passives = a["levels"][1], []
             while steps and spent + len(steps[0]["path"]) <= points[a["act"]]:
                 step = steps.pop(0)
                 spent += len(step["path"])
-                passives.append({k: step[k] for k in ("id", "name", "type", "stats")} | {
-                    "icon": self.icons.get(step.get("icon")), "cost": len(step["path"]), "path": [n["id"] for n in step["path"]]})
+                passives.append(shown(step))
+            ascendancy, trial = [], trial + a.get("trial", 0)
+            while climb and climbed + len(climb[0]["path"]) <= trial:
+                climbed += len(climb[0]["path"])
+                ascendancy.append(shown(climb.pop(0)))
             gems = []
             for entry, s in zip(plan["build"]["skills"], self._skill_names(plan)):
-                start = max(entry.get("level_interval", [1])[0], self.gem_bank.get(("skill", s["name"]), {}).get("from") or 1)
+                start = self._used_from(entry)
                 if low < start <= top:
                     gems.append({"name": s["name"], "level": start, "supports": s["supports"]})
             items = [{k: i.get(k) for k in ("slot", "name", "base", "rarity", "art", "level")} for i in stage["items"]
                      if low < max(i.get("level") or 1, 1) <= top]
-            out.append({"points": points[a["act"]], "passives": passives, "gems": sorted(gems, key=lambda g: g["level"]),
+            out.append({"points": points[a["act"]], "passives": passives, "ascendancy": ascendancy, "gems": sorted(gems, key=lambda g: g["level"]),
                         "items": sorted(items, key=lambda i: i["level"] or 0)})
             low = top
         return out
@@ -623,6 +694,9 @@ class App:
         state = self.store.state(id)
         attribute = self._attribute(state)
         if nodes is None:
+            internal = next((a for a in self.tree.ascendancies if self.sid.get(node, "").startswith(f"Ascendancy{a}")), None)
+            first = internal and not state["build"]["ascendancy"]  # its first passive also chooses it
+            self._load(state | {"build": state["build"] | {"ascendancy": internal}} if first else state)
             nodes = self.advisor.path(node)
         if not nodes or any(n not in self.tree.by_string_id for n in nodes):
             raise ValueError("This passive is already taken or cannot be reached.")

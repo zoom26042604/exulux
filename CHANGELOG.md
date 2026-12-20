@@ -2,6 +2,15 @@
 
 Versions follow [SemVer](https://semver.org): something new raises the middle number, a fix or new game data raises the last one. They do not follow the versions of the game.
 
+## 1.3.0 (2026-12-20)
+
+- Your build, act by act. Choose an act on the Campaign, Passives, Gems or Gear page, and all of them show what to have by the end of it.
+- The Gear page opens on the gear to aim for, even when you own nothing yet: for each slot, a base you can wear by then, the modifiers to look for with their range, the runes, and the important numbers next to yours. The Character page stays what you wear now.
+- The Gems page lists the skills and supports of the act, and what you still miss.
+- The Passives page numbers the passives of the act on the tree, keeps the ones of earlier acts marked, and adds the ascendancy passives after each trial.
+- The ascendancy tree is no longer empty for a character who has not ascended. It shows the one of your target build, or any other of your class, and taking its first passive chooses it.
+- A quiver is no longer lost when the bow comes after it in a build.
+
 ## 1.2.0 (2026-12-20)
 
 - Combos count. A skill with several hits (Boneshatter's strike then its shockwave, Snipe's arrow then its explosion) shows each of them on the Gems page. The strongest counts for all advice, and you can choose another.

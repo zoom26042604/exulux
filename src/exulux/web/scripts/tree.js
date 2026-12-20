@@ -3,7 +3,7 @@ const tree = (() => {
   const RADIUS = { Notable: 62, Keystone: 88, Socket: 62, Normal: 34 };
   const FRAME = { Notable: ["notable", 1.5], Keystone: ["keystone", 1.5], Socket: ["socket", 1.35], Normal: ["normal", 1.45] };
   const ART_SPAN = 1.12; // the artwork goes slightly beyond the ascendancy passives
-  let cv, cx, colors, view = { x: 0, y: 0, k: .05 }, ascendancy = false, exploring = false, hover = null, focus = null, queued = false;
+  let cv, cx, colors, view = { x: 0, y: 0, k: .05 }, ascendancy = false, which = null, exploring = false, hover = null, focus = null, queued = false;
   let steps = [], stepOf = new Map(), lit = new Set(), words = "", found = new Set(), touched = false; // touched: the player moved the tree
   const images = {};
   const image = src => {
@@ -11,7 +11,9 @@ const tree = (() => {
     return images[src].complete && images[src].naturalWidth ? images[src] : null;
   };
   const isStart = n => n[2].endsWith("ClassStart");
-  const visible = (id, n) => ascendancy ? n[5] === stage().ascendancy : !n[5] && (!n[6] || state.alloc.has(+id));
+  // The ascendancy on display: the one of the character, or else the one of its target, or the one it looks at
+  const mine = () => stage().ascendancy ?? which ?? app.me.target?.ascendancy ?? app.me.ascendancies[0]?.[1];
+  const visible = (id, n) => ascendancy ? n[5] === mine() : !n[5] && (!n[6] || state.alloc.has(+id));
 
   // The panel covers the left of the tree: what we show is centred in the rest
   const covered = () => { const p = $("plan"); return p && !p.hidden && getComputedStyle(p).position === "absolute" ? p.offsetWidth : 0; };
@@ -22,7 +24,8 @@ const tree = (() => {
       <p class="tree-find"><small id="t-found" role="status"></small><input type="search" id="t-find" placeholder="Find a passive or a stat" aria-label="Find a passive or a stat" autocomplete="off"></p>
       <div class="tree-tools"><button id="t-plan" aria-controls="plan"></button><button id="t-main" aria-pressed="true">Whole tree</button><button id="t-asc" aria-pressed="false">Ascendancy</button>
         <button id="t-out" aria-label="Zoom out">−</button><button id="t-in" aria-label="Zoom in">+</button><button id="t-fit">Fit</button>
-        <button id="t-full" aria-pressed="false">Full screen</button><button id="t-explore" aria-pressed="false">Move with fingers</button></div></div>
+        <button id="t-full" aria-pressed="false">Full screen</button><button id="t-explore" aria-pressed="false">Move with fingers</button></div>
+    <p class="tree-which" id="t-which" hidden></p></div>
     <aside class="plan" id="plan" aria-label="What to take"></aside></section>`;
 
   function show(keepView) {
@@ -34,6 +37,9 @@ const tree = (() => {
   function setAscendancy(on) {
     ascendancy = on;
     $("t-asc").setAttribute("aria-pressed", on); $("t-main").setAttribute("aria-pressed", !on);
+    const box = $("t-which"), free = on && !stage().ascendancy;
+    box.hidden = !free;
+    if (free) box.innerHTML = `<span>Not chosen yet</span>${app.me.ascendancies.map(([, name]) => act("tree-which", esc(name), name, name === mine() ? "link chosen" : "link")).join("")}`;
   }
   const bounds = nodes => {
     const xs = nodes.map(n => n[0]), ys = nodes.map(n => n[1]);
@@ -55,6 +61,7 @@ const tree = (() => {
     const nodes = ids.map(i => T.nodes[i]).filter(Boolean);
     if (!nodes.length) return;
     const b = bounds(nodes);
+    if (nodes[0][5]) which = nodes[0][5];
     touched = true; setAscendancy(!!nodes[0][5]);
     if (ascendancy) return fit();
     focus = null;
@@ -82,6 +89,7 @@ const tree = (() => {
   function goTo(id) {
     touched = true;
     const n = T.nodes[id];
+    if (n[5]) which = n[5];
     setAscendancy(!!n[5]); fit();
     if (!n[5]) view = { x: n[0], y: n[1], k: .2 };
     focus = id; redraw();
@@ -100,8 +108,9 @@ const tree = (() => {
     if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
     cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, cv.width, cv.height);
     cx.setTransform(dpr * view.k, 0, 0, dpr * view.k, dpr * (mx - view.x * view.k), dpr * (my - view.y * view.k));
-    if (ascendancy && B.art) {
-      const art = image(`${ASSETS}/art/${B.art}`), nodes = shown().map(([, n]) => n);
+    const picture = ascendancy && app.me.ascendancies.find(([, name]) => name === mine())?.[2];
+    if (picture) {
+      const art = image(`${ASSETS}/art/${picture}`), nodes = shown().map(([, n]) => n);
       if (art && nodes.length) {
         const b = bounds(nodes), size = Math.max(b.x1 - b.x0, b.y1 - b.y0) * ART_SPAN;
         cx.globalAlpha = .45; cx.drawImage(art, (b.x0 + b.x1 - size) / 2, (b.y0 + b.y1 - size) / 2, size, size); cx.globalAlpha = 1;
@@ -151,7 +160,7 @@ const tree = (() => {
     cx.font = `${15 * px}px ${colors.font}`; cx.textAlign = "center"; cx.textBaseline = "middle";
     for (const step of steps) {
       const id = step.ids.at(-1), n = T.nodes[id];
-      if (!n || !visible(id, n) || state.alloc.has(id)) continue;
+      if (!step.n || !n || !visible(id, n) || state.alloc.has(id)) continue;
       const r = Math.max(RADIUS[n[2]] ?? 34, 4 * px), x = n[0] + r * .8 + 6 * px, y = n[1] - r * .8 - 6 * px, on = lit.has(id);
       cx.beginPath(); cx.arc(x, y, 12 * px, 0, 7); cx.fillStyle = on ? colors.text : step.now ? colors.planned : colors.later; cx.fill();
       cx.fillStyle = on || step.now ? colors.ground : colors.text; cx.fillText(step.n, x, y + px);
@@ -233,7 +242,8 @@ const tree = (() => {
     $("t-explore").onclick = () => explore(!exploring);
     new ResizeObserver(redraw).observe(cv);
   }
-  return { goTo, home, html, light, over, show, start, stepOf: id => stepOf.get(id), steps: setSteps };
+  const look = name => { which = name; setAscendancy(true); fit(); search(); };
+  return { look, mine, goTo, home, html, light, over, show, start, stepOf: id => stepOf.get(id), steps: setSteps };
 })();
 document.addEventListener("keydown", e => {
   if (e.key === "Escape" && details.box.hidden && app.view === "passives" && document.documentElement.classList.contains("tree-full")) $("t-full").click();

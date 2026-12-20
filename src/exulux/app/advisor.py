@@ -310,6 +310,78 @@ function A.jewels()
   return json.encode(out)
 end
 
+-- The item of a planned build as a character of this level could find it: a base it can wear, and the same modifiers one tier
+-- below the best that drops by then, never better than in the build. Nothing if a unique or a charm asks for more.
+local function shape(line) return (line:gsub("%(%-?[%d%.]+%-%-?[%d%.]+%)", "#"):gsub("%d[%d%.]*", "#")) end
+
+local function earlier(base, level)
+  local wanted = base.req and base.req.level or 0
+  if wanted <= level then return base.name end
+  if base.type == "Charm" or base.type == "Jewel" then return end
+  local best, top
+  for key, b in pairs(data.itemBases) do
+    local l = b.req and b.req.level or 0
+    if b.type == base.type and (b.subType or "") == (base.subType or "") and l <= level and not b.hidden and b.name
+      and not b.name:find("Rune") and not key:find("Unique") and not key:find("Demigod") and not key:find("Verisium")
+      and (not top or l > top or l == top and b.name < best) then best, top = b.name, l end
+  end
+  return best
+end
+
+local function earlierRunes(item, runes, level)
+  local req, out = {}, {}
+  for _, r in ipairs(poe2_valid_runes(item)) do req[r.name] = r.req or 0 end
+  for i, n in ipairs(runes) do
+    local plain = n:gsub("^Greater ", ""):gsub("^Perfect ", ""):gsub("^Lesser ", "")
+    out[i] = "None"
+    for _, try in ipairs({ n, plain, "Lesser " .. plain }) do
+      if req[try] and req[try] <= level then out[i] = try break end
+    end
+  end
+  return out
+end
+
+function A.earlier(slotName, level)
+  local slot = build.itemsTab.slots[slotName]
+  local item = slot and build.itemsTab.items[slot.selItemId]
+  if not item or not item.base then return end
+  if item.rarity == "UNIQUE" then
+    local needs = math.max(item.requirements and item.requirements.level or 0, item.base.req and item.base.req.level or 0)
+    return needs <= level and json.encode({ raw = item:BuildRaw() }) or nil
+  end
+  local name = earlier(item.base, level)
+  if not name then return end
+  if item.rarity ~= "RARE" then return json.encode({ raw = "Rarity: NORMAL\n" .. name }) end
+  local text = { "Rarity: RARE", item.title or "Goal", name, "Item Level: " .. level }
+  local blank = new("Item"):Item(table.concat(text, "\n"))
+  local series = {}
+  for _, m in pairs(blank.affixes or {}) do
+    if #m == 1 and (m.type == "Prefix" or m.type == "Suffix") and m.weightKey and m.level <= level and blank:GetModSpawnWeight(m) > 0 then
+      local key = shape(m[1])
+      series[key] = series[key] or {}
+      table.insert(series[key], m)
+    end
+  end
+  for _, l in ipairs(item.explicitModLines or {}) do
+    local shown = poe2_shown(l)
+    local tiers = series[shape(shown)]
+    if tiers then
+      table.sort(tiers, function(a, b) return a.level > b.level end)
+      local top, pick = tonumber(shown:match("%d[%d%.]*")) or 0, nil
+      for i, m in ipairs(tiers) do
+        pick = itemLib.applyRange(m[1], 0.5)
+        if (i > 1 or #tiers == 1) and (tonumber(pick:match("%d[%d%.]*")) or 0) <= top then break end
+      end
+      if (tonumber(pick:match("%d[%d%.]*")) or 0) > top then pick = shown end
+      text[#text + 1] = pick
+    end
+  end
+  local out = new("Item"):Item(table.concat(text, "\n"))
+  local sockets = poe2_sockets(item)
+  if sockets and sockets.count > 0 then out = poe2_with_runes(out, earlierRunes(out, sockets.runes, level)) end
+  return json.encode({ raw = out:BuildRaw() })
+end
+
 local KEYS = { "CombinedDPS", "TotalEHP", "Life", "EnergyShield", "Mana", "Spirit", "Armour", "Evasion", "FireResist", "ColdResist",
   "LightningResist", "ChaosResist", "MovementSpeedMod" }
 
@@ -524,6 +596,11 @@ class Advisor:
         """Worn items and jewel sockets, from the most to the least useful to replace."""
         found = [g for s in [*GEAR_SLOTS, *self._call("jewels")] if (g := self._call("gear", s, weight))]
         return sorted(found, key=lambda g: -g["score"])
+
+    def earlier(self, slot: str, level: int) -> str | None:
+        """Text of the loaded build's item as a character of this level could have it."""
+        found = self._call("earlier", slot, level)
+        return found and found["raw"]
 
     def compare(self, text: str, weight: float) -> dict | None:
         return self._call("compare", text.replace("\r\n", "\n"), weight)
