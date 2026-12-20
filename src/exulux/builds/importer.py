@@ -34,6 +34,14 @@ SLOT_MAP: dict[tuple[str, int], str] = {
 }
 
 
+def slot_of(entry: dict, tree: TreeIndex) -> str | None:
+    """PoB slot of an item of the build. A jewel gives the passive that holds it: {"inventory_id": "Jewel", "node": stringId}."""
+    if entry["inventory_id"] == "Jewel":
+        node = tree.by_string_id.get(entry.get("node", ""))
+        return node and f"Jewel {node}"
+    return SLOT_MAP.get((entry["inventory_id"], entry.get("slot_x", 0)))
+
+
 def _active(entry: dict, level: int) -> bool:
     lo, hi = entry.get("level_interval", [1, 100])
     return lo <= level <= hi
@@ -177,9 +185,70 @@ return function(penalty, rewards, conditions)
   end
   if penalty then input.resistancePenalty = penalty end
   input.customMods = rewards
-  for name in conditions:gmatch("%S+") do input[name] = true end
+  local own = {}
+  for name in conditions:gmatch("%S+") do
+    if name:find("^condition") then input[name] = true else own[#own + 1] = name end
+  end
   build.configTab:BuildModList()
+  for _, name in ipairs(own) do build.configTab.modList:NewMod("Condition:" .. name, "FLAG", true, "Config") end
   build.buildFlag = true
+end
+'''
+
+# Parts of a skill (its first hit, its shockwave...). PoB counts the first one, often the weak hit that prepares the
+# combo. `wanted`: "effect/number" chosen by the player for each skill, or nothing to count the strongest part.
+PARTS_LUA = r'''
+-- Parts of a skill that deal damage: { key, effect, label, hit, dps }. The engine is left on the part it had.
+function poe2_parts(index)
+  local group = build.skillsTab.socketGroupList[index]
+  local gem = group and group.gemList[1]
+  local list = {}
+  if not gem or not gem.gemData then return list end
+  build.mainSocketGroup, build.buildFlag = index, true
+  build.calcsTab:BuildOutput()
+  local active, first = group.mainActiveSkill or 1, gem.statSet or {}
+  local kept, seen = {}, {}
+  for k, v in pairs(first) do kept[k] = v end
+  for a, skill in ipairs(group.displaySkillList or {}) do
+    local effect = skill.activeEffect.grantedEffect
+    if skill.activeEffect.srcInstance == gem and not seen[effect.id] then
+      seen[effect.id] = true
+      for n, set in ipairs(effect.statSets or {}) do
+        group.mainActiveSkill, gem.statSet = a, { [effect.id] = n }
+        build.buildFlag = true
+        build.calcsTab:BuildOutput()
+        local o = build.calcsTab.mainOutput
+        local dps = o.CombinedDPS or 0
+        if dps > 0 and dps < 1e300 then
+          list[#list + 1] = { key = effect.id .. "/" .. n, effect = effect.name, label = set.label or effect.name, active = a,
+            hit = o.AverageDamage or 0, dps = dps }
+        end
+      end
+    end
+  end
+  group.mainActiveSkill, gem.statSet, build.buildFlag = active, kept, true
+  return list
+end
+
+function poe2_choose_part(index, key)
+  local group = build.skillsTab.socketGroupList[index]
+  local gem = group and group.gemList[1]
+  if not gem or not gem.gemData then return end
+  local data, many = gem.gemData, false
+  for _, effect in ipairs({ data.grantedEffect, unpack(data.additionalGrantedEffects or {}) }) do
+    many = many or #(effect.statSets or {}) > 1
+  end
+  if not many and not key then return end
+  local best
+  for _, p in ipairs(poe2_parts(index)) do
+    if p.key == key then best = p break end
+    if not best or p.dps > best.dps then best = p end
+  end
+  if not best then return end
+  local effect, n = best.key:match("^(.*)/(%d+)$")
+  group.mainActiveSkill, gem.statSet = best.active, { [effect] = tonumber(n) }
+  build.buildFlag = true
+  return best.key
 end
 '''
 
@@ -262,7 +331,7 @@ def load_into_engine(eng: PobEngine, b: BuildFile, tree: TreeIndex, level: int |
     for entry in b.items:
         if not _active(entry, level):
             continue
-        slot = SLOT_MAP.get((entry["inventory_id"], entry.get("slot_x", 0)))
+        slot = slot_of(entry, tree)
         if not slot:
             warnings.append(f"Slot not supported: {entry['inventory_id']}#{entry.get('slot_x')}")
             continue
@@ -271,4 +340,7 @@ def load_into_engine(eng: PobEngine, b: BuildFile, tree: TreeIndex, level: int |
         if err:
             warnings.append(f"{slot}: {err}")
     warnings += _choose_attributes(eng, b, tree)
+    if main := next((s for s in b.skills if _active(s, level)), None):
+        eng.run(PARTS_LUA + "return poe2_choose_part")(1, main.get("part"))
+        eng.recalc()
     return warnings

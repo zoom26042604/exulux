@@ -50,11 +50,21 @@ const plan = {
     return `<h2>What to take</h2><p>${t ? `Aiming for <b>${esc(t.name)}</b>. You have ${d.progress.have} of its ${d.progress.all} passives.`
       : `The notables near you that bring the most. Read each one first: Path of Building does not weigh every drawback. For a full route, <a href="#builds">aim for a build</a>.`}</p>
       ${this.route()}
-      ${d.ascendancy.length ? `<h3>Ascendancy</h3><p>In this order, after each trial.</p><ol class="plan-steps">${d.ascendancy.map((s, i) => this.step({ ...s, n: i + 1, now: true })).join("")}</ol>` : ""}
+      ${this.trials()}
       ${t && d.nearby.length ? `<details><summary>Strong passives near you, outside your build</summary><p class="hint">Read the full text before taking one: Path of Building does not weigh every drawback.</p><ol class="plan-steps">${
         d.nearby.map(s => this.step(s, `<p>${act("take", "Take it", { nodes: s.path.map(n => n.sid) }, "link")}</p>`)).join("")}</ol></details>` : ""}
       ${d.extra.length ? `<details><summary>${plural(d.extra.length, "passive")} you have that ${esc(t.name)} does not use</summary><p class="hint">Refund them when you need the points.</p><p class="names">${list(d.extra)}</p></details>` : ""}
       ${mine.length ? `<details><summary>Key passives you have (${mine.length})</summary><p class="names">${list(mine)}</p></details>` : ""}`;
+  },
+
+  // Ascendancy passives: each trial gives two points
+  trials() {
+    const list = this.data.ascendancy, points = app.me.points.ascendancy;
+    if (!app.me.ascendancy && !list.length) return `<h3>Ascendancy</h3><p>Each trial gives you 2 ascendancy points. <a href="#settings">Choose your ascendancy</a> to see which passives to take first.</p>`;
+    if (!list.length) return "";
+    return `<h3>Ascendancy</h3><p>${points ? `You have taken ${plural(points, "point")} of 8. ` : ""}Each trial gives 2. Take them in this order.</p><ol class="plan-steps">${
+      list.map((s, i) => this.step({ ...s, n: i + 1, now: true }, i ? "" : `<p>${act("take", "Take it", { nodes: s.path.map(n => n.sid) }, "link")}</p>`)).join("")}</ol>
+      ${this.data.target ? "" : `<p class="hint">Only what Path of Building can measure counts here. Read the others on the tree before you choose.</p>`}`;
   },
 
   // Gives the steps to the tree, which numbers and colours them

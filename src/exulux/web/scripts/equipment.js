@@ -7,11 +7,19 @@ const equipment = {
   chosen: "Body Armour",
 
   html: () => `<section id="equipment">${numbers.head()}<div class="sheet"><div class="bag"><div class="sets" id="sets"></div><div class="gear" id="gear"></div>
-      <p class="hint" id="gear-note"></p></div><div class="card" id="item" aria-live="polite"></div><div class="figures" id="figures"></div></div></section>`,
+      <div id="jewels"></div><p class="hint" id="gear-note"></p></div><div class="card" id="item" aria-live="polite"></div><div class="figures" id="figures"></div></div></section>`,
 
   hasPanel: () => $("item").offsetParent !== null,
   find: name => stage().items.find(i => i.slot === name),
   slotName: name => equipment.set === 2 && name.startsWith("Weapon") ? `${name} Swap` : name,
+
+  // Jewel sockets taken on the tree. PoB names their slot after the passive: "Jewel 15484"
+  jewels: () => [...state.alloc.keys()].filter(id => T.nodes[id]?.[2] === "Socket").sort((a, b) => a - b).map(id => `Jewel ${id}`),
+  label: slot => { const n = equipment.jewels().indexOf(slot); return n < 0 ? slot : `Jewel ${n + 1}`; },
+  jewelRow(html) {
+    const all = this.jewels();
+    return all.length ? `<h3>Jewels</h3><div class="jewels">${all.map(html).join("")}</div>` : "";
+  },
 
   slot([area, base, sign]) {
     const name = this.slotName(base), it = this.find(name);
@@ -67,7 +75,7 @@ const equipment = {
   choose(slot) {
     if (!this.find(slot)) slot = (this.find("Weapon 1") ?? stage().items[0])?.slot;
     $("item").innerHTML = slot ? this.card(slot) : "";
-    document.querySelectorAll("#gear [data-slot]").forEach(b => b.setAttribute("aria-pressed", b.dataset.slot === slot));
+    document.querySelectorAll(".bag [data-slot]").forEach(b => b.setAttribute("aria-pressed", b.dataset.slot === slot));
     if (slot) this.chosen = slot;
   },
 
@@ -76,6 +84,11 @@ const equipment = {
     if (!swap) this.set = 1;
     $("sets").innerHTML = swap ? [1, 2].map(n => `<button data-set="${n}" aria-pressed="${this.set === n}">Weapon set ${n}</button>`).join("") : "";
     $("gear").innerHTML = this.SLOTS.map(x => this.slot(x)).join("");
+    $("jewels").innerHTML = this.jewelRow(s => {
+      const it = this.find(s), name = this.label(s);
+      return it ? `<button class="slot ${it.rarity}" data-slot="${s}" aria-label="${esc(`${name}: ${itemName(it)}`)}">${it.art ? `<img src="${ASSETS}/items/${esc(it.art)}" alt="">` : ""}</button>`
+        : `<div class="slot empty" role="img" aria-label="${name}: empty"></div>`;
+    });
     const over = stage().items.flatMap(i => i.mods).filter(m => m.above).length;
     $("gear-note").classList.toggle("warn", over > 0);
     $("gear-note").textContent = over ? `${over} ${over > 1 ? "modifiers are" : "modifier is"} higher than the slot can roll in Path of Building's current data, marked “over”. Expect a bit less damage and defence than shown.`
@@ -84,7 +97,7 @@ const equipment = {
   },
 
   start() {
-    const gear = $("gear"), pick = e => {
+    const gear = $("gear").parentElement, pick = e => {
       const b = e.target.closest("[data-slot]");
       if (b && this.hasPanel() && b.dataset.slot !== this.chosen) this.choose(b.dataset.slot);
     };

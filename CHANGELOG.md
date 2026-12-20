@@ -2,6 +2,14 @@
 
 Versions follow [SemVer](https://semver.org): something new raises the middle number, a fix or new game data raises the last one. They do not follow the versions of the game.
 
+## 1.2.0 (2026-12-20)
+
+- Combos count. A skill with several hits (Boneshatter's strike then its shockwave, Snipe's arrow then its explosion) shows each of them on the Gems page. The strongest counts for all advice, and you can choose another.
+- New combat situations in Settings: frozen, heavy stunned or bleeding enemies, and Overgrown plants.
+- Jewels: every socket you take on the tree appears with your gear. Put a jewel in it, make one, or see which modifiers to look for.
+- Choose your ascendancy in Settings. The Passives page then says in which order to take its passives, trial after trial, even without a build to aim for.
+- For each rare you wear, the Gear page names the modifier that helps you least: the one to mark before reforging.
+
 ## 1.1.1 (2026-12-20)
 
 - Duelist, Shadow, Witch and Ranger characters can take passives again, and refunding one no longer removes the rest of their tree.

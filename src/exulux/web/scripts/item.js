@@ -17,7 +17,7 @@ const items = {
 
   slot(s) {
     const [kind, title, why] = this.verdict(s), number = (k, v) => k === "MovementSpeedMod" ? `${Math.round(v * 100)}%` : fmt(v) + (k.endsWith("Resist") ? "%" : "");
-    return `<li><h3 class="${kind}">${esc(title)}</h3><p>${esc(s.slot)}${s.current ? `, now ${esc(s.current)}` : ", empty now"}</p>${why ? `<p>${why}</p>` : ""}
+    return `<li><h3 class="${kind}">${esc(title)}</h3><p>${esc(equipment.label(s.slot))}${s.current ? `, now ${esc(s.current)}` : ", empty now"}</p>${why ? `<p>${why}</p>` : ""}
       ${s.lost.map(l => `<p class="down">${this.ATTRIBUTES[l.attribute]}: ${fmt(l.have)}, and ${fmt(l.need)} needed</p>`).join("")}
       ${s.score === undefined ? "" : effect(s.dps, s.ehp)}
       ${s.changes.length ? `<table><thead class="away"><tr><th>Stat</th><th>Now</th><th>With it</th></tr></thead><tbody>${s.changes.map(c => `<tr><th scope="row">${this.LABELS[c.key] ?? c.key}</th><td>${number(c.key, c.from)}</td><td class="${c.to > c.from ? "up" : "down"}">${number(c.key, c.to)}</td></tr>`).join("")}</tbody></table>` : ""}
@@ -60,7 +60,11 @@ const affixRow = m => {
   return `<li><details class="affix"><summary>${row(best)}${effects(best.low, best.high)}</summary><ul>${m.tiers.map(t => t === best ? "" : `<li${t.level > app.me.level ? " class=\"locked\"" : ""}>${row(t)}${
     t.level > app.me.level ? `<small>from item level ${t.level}</small>` : effects(t.low, t.high)}</li>`).join("")}</ul></details></li>`;
 };
-const slotRow = g => `<li><div class="gear-head"><h3>${esc(g.slot)}</h3><small class="${g.rarity}">${esc(itemName(g))}</small>${effects(g.low, g.high)}</div>${socketNote(g)}${uniqueNote(g)}
+// A reforging bench replaces one marked modifier of a rare, once: better to mark the one that helps the least
+const markNote = g => !g.mark ? "" : `<p class="note">If you reforge it, mark <span class="mod">${esc(g.mark.line)}</span>. ${
+  gain(g.mark.dps, "") || gain(g.mark.ehp, "") ? `It brings you the least: ${[gain(g.mark.dps, "damage"), gain(g.mark.ehp, "survival")].filter(Boolean).join(" and ")}.` : "It brings no damage or survival that Path of Building can measure."}</p>`;
+const worn = g => g.empty ? `<small>Empty, try a ${esc(g.base)}</small>` : `<small class="${g.rarity}">${esc(itemName(g))}</small>`;
+const slotRow = g => `<li><div class="gear-head"><h3>${esc(equipment.label(g.slot))}</h3>${worn(g)}${effects(g.low, g.high)}</div>${socketNote(g)}${uniqueNote(g)}${markNote(g)}
   <ul class="look">${g.look.map(affixRow).join("")}</ul></li>`;
 
 actions.check = () => items.check($("item-text").value);

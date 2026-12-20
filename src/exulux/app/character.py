@@ -7,14 +7,19 @@ state = {name, level, class, penalty, focus, conditions, quests, guide, build, p
 """
 from __future__ import annotations
 
+import re
+
 from ..builds.build_file import BuildFile
 from ..builds.importer import SLOT_MAP
 from ..pob.tree import TreeIndex
 from .campaign import Campaign
 
 FOCUS = {"damage": .8, "balanced": .5, "survival": .2}  # share of damage in a piece of advice
+# Options of PoB, and conditions of our own (see pob/engine.py), which do not start with "condition"
 CONDITIONS = {"conditionEnemyPinned": "Enemies are pinned", "conditionEnemyShocked": "Enemies are shocked",
-              "conditionEnemyArmourBroken": "Enemy armour is broken"}
+              "conditionEnemyFrozen": "Enemies are frozen", "conditionEnemyHeavyStunned": "Enemies are heavy stunned",
+              "conditionEnemyBleeding": "Enemies are bleeding", "conditionEnemyArmourBroken": "Enemy armour is broken",
+              "PlantsOvergrown": "Plants are Overgrown (Thunderstorm)"}
 ATTRIBUTES = ("Strength", "Dexterity", "Intelligence")
 PENALTIES = range(-60, 1, 10)
 SLOTS = {name: key for key, name in SLOT_MAP.items() if key[0] != "Charm1"}  # PoB name -> (inventory_id, slot_x)
@@ -43,6 +48,18 @@ def equip(state: dict, slot: str, raw: str | None) -> None:
         slots.append({"inventory_id": inventory, "slot_x": x, "slot_y": 0, "raw": raw})
 
 
+def is_jewel(slot: str) -> bool:
+    return bool(re.fullmatch(r"Jewel \d+", slot))
+
+
+def set_jewel(state: dict, node: str, raw: str | None) -> None:
+    """Puts a jewel in a socket of the tree (stringId of its passive), or empties it."""
+    slots = state["build"]["inventory_slots"]
+    slots[:] = [e for e in slots if e["inventory_id"] != "Jewel" or e["node"] != node]
+    if raw:
+        slots.append({"inventory_id": "Jewel", "node": node, "raw": raw})
+
+
 # --- passives -------------------------------------------------------------
 def allocate(state: dict, tree: TreeIndex, nodes: list[str], attribute: str = "Intelligence") -> None:
     have = {p["id"] for p in state["build"]["passives"]}
@@ -61,9 +78,18 @@ def allocate(state: dict, tree: TreeIndex, nodes: list[str], attribute: str = "I
                 state["build"]["ascendancy"] = internal
 
 
+def set_ascendancy(state: dict, internal: str) -> None:
+    """Chooses the ascendancy. The passives of another one are refunded."""
+    if internal != state["build"]["ascendancy"]:
+        refund(state, [p["id"] for p in state["build"]["passives"] if p["id"].startswith("Ascendancy")])
+        state["build"]["ascendancy"] = internal
+
+
 def refund(state: dict, nodes: list[str]) -> None:
     gone = set(nodes)
     state["build"]["passives"] = [p for p in state["build"]["passives"] if p["id"] not in gone]
+    for node in gone:
+        set_jewel(state, node, None)
 
 
 def set_attribute(state: dict, node: str, attribute: str) -> None:

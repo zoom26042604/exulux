@@ -41,7 +41,7 @@ local function withTiers(item)
 end
 for slotName, slot in pairs(build.itemsTab.slots) do
   local item = build.itemsTab.items[slot.selItemId]
-  if item and not slot.nodeId then
+  if item and (not slot.nodeId or build.spec.allocNodes[slot.nodeId]) then
     local fixed = lines(item.runeModLines) -- runes are shown with the implicits, without a tier
     for _, l in ipairs(lines(item.implicitModLines)) do fixed[#fixed + 1] = l end
     out.items[#out.items + 1] = { slot = slotName, name = item.title or item.name, base = item.baseName,

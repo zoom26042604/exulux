@@ -156,6 +156,8 @@ class App:
             "conditions": state["conditions"], "points": char.points(state, self.campaign),
             "quests": state["quests"], "rewards": self.campaign.rewards, "skills": self._skill_names(state),
             "attributes": self._attributes(state), "follow": state.get("guide"), "target": self._target(state),
+            "ascendancy": state["build"]["ascendancy"],
+            "ascendancies": sorted(([i, a] for i, (c, a) in self.tree.ascendancies.items() if c == state["class"]), key=lambda x: x[1]),
             "history": self.store.history(id)}
 
     def _attributes(self, state: dict) -> dict[int, str]:
@@ -171,7 +173,7 @@ class App:
         for s in state["build"]["skills"]:
             level = re.match(r"Level (\d+)", s.get("additional_text") or "")
             out.append({"name": self._gem(s["id"]), "level": int(level[1]) if level else None,
-                        "supports": [self._gem(x) for x in _support_ids(s)]})
+                        "supports": [self._gem(x) for x in _support_ids(s)]} | ({"part": s["part"]} if s.get("part") else {}))
         return out
 
     @_in_engine
@@ -213,10 +215,24 @@ class App:
                 out["ascendancy"] = self.advisor.route(trials, len(trials), weight)
         else:
             out["route"] = self.advisor.route(set(), length, weight)
+            out["ascendancy"] = self._next_trial(state, weight)
         out["nearby"] = self.advisor.nearby(wanted, weight)
         for step in out["route"] + out["nearby"] + out["ascendancy"]:
             step["icon"] = self.icons.get(step.get("icon"))
         return out
+
+    def _next_trial(self, state: dict, weight: float) -> list[dict]:
+        """Without a build to aim for: the ascendancy passives worth the most, in order, up to the 8 points of the trials."""
+        chosen = state["build"]["ascendancy"]
+        have = {p["id"] for p in state["build"]["passives"]}
+        free = {n for n, sid in self.sid.items() if sid.startswith(f"Ascendancy{chosen}") and sid not in have}
+        left = 8 - len([i for i in have if i.startswith("Ascendancy")])
+        if not chosen or left < 1 or not free:
+            return []
+        steps = self.advisor.route(free, left, weight, strict=True)
+        while steps and steps[-1]["dps"] < .001 and steps[-1]["ehp"] < .001:
+            steps.pop()  # worth nothing that PoB can measure
+        return steps
 
     def _own_dps(self, state: dict, index: int) -> float:
         """DPS of the character's skill number `index`, on its own."""
@@ -318,7 +334,7 @@ class App:
         found = self.advisor.compare(text.strip(), char.FOCUS[state["focus"]])
         if not found:
             raise ValueError("Path of Building does not recognise this item. Hover it in game, press Ctrl+C and paste everything here.")
-        found["slots"] = [s for s in found["slots"] if s["slot"] in char.SLOTS]  # PoB also has slots reserved for some classes
+        found["slots"] = [s for s in found["slots"] if self._is_slot(s["slot"])]  # PoB also has slots reserved for some classes
         item = found["item"]
         kind = ("unique", item["name"].split(", ")[0]) if item["rarity"] == "UNIQUE" else ("base", item["base"])
         item["art"] = self.pictures.get(*kind)
@@ -363,7 +379,7 @@ class App:
         def compute():
             self._load(state)
             self._loaded = None  # the main skill of the engine changes
-            return self.workshop.skill(index + 1)
+            return self.workshop.skill(index + 1, state["build"]["skills"][index].get("part"))
         return self._remember(state, f"skill {index}", compute)
 
     @_in_engine
@@ -384,7 +400,7 @@ class App:
         def compute():
             self._load(state)
             self._loaded = None
-            return self.workshop.supports(index + 1, without, char.FOCUS[state["focus"]])
+            return self.workshop.supports(index + 1, without, char.FOCUS[state["focus"]], state["build"]["skills"][index].get("part"))
         if type(index) is not int or not 0 <= index < len(skills):
             raise ValueError("Choose a skill first.")
         return self._remember(state, f"supports {index} {without}", compute)
@@ -393,7 +409,7 @@ class App:
     def uniques(self, id: int, slot: str) -> list[dict]:
         """Uniques that go in a slot, most useful first."""
         state = self.store.state(id)
-        if slot not in char.SLOTS:
+        if not self._is_slot(slot):
             raise ValueError("This slot does not exist.")
 
         def compute():
@@ -408,7 +424,7 @@ class App:
             raise ValueError("An item level goes from 1 to 100.")
         state = self.store.state(id)
         self._load(state)
-        found = self.workshop.forge(slot if slot in char.SLOTS else "", base, mods, level, char.FOCUS[state["focus"]])
+        found = self.workshop.forge(slot if self._is_slot(slot) else "", base, mods, level, char.FOCUS[state["focus"]])
         if "error" in found:
             raise ValueError(found["error"])
         return found | {"found": self._compare(state, found["text"])}
@@ -580,12 +596,14 @@ class App:
                     state["focus"] = v
                 elif key == "conditions" and isinstance(v, list) and set(v) <= set(char.CONDITIONS):
                     state["conditions"] = sorted(v)
+                elif key == "ascendancy" and (v == "" or self.tree.ascendancies.get(v, (None,))[0] == state["class"]):
+                    char.set_ascendancy(state, v)
                 elif key == "guide":
                     state["guide"] = self._follow(v, id)
                 else:
                     raise ValueError(f"This value is not valid: {key}.")
         words = {"name": "Renamed", "level": f"Level {values.get('level')}", "penalty": "Resistance penalty", "focus": "Priority",
-                 "conditions": "Combat conditions", "guide": "Target changed"}
+                 "conditions": "Combat conditions", "ascendancy": "Ascendancy", "guide": "Target changed"}
         self._change(id, ", ".join(words.get(k, k) for k in values), edit)
 
     @_in_engine
@@ -638,19 +656,28 @@ class App:
             if not found or slot not in [s["slot"] for s in found["slots"]]:
                 raise ValueError("This item does not fit in that slot.")
             what = f"Equipped {found['item']['name']}"
-        self._change(id, what, lambda s: char.equip(s, slot, raw))
+        self._change(id, what, lambda s: self._equip(s, slot, raw))
+
+    def _is_slot(self, slot: str) -> bool:
+        return slot in char.SLOTS or char.is_jewel(slot) and int(slot[6:]) in self.sid
+
+    def _equip(self, state: dict, slot: str, raw: str | None) -> None:
+        if char.is_jewel(slot) and self._is_slot(slot):
+            char.set_jewel(state, self.sid[int(slot[6:])], raw)
+        else:
+            char.equip(state, slot, raw)
 
     @_in_engine
     def reroll(self, id: int, slot: str, values: dict) -> None:
         """Changes the values of the modifiers of a worn item, not the modifiers themselves."""
         numbers = {int(i): v for i, v in values.items()}
-        if slot not in char.SLOTS or not all(isinstance(v, list) and all(type(n) in (int, float) for n in v) for v in numbers.values()):
+        if not self._is_slot(slot) or not all(isinstance(v, list) and all(type(n) in (int, float) for n in v) for v in numbers.values()):
             raise ValueError("These values cannot be read.")
         self._load(self.store.state(id))
         found = self.advisor.reroll(slot, numbers)
         if "error" in found:
             raise ValueError(found["error"])
-        self._change(id, f"Changed values on {slot}", lambda s: char.equip(s, slot, found["raw"]))
+        self._change(id, f"Changed values on {slot}", lambda s: self._equip(s, slot, found["raw"]))
 
     @_in_engine
     def runes(self, id: int, slot: str, index: int) -> list[dict]:
@@ -714,6 +741,8 @@ class App:
                 entry["additional_text"] = f"Level {level}"
             if s.get("supports"):
                 entry["support_skills"] = [gem(x, True) for x in dict.fromkeys(s["supports"])]
+            if isinstance(s.get("part"), str) and re.fullmatch(r"\w+/\d+", s["part"]):
+                entry["part"] = s["part"]
             out.append(entry)
         return out
 
@@ -739,13 +768,12 @@ class App:
         self.engine.recalc()
         return self.advisor.export()
 
-    @staticmethod
-    def _fill(state: dict, found: dict) -> None:
+    def _fill(self, state: dict, found: dict) -> None:
         state["class"], state["level"] = found["class"] or state["class"], found["level"] or state["level"]
         state["build"] |= {k: found[k] for k in ("ascendancy", "passives", "skills")} | {"inventory_slots": found.get("inventory_slots", [])}
         for i in found.get("items", []):
-            if i["slot"] in char.SLOTS:
-                char.equip(state, i["slot"], i["raw"])
+            if self._is_slot(i["slot"]):
+                self._equip(state, i["slot"], i["raw"])
 
     @_in_engine
     def import_build(self, id: int, text: str) -> None:
@@ -766,6 +794,9 @@ class App:
         """.build file of the character, without our additions, for the game's Build Planner."""
         items, state = self.character(id)["stage"]["items"], self.store.state(id)
         build, worn = state["build"], {i["slot"]: i for i in items}
+        build["inventory_slots"] = [e for e in build["inventory_slots"] if e["inventory_id"] != "Jewel"]  # unknown to the game's file
+        for s in build["skills"]:
+            s.pop("part", None)
         for e in build["inventory_slots"]:
             item = worn.get(SLOT_MAP.get((e["inventory_id"], e.get("slot_x", 0))))
             if e.pop("raw", None) and item:
