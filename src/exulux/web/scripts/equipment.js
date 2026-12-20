@@ -36,7 +36,7 @@ const equipment = {
   },
 
   mods(it) {
-    if (it.rarity === "NORMAL") return it.mods.length ? `<ul class="plain">${it.mods.map(m => `<li>${esc(m.line)}</li>`).join("")}</ul>` : "";
+    if (it.rarity === "NORMAL" || it.plain) return it.mods.length ? `<ul class="plain">${it.mods.map(m => `<li>${esc(m.line)}</li>`).join("")}</ul>` : "";
     if (it.rarity === "UNIQUE") return it.mods.length ? `<ul class="plain unique-mods">${it.mods.map(m => {
       const notes = [m.rolls?.filter(r => r.min !== undefined && r.min !== r.max).map(r => `${r.min} to ${r.max}`).join(", "), m.ignored && "not counted by Path of Building"].filter(Boolean);
       return `<li>${esc(m.line)}${notes.length ? `<small>${esc(notes.join(", "))}</small>` : ""}</li>`;

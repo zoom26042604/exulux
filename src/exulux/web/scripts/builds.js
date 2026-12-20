@@ -8,6 +8,7 @@ const tile = c => {
     ${c.art ? `<img src="${ASSETS}/art/${esc(c.art)}" alt="" width="1100" height="1100" loading="lazy">` : ""}
     <span><b>${esc(c.name)}</b><span class="who">${esc(who(c))}, level ${c.level}</span>
     <small>${c.aim ? `Aiming for ${esc(c.aim)}` : c.plan ? `Last changed ${esc(c.last)}` : "Not aiming for a build yet"}</small></span></button>
+    ${c.plan ? act("road", "Act by act", c.id, "link") : ""}
     ${c.plan && hero ? app.me.target?.plan === c.id ? `<p class="row"><span class="up">${esc(app.me.name)} aims for this</span>${act("aim", "Stop", null, "link")}</p>`
       : act("aim", `Aim for this with ${esc(app.me.name)}`, { plan: c.id }, "link") : ""}</li>`;
 };
@@ -37,6 +38,7 @@ views.builds = {
   },
 };
 
+actions.road = async id => { if (app.me?.target?.plan !== id) await switchTo(id); location.hash = "campaign"; };
 actions.aim = guide => change("update", { guide }, guide ? "Target changed" : "Not aiming for a build any more");
 actions.open = async v => { await switchTo(v.id); location.hash = "now"; };
 actions.create = async (_, form) => {

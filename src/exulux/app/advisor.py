@@ -6,14 +6,15 @@ import json
 from ..builds.rolls import ROLLS_LUA
 from ..builds.runes import RUNES_LUA
 from ..builds.tiers import TIERS_LUA
+from ..paths import POB_SRC
 from ..pob import PobEngine
+from ..pob.engine import _cwd
 
-_LUA = TIERS_LUA + ROLLS_LUA + RUNES_LUA + r'''
+# Needs ROLLS_LUA before it
+GAIN_LUA = r'''
 local json = require "dkjson"
 local function arr(t) return setmetatable(t or {}, { __jsontype = "array" }) end
 local function finite(x) return type(x) == "number" and x == x and math.abs(x) < 1e300 and x or 0 end
-local A = {}
-
 -- Relative gain, weighted by the player's priority (share of damage). `from`: the starting result.
 local function gain(from, to, weight)
   local function up(key)
@@ -23,6 +24,21 @@ local function gain(from, to, weight)
   local dps, ehp = up("CombinedDPS"), up("TotalEHP")
   return { dps = dps, ehp = ehp, score = weight * dps + (1 - weight) * ehp }
 end
+
+-- Text of a unique known to PoB, with average values
+local function uniqueText(item)
+  local t = { "Rarity: UNIQUE", item.title, item.baseName }
+  local fixed, mods = {}, {}
+  for _, l in ipairs(item.implicitModLines) do if item:CheckModLineVariant(l) then fixed[#fixed + 1] = poe2_shown(l) end end
+  for _, l in ipairs(item.explicitModLines) do if item:CheckModLineVariant(l) then mods[#mods + 1] = poe2_shown(l) end end
+  t[#t + 1] = "Implicits: " .. #fixed
+  for _, list in ipairs({ fixed, mods }) do for _, l in ipairs(list) do t[#t + 1] = l end end
+  return table.concat(t, "\n")
+end
+'''
+
+_LUA = TIERS_LUA + ROLLS_LUA + RUNES_LUA + GAIN_LUA + r'''
+local A = {}
 
 -- Shortest paths from the passives already taken, staying inside `allowed`
 local function paths(taken, allowed)
@@ -377,23 +393,9 @@ function A.sockets(slotName, names)
   return json.encode({ raw = poe2_with_runes(item, names):BuildRaw() })
 end
 
--- Uniques known to PoB, and the text of one of them with average values
-function A.uniques()
-  local out = arr()
-  for name, item in pairs(main.uniqueDB.list) do if item.base then out[#out + 1] = name end end
-  table.sort(out)
-  return json.encode(out)
-end
 function A.unique(name)
   local item = main.uniqueDB.list[name]
-  if not item then return end
-  local t = { "Rarity: UNIQUE", item.title, item.baseName }
-  local fixed, mods = {}, {}
-  for _, l in ipairs(item.implicitModLines) do if item:CheckModLineVariant(l) then fixed[#fixed + 1] = poe2_shown(l) end end
-  for _, l in ipairs(item.explicitModLines) do if item:CheckModLineVariant(l) then mods[#mods + 1] = poe2_shown(l) end end
-  t[#t + 1] = "Implicits: " .. #fixed
-  for _, list in ipairs({ fixed, mods }) do for _, l in ipairs(list) do t[#t + 1] = l end end
-  return json.encode(table.concat(t, "\n"))
+  return item and json.encode(uniqueText(item))
 end
 
 function A.gems()
@@ -411,17 +413,20 @@ return A
 GEAR_SLOTS = ["Weapon 1", "Weapon 2", "Helmet", "Body Armour", "Gloves", "Boots", "Amulet", "Ring 1", "Ring 2", "Belt"]
 
 
+def call(lua, name: str, *args):
+    """Calls a Lua function that answers in JSON, from PoB's folder."""
+    with _cwd(POB_SRC):
+        raw = lua[name](*args)
+    return json.loads(raw) if raw else None
+
+
 class Advisor:
     def __init__(self, engine: PobEngine):
         self.engine = engine
         self._lua = engine.run(_LUA)
 
     def _call(self, name: str, *args):
-        from ..paths import POB_SRC
-        from ..pob.engine import _cwd
-        with _cwd(POB_SRC):
-            raw = self._lua[name](*args)
-        return json.loads(raw) if raw else None
+        return call(self._lua, name, *args)
 
     def route(self, targets: set[int], points: int, weight: float) -> list[dict]:
         """Next passives to take in the target tree, in order."""
@@ -453,9 +458,6 @@ class Advisor:
     def sockets(self, slot: str, names: list[str]) -> dict:
         """Changes the sockets of the worn item: {"raw": text} or {"error": reason}."""
         return self._call("sockets", slot, json.dumps(names))
-
-    def uniques(self) -> list[str]:
-        return self._call("uniques")
 
     def unique(self, name: str) -> str | None:
         return self._call("unique", name)

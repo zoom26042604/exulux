@@ -22,15 +22,17 @@ The **Guide** page inside the program explains the rest.
 |---|---|
 | All characters | every character you play, of any class |
 | Now | next passives, gems to change, gear to replace, rewards left in your zone |
-| Gear | if an item copied from the game is better than yours, and what to look for in each slot |
+| Gems | what each support brings to a skill, with every gem of the game to try |
+| Gear | if an item copied from the game, or read from a screenshot, is better than yours; every unique tried on your character; rares you make yourself |
 | Character | the full sheet: items, runes, gems and tree, all editable, with a history you can go back in |
-| Campaign | permanent rewards you have and have not taken |
+| Campaign | the road act by act: where to go, what to focus on, rewards left, and what your build needs by then |
 | Builds | the builds you plan for this class, from nothing, a copy, a Path of Building code or a .build file |
 
 ## Your data
 
 Everything stays on your computer, in `%LOCALAPPDATA%\Exulux`. Updating or uninstalling does not touch it. Exulux goes online for two things:
 item pictures, from [RePoE](https://repoe-fork.github.io/poe2/), and once a day the number of the latest version, from GitHub.
+Screenshots are read on your computer, by the text recognition of Windows.
 
 “Follow my game” is off until you turn it on. It reads the game's log file, skips the chat, and never touches the game.
 

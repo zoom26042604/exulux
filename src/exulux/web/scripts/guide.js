@@ -1,12 +1,17 @@
 // "Guide": using Exulux on your own, from the first character to the first build.
 const GUIDE = [
   ["Start", `<ol><li>Create your character with the same name as in game, on the <a href="#characters">characters page</a>. If you already have it in Path of Building, start from its code.</li>
-    <li>Give it your items: hover an item in game, press Ctrl+C, and paste it on the <a href="#gear">Gear page</a>. Then choose “Wear it”.</li>
-    <li>Set your gems on the <a href="#character">Character page</a>, and click passives in the tree to take them.</li>
-    <li>Tick the rewards you already have on the <a href="#campaign">Campaign page</a>. They change your numbers and your passive points.</li>
+    <li>Give it your items: hover an item in game, press Ctrl+C, and paste it on the <a href="#gear">Gear page</a>. Then choose “Wear it”. Uniques are in the list there, ready to pick.</li>
+    <li>Set your gems on the <a href="#gems">Gems page</a>, and click passives in the tree of the <a href="#character">Character page</a> to take them.</li>
+    <li>Tick the steps and rewards you already have on the <a href="#campaign">Campaign page</a>. Rewards change your numbers and your passive points.</li>
     <li>Choose a build to aim for on the <a href="#builds">Builds page</a>. From then on, the <a href="#now">Now page</a> tells you what to take next.</li></ol>`],
   ["While you play", `<p>Turn on “Follow my game” and Exulux reads the game's log file: your zone, your level and the passives you take. You confirm each change. Items, gems and runes are not in that file, so add them yourself.</p>
     <p>Found something? Paste it on the Gear page before you throw it away. The verdict shows what you would win and lose, and warns you if you would no longer have the attributes your gems and items need.</p>`],
+  ["Gems", `<p>Click a socket, then a support, or drag the support into the socket. The list only shows supports that work with the skill, and the percentage is what each one brings to it. “Not measured” means Path of Building sees no change: the gem may still do something useful, so read it.</p>
+    <p>Nothing is saved until you choose “Keep these gems”, so try what you like.</p>`],
+  ["Pick an item, or make one", `<p>On the Gear page, choose a slot. Every unique that fits is tried on your character, and the best comes first. “Make a rare” lets you choose a base, then its modifiers and their tiers: use it to see what to aim for.</p>`],
+  ["Screenshots", `<p>On the Gear and Gems pages, paste a screenshot with Ctrl+V. It is read on your computer and sent nowhere. The game must be in English. For an item, Ctrl+C in game is always more reliable: it copies the exact text.</p>
+    <p>Always compare the result with the picture. Support gems are only found when their name is written in the picture.</p>`],
   ["Find a build", `<p>You have three ways to get a goal.</p><ul><li><b>Import one.</b> In Path of Building for Path of Exile 2, use Import/Export Build, Generate, then Copy. Many guides also give that code, or a .build file for the game's Build Planner.</li>
     <li><b>Copy yours.</b> Start from your own character, then change the tree, gems and items freely. Your character does not move.</li><li><b>Start from nothing</b> and take passives one by one.</li></ul>
     <p>A build made for the endgame is a poor guide at level 20. If its author gives one per act, import each, and change your aim as you go.</p>`],

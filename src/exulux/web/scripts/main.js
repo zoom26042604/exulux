@@ -1,5 +1,5 @@
 // Application frame: character header, navigation, and dispatch of actions.
-const TABS = [["now", "Now"], ["gear", "Gear"], ["character", "Character"], ["campaign", "Campaign"], ["builds", "Builds"], ["guide", "Guide"], ["settings", "Settings"]];
+const TABS = [["now", "Now"], ["gems", "Gems"], ["gear", "Gear"], ["character", "Character"], ["campaign", "Campaign"], ["builds", "Builds"], ["guide", "Guide"], ["settings", "Settings"]];
 const newVersion = () => app.release ? `<a class="link" href="${esc(app.release.url)}" target="_blank" rel="noopener">Exulux ${esc(app.release.version)} is out</a>` : "";
 // True for pages shown without a character header
 const alone = () => app.view === "characters" || !app.me;
@@ -55,7 +55,7 @@ async function refresh() {
 const asked = () => views[location.hash.slice(1)] ? location.hash.slice(1) : "now";
 addEventListener("hashchange", () => {
   if (location.hash === "#main") return;
-  app.view = asked(); gemEditor.open = rollEditor.open = false;
+  app.view = asked(); rollEditor.open = false;
   if (app.view !== "character") runeEditor.open = false;
   draw(); scrollTo(0, alone() ? 0 : Math.min(scrollY, $("main")?.offsetTop ?? 0));
 });

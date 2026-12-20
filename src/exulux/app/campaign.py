@@ -1,4 +1,4 @@
-"""Permanent rewards of the campaign (leagues/<id>/campaign.json).
+"""The campaign (leagues/<id>/campaign.json): its permanent rewards, and the steps of each act.
 
 `quests` maps the id of a reward already taken to `true`, or to the number of the chosen option.
 """
@@ -10,14 +10,20 @@ from ..league import League
 
 
 class Campaign:
-    def __init__(self, rewards: list[dict]):
-        self.rewards = rewards
+    def __init__(self, rewards: list[dict], acts: list[dict] | None = None):
+        self.rewards, self.acts = rewards, acts or []
+        for a in self.acts:
+            seen: dict[str, int] = {}
+            for s in a["steps"]:  # a zone can come back later in the act
+                n = seen[s["area"]] = seen.get(s["area"], 0) + 1
+                s["id"] = f"{a['act']} {s['area']}" + (f" {n}" if n > 1 else "")
         self.by_id = {r["id"]: r for r in rewards}
 
     @classmethod
     def load(cls, league: League) -> Campaign:
         file = league.folder / "campaign.json"
-        return cls(json.loads(file.read_text(encoding="utf-8"))["rewards"] if file.exists() else [])
+        data = json.loads(file.read_text(encoding="utf-8")) if file.exists() else {}
+        return cls(data.get("rewards", []), data.get("acts"))
 
     def check(self, id: str, value) -> None:
         """Refuses a choice that does not exist."""

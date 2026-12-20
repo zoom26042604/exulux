@@ -1,6 +1,8 @@
 """Puts the application together: saved state, PoB calculations and game log."""
 from __future__ import annotations
 
+import base64
+import binascii
 import copy
 import hashlib
 import json
@@ -9,6 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from functools import wraps
 from importlib.metadata import version
 from pathlib import Path
+from threading import Lock
 from typing import Any
 
 from ..builds.build_file import BuildFile
@@ -21,10 +24,11 @@ from ..sheet import extract
 from ..sheet.art import GameArt
 from ..sheet.assets import add_pictures, gem_cards, write_art, write_assets
 from . import character as char
-from . import game_log, release
+from . import game_log, release, screenshot
 from .advisor import Advisor
 from .campaign import Campaign
 from .store import Store
+from .workshop import Workshop
 
 ROUTE_POINTS = 12  # length of the suggested route
 MEMORY = 40  # results kept in memory
@@ -48,8 +52,9 @@ class App:
         self.league, self.store, self.assets = league or active_league(), store or Store(), assets
         self.campaign = Campaign.load(self.league)
         self._default_log, self._log_searched = log, log is not None
-        self._thread = ThreadPoolExecutor(1)
+        self._thread, self._pictures_lock = ThreadPoolExecutor(1), Lock()
         self._memo: dict[tuple, Any] = {}
+        self._wordings: screenshot.Wordings | None = None
         self._loaded: tuple[str, list[str]] | None = None
         self._art: dict[str, str | None] = {}
         self._start()
@@ -60,11 +65,13 @@ class App:
         self.engine.run("newBuild()")
         self.icons = write_assets(self.assets, self.engine, self.tree)
         self.pictures = GameArt(self.assets / "items")
-        self.advisor = Advisor(self.engine)
+        self.advisor, self.workshop = Advisor(self.engine), Workshop(self.engine)
         gems = self.advisor.gems()
         self.gem_ids = {(g["name"], g["support"]): g["id"] for g in gems}
         self.gem_names = {g["id"]: g["name"] for g in gems}
-        self.unique_names = self.advisor.uniques()
+        self.gem_bank = {("support" if g["support"] else "skill", g["name"]): g for g in reversed(self.workshop.gems())}
+        self.item_bank = self.workshop.items()
+        self.areas = {(a["act"], a["name"]): a for a in self.workshop.areas()}
         self.links, self.starts = self.advisor.links()
         self.sid = {v: k for k, v in self.tree.by_string_id.items()}
 
@@ -123,8 +130,7 @@ class App:
                            "late": self.league.pob_may_be_late},
                 "characters": characters, "current": current,
                 "classes": sorted({c for c, _ in self.tree.ascendancies.values()}),
-                "gems": {"skills": sorted({n for n, s in self.gem_ids if not s}), "supports": sorted({n for n, s in self.gem_ids if s})},
-                "conditions": char.CONDITIONS, "uniques": self.unique_names, "version": version("exulux")}
+                "conditions": char.CONDITIONS, "version": version("exulux")}
 
     @_in_engine
     def character(self, id: int) -> dict:
@@ -223,6 +229,58 @@ class App:
         return [e | {"cards": {n: cards[n] for n in (e["skill"], *e["add"], *e["remove"]) if n in cards}} for e in out]
 
     @_in_engine
+    def road(self, id: int) -> dict:
+        """The campaign act by act: where to go, what to take, and what the build needs at each act."""
+        state = self.store.state(id)
+        plan = state if state.get("plan") else self.store.state(t["plan"]) if (t := self._target(state)) else None
+        acts = [a | {"steps": [s | {k: v for k in ("level", "bosses") if (v := self.areas.get((a["act"], s["area"]), {}).get(k))}
+                               for s in a["steps"]]} for a in self.campaign.acts]
+        if plan and acts:
+            for act, needs in zip(acts, self._remember(plan, "road", lambda: self._needs(plan))):
+                act["build"] = needs
+        return {"acts": acts, "done": self.store.get(f"road:{id}", []), "name": plan and plan["name"], "own": bool(state.get("plan"))}
+
+    def _needs(self, plan: dict) -> list[dict]:
+        """Passives, gems and items of a build, spread over the acts that allow them."""
+        ids = [self.tree.by_string_id[p["id"]] for p in plan["build"]["passives"]
+               if p["id"] in self.tree.by_string_id and not p["id"].startswith("Ascendancy")]
+        bare = copy.deepcopy(plan)
+        bare["build"]["passives"] = []
+        stage = extract.loaded(self.engine, char.to_build(plan, self.campaign), self._load(plan))
+        add_pictures(stage, self.icons, self.pictures)
+        self._load(bare)
+        last = self.campaign.acts[-1]["act"]
+        points = {a["act"]: a["levels"][1] - 1 + sum(r.get("points", 0) for r in self.campaign.rewards if r["act"] <= a["act"])
+                  for a in self.campaign.acts}
+        steps = self.advisor.route(set(ids), min(len(ids), points[last]), char.FOCUS[plan["focus"]])
+        out, spent, low = [], 0, 0
+        for a in self.campaign.acts:
+            top, passives = a["levels"][1], []
+            while steps and spent + len(steps[0]["path"]) <= points[a["act"]]:
+                step = steps.pop(0)
+                spent += len(step["path"])
+                passives.append({k: step[k] for k in ("id", "name", "type", "stats")} | {
+                    "icon": self.icons.get(step.get("icon")), "cost": len(step["path"]), "path": [n["id"] for n in step["path"]]})
+            gems = []
+            for entry, s in zip(plan["build"]["skills"], self._skill_names(plan)):
+                start = max(entry.get("level_interval", [1])[0], self.gem_bank.get(("skill", s["name"]), {}).get("from") or 1)
+                if low < start <= top:
+                    gems.append({"name": s["name"], "level": start, "supports": s["supports"]})
+            items = [{k: i.get(k) for k in ("slot", "name", "base", "rarity", "art", "level")} for i in stage["items"]
+                     if low < max(i.get("level") or 1, 1) <= top]
+            out.append({"points": points[a["act"]], "passives": passives, "gems": sorted(gems, key=lambda g: g["level"]),
+                        "items": sorted(items, key=lambda i: i["level"] or 0)})
+            low = top
+        return out
+
+    def step(self, id: int, step: str, done: bool) -> None:
+        """Ticks a step of the road. It changes no number, so it is not in the history."""
+        if step not in {s["id"] for a in self.campaign.acts for s in a["steps"]}:
+            raise ValueError("This step does not exist.")
+        self.store.state(id)
+        self.store.set(f"road:{id}", sorted(set(self.store.get(f"road:{id}", [])) - {step} | ({step} if done else set())))
+
+    @_in_engine
     def gear(self, id: int) -> list[dict]:
         state = self.store.state(id)
 
@@ -233,7 +291,9 @@ class App:
 
     @_in_engine
     def compare(self, id: int, text: str) -> dict:
-        state = self.store.state(id)
+        return self._compare(self.store.state(id), text)
+
+    def _compare(self, state: dict, text: str) -> dict:
         self._load(state)
         found = self.advisor.compare(text.strip(), char.FOCUS[state["focus"]])
         if not found:
@@ -251,6 +311,111 @@ class App:
         if not (text := self.advisor.unique(name)):
             raise ValueError(f"Path of Building does not have a unique called “{name}”. Copy yours in game instead.")
         return {"text": text}
+
+    # --- workshop: trying gems and items ------------------------------------
+    def bank(self) -> dict:
+        """Every gem, unique and base, for the pickers."""
+        return {"gems": [self.gem_bank[k] for k in sorted(self.gem_bank, key=lambda k: k[1])], **self.item_bank}
+
+    def picture(self, kind: str, name: str) -> Path | None:
+        """Picture of a gem or item. It is downloaded the first time someone looks at it."""
+        with self._pictures_lock:
+            gem = self.gem_bank.get((kind, name))
+            if not gem and kind not in ("unique", "base"):
+                return None
+            if kind == "skill":
+                file = self.icons.get(gem.get("icon"))
+                return file and self.assets / "icons" / file
+        file = self.pictures.get(kind, name)
+        if not file and kind == "unique":  # too recent for the source: the picture of its base
+            base = next((u["base"] for u in self.item_bank["uniques"] if u["name"] == name), None)
+            file = base and self.pictures.get("base", base)
+        return file and self.assets / "items" / file
+
+    def _draft(self, state: dict, skills: list[dict]) -> dict:
+        """The character with other gems: [{name, level, supports: [name]}]."""
+        draft = copy.deepcopy(state)
+        draft["build"]["skills"] = self._skill_list(skills)
+        return draft
+
+    def _measure(self, state: dict, index: int) -> dict | None:
+        """Damage, cost and useless supports of skill number `index` of a character."""
+        def compute():
+            self._load(state)
+            self._loaded = None  # the main skill of the engine changes
+            return self.workshop.skill(index + 1)
+        return self._remember(state, f"skill {index}", compute)
+
+    @_in_engine
+    def bench(self, id: int, skills: list[dict], index: int) -> dict:
+        """What a skill does with these gems, and what it does on the character today."""
+        state, draft = self.store.state(id), self._draft(self.store.state(id), skills)
+        if type(index) is not int or not 0 <= index < len(skills):
+            raise ValueError("Choose a skill first.")
+        old = [s["name"] for s in self._skill_names(state)]
+        name = skills[index]["name"]
+        return {"now": self._measure(draft, index), "before": self._measure(state, old.index(name)) if name in old else None}
+
+    @_in_engine
+    def supports(self, id: int, skills: list[dict], index: int, without: str = "") -> list[dict]:
+        """Supports that work with a skill, most useful first. `without`: the support whose place is being filled."""
+        state = self._draft(self.store.state(id), skills)
+
+        def compute():
+            self._load(state)
+            self._loaded = None
+            return self.workshop.supports(index + 1, without, char.FOCUS[state["focus"]])
+        if type(index) is not int or not 0 <= index < len(skills):
+            raise ValueError("Choose a skill first.")
+        return self._remember(state, f"supports {index} {without}", compute)
+
+    @_in_engine
+    def uniques(self, id: int, slot: str) -> list[dict]:
+        """Uniques that go in a slot, most useful first."""
+        state = self.store.state(id)
+        if slot not in char.SLOTS:
+            raise ValueError("This slot does not exist.")
+
+        def compute():
+            self._load(state)
+            return self.workshop.uniques(slot, char.FOCUS[state["focus"]])
+        return self._remember(state, f"uniques {slot}", compute)
+
+    @_in_engine
+    def forge(self, id: int, slot: str, base: str, mods: list[str], level: int) -> dict:
+        """A rare made of chosen modifiers, compared with the worn item, and what each other modifier would add."""
+        if not isinstance(mods, list) or not all(isinstance(m, str) for m in mods) or type(level) is not int or not 1 <= level <= 100:
+            raise ValueError("An item level goes from 1 to 100.")
+        state = self.store.state(id)
+        self._load(state)
+        found = self.workshop.forge(slot if slot in char.SLOTS else "", base, mods, level, char.FOCUS[state["focus"]])
+        if "error" in found:
+            raise ValueError(found["error"])
+        return found | {"found": self._compare(state, found["text"])}
+
+    def screenshot(self, picture: str, what: str) -> dict:
+        """Reads an item or gem names in a picture (base64). Nothing changes on the character."""
+        try:
+            data = base64.b64decode(picture, validate=True)
+        except (binascii.Error, TypeError):
+            raise ValueError("This picture cannot be read.") from None
+        names = lambda kind: {n for k, n in self.gem_bank if k == kind}
+        for invert in screenshot.TRIES:
+            lines = screenshot.read_text(data, invert)
+            if what == "gems":
+                if found := screenshot.read_gems(lines, names("skill"), names("support")):
+                    return {"skills": found}
+                continue
+            if not self._wordings:
+                self._wordings = screenshot.Wordings(self._mod_lines())
+            if found := screenshot.read_item(lines, self.item_bank["uniques"], [b["name"] for b in self.item_bank["bases"]], self._wordings):
+                return found
+        raise ValueError("No skill name was found in this picture. The game must be in English, with the names visible." if what == "gems"
+                         else "No item was found in this picture. The game must be in English. Try again with only the item box in the picture.")
+
+    @_in_engine
+    def _mod_lines(self) -> list[str]:
+        return self.workshop.lines()
 
     # --- changes ----------------------------------------------------------
     def _change(self, id: int, what: str, edit) -> None:
@@ -441,6 +606,11 @@ class App:
     @_in_engine
     def skills(self, id: int, skills: list[dict]) -> None:
         """Replaces all gems: [{name, level, supports: [name]}]."""
+        found = self._skill_list(skills)
+        self._change(id, "Skill gems", lambda state: state["build"].update(skills=found))
+
+    def _skill_list(self, skills: list[dict]) -> list[dict]:
+        """Gems of the interface -> gems of a .build file."""
         def gem(name: str, support: bool) -> str:
             found = self.gem_ids.get((name, support))
             if not found and support:  # a "meta" gem (Cast on Critical) holds a skill
@@ -449,20 +619,18 @@ class App:
                 raise ValueError(f"Path of Building does not have a {'support' if support else 'skill'} gem called “{name}”.")
             return found
 
-        def edit(state):
-            out = []
-            for s in skills:
-                level = s.get("level")
-                if level is not None and not (type(level) is int and 1 <= level <= 40):
-                    raise ValueError("A gem level goes from 1 to 40.")
-                entry = {"id": gem(s["name"], False)}
-                if level:
-                    entry["additional_text"] = f"Level {level}"
-                if s.get("supports"):
-                    entry["support_skills"] = [gem(x, True) for x in dict.fromkeys(s["supports"])]
-                out.append(entry)
-            state["build"]["skills"] = out
-        self._change(id, "Skill gems", edit)
+        out = []
+        for s in skills:
+            level = s.get("level")
+            if level is not None and not (type(level) is int and 1 <= level <= 40):
+                raise ValueError("A gem level goes from 1 to 40.")
+            entry = {"id": gem(s["name"], False)}
+            if level:
+                entry["additional_text"] = f"Level {level}"
+            if s.get("supports"):
+                entry["support_skills"] = [gem(x, True) for x in dict.fromkeys(s["supports"])]
+            out.append(entry)
+        return out
 
     def _parse(self, text: str) -> dict:
         """Reads a PoB export code, or the content of a .build file (which does not give the level)."""

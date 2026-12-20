@@ -13,9 +13,9 @@ from ..paths import WEB
 from .service import App
 
 # Assembly order. main.js starts the application.
-SCRIPTS = ["core", "details", "numbers", "equipment", "skills", "tree", "api", "now", "character", "runes", "item", "campaign", "builds",
+SCRIPTS = ["core", "details", "numbers", "equipment", "skills", "tree", "api", "now", "bench", "character", "runes", "item", "bank", "screenshot", "campaign", "builds",
            "characters", "guide", "settings", "main"]
-STYLES = ["tokens", "base", "header", "tabs", "numbers", "equipment", "skills", "tree", "details", "app"]
+STYLES = ["tokens", "base", "header", "tabs", "numbers", "equipment", "skills", "tree", "details", "app", "bench", "bank", "road"]
 MAX_BODY = 20_000_000
 mimetypes.add_type("image/webp", ".webp")
 mimetypes.add_type("font/woff2", ".woff2")
@@ -27,6 +27,8 @@ GET = {
     "advice": lambda app, id: app.advice(id),
     "gear": lambda app, id: app.gear(id),
     "live": lambda app, id: app.live(id),
+    "bank": lambda app, id: app.bank(),
+    "road": lambda app, id: app.road(id),
     "release": lambda app, id: app.newer(),
 }
 POST = {
@@ -46,6 +48,12 @@ POST = {
     "runes": lambda app, id, d: app.runes(id, d["slot"], d["index"]),
     "sockets": lambda app, id, d: app.sockets(id, d["slot"], d["runes"]),
     "skills": lambda app, id, d: app.skills(id, d["skills"]),
+    "bench": lambda app, id, d: app.bench(id, d["skills"], d["index"]),
+    "supports": lambda app, id, d: app.supports(id, d["skills"], d["index"], d.get("without", "")),
+    "uniques": lambda app, id, d: app.uniques(id, d["slot"]),
+    "forge": lambda app, id, d: app.forge(id, d.get("slot", ""), d["base"], d["mods"], d["level"]),
+    "screenshot": lambda app, id, d: app.screenshot(d["picture"], d["what"]),
+    "step": lambda app, id, d: app.step(id, d["step"], bool(d["done"])),
     "import": lambda app, id, d: app.import_build(id, d["text"]),
     "restore": lambda app, id, d: app.restore(id, d["entry"]),
     "add-backup": lambda app, id, d: app.add_backup(d["text"]),
@@ -75,9 +83,12 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-cache")
         for k, v in headers.items():
             self.send_header(k.replace("_", "-"), v)
-        self.end_headers()
-        if self.command != "HEAD":
-            self.wfile.write(body)
+        try:
+            self.end_headers()
+            if self.command != "HEAD":
+                self.wfile.write(body)
+        except ConnectionError:  # the page moved on before the answer
+            self.close_connection = True
 
     def _json(self, status: int, data) -> None:
         self._send(status, json.dumps(data, ensure_ascii=False).encode(), "application/json; charset=utf-8")
@@ -117,6 +128,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._download(lambda: self.app.export(id))
         if path == "/app/files/builds.json":
             return self._download(lambda: ("exulux-builds.json", self.app.backup()))
+        if found := re.fullmatch(r"/art/(skill|support|unique|base)/(.+)", path):
+            file = self.app.picture(*found.groups())
+            return self._file(self.app.assets, file.relative_to(self.app.assets).as_posix()) if file else self._json(404, {"error": "No picture."})
         if path.startswith("/assets/"):
             return self._file(self.app.assets, path[8:])
         self._json(404, {"error": "Unknown page."})

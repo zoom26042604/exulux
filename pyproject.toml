@@ -9,6 +9,13 @@ dependencies = [
     "lupa>=2.9",
     "pillow>=13.0.0",
     "pywebview>=6.2.1",
+    "winrt-runtime>=4.2.1 ; sys_platform == 'win32'",
+    "winrt-windows-foundation>=4!10.0.28000.3231 ; sys_platform == 'win32'",
+    "winrt-windows-foundation-collections>=4!10.0.28000.3231 ; sys_platform == 'win32'",
+    "winrt-windows-globalization>=4!10.0.28000.3231 ; sys_platform == 'win32'",
+    "winrt-windows-graphics-imaging>=4!10.0.28000.3231 ; sys_platform == 'win32'",
+    "winrt-windows-media-ocr>=4!10.0.28000.3231 ; sys_platform == 'win32'",
+    "winrt-windows-storage-streams>=4!10.0.28000.3231 ; sys_platform == 'win32'",
     "zstandard>=0.26.0",
 ]
 

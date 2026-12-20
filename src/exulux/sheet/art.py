@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import json
 import re
-import shutil
+import threading
 import time
 import urllib.request
 from pathlib import Path
@@ -17,6 +17,7 @@ from ..paths import DATA, FROZEN, VENDOR
 URL = "https://repoe-fork.github.io/poe2/"
 CACHE = (DATA if FROZEN else VENDOR) / "repoe"
 INDEXES = ("base_items.min.json", "uniques.min.json")
+PAUSE = 30  # seconds without asking again after a network failure
 RETRY = 24 * 3600  # a missing name may come from a recent patch: read the indexes again, once a day at most
 
 
@@ -26,23 +27,36 @@ def download(path: str) -> bytes:
         return r.read()
 
 
+def _write(file: Path, data: bytes) -> None:
+    """Several requests can want the same picture at once: the first to finish wins."""
+    file.parent.mkdir(parents=True, exist_ok=True)
+    part = file.with_name(f"{file.name}.{threading.get_ident()}")
+    part.write_bytes(data)
+    try:
+        part.replace(file)
+    except PermissionError:  # Windows: another request is reading it, so it is already there
+        part.unlink()
+
+
 class GameArt:
     """Copies the requested picture to `out` and returns its file name, or None if it cannot be found."""
 
     def __init__(self, out: Path, cache: Path = CACHE):
-        self.out, self.cache, self.offline = out, cache, False
+        self.out, self.cache, self.offline = out, cache, 0.0  # time until which the network is left alone
+        self._turns = threading.Semaphore(4)  # the source is a free service: a few downloads at a time
         self.files: dict[tuple[str, str], str] | None = None
         out.mkdir(parents=True, exist_ok=True)
 
     def _cached(self, name: str, refresh: bool = False) -> Path | None:
         file = self.cache / name
-        if not self.offline and (refresh or not file.exists()):
+        if time.monotonic() >= self.offline and (refresh or not file.exists()):
             try:
-                data = download(name)
-                file.parent.mkdir(parents=True, exist_ok=True)
-                file.write_bytes(data)
+                with self._turns:
+                    data = download(name)
+                _write(file, data)
             except OSError as e:
-                self.offline = getattr(e, "code", None) != 404  # a missing picture is not an outage
+                if getattr(e, "code", None) != 404:  # a missing picture is not an outage
+                    self.offline = time.monotonic() + PAUSE
                 print(f"Game picture unavailable ({name}): {e}")
         return file if file.exists() else None
 
@@ -72,5 +86,6 @@ class GameArt:
         if not source or not (file := self._cached(source.removesuffix(".dds") + ".webp")):
             return None
         target = re.sub(r"\W+", "-", f"{kind}-{name}".lower()) + ".webp"
-        shutil.copy(file, self.out / target)
+        if not (self.out / target).exists() or (self.out / target).stat().st_size != file.stat().st_size:
+            _write(self.out / target, file.read_bytes())
         return target

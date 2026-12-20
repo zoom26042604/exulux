@@ -6,6 +6,11 @@ Versions follow [SemVer](https://semver.org): a new feature raises the middle nu
 
 - Every passive of the tree shows its icon and frame, dimmed until you take it, as in the game.
 - You can go back a level from the top of the page.
+- New Gems page: a skill with its sockets around it, and every gem with its picture. Click or drag a support and see the damage change. Only supports that work are offered, most useful first.
+- The Gear page is now an item bank: every unique and base with its picture, tried on your character. Make your own rare by choosing its modifiers and their tiers.
+- The Campaign page is now a road, act by act: where to go, what to focus on, tips for the last boss, and the passives, gems and gear your build needs in each act.
+- Paste a screenshot of an item, or of your gems, and Exulux reads it on your computer. The game must be in English.
+- Pictures come back by themselves after a network failure.
 
 ## 1.0.0 (2026-12-19)
 

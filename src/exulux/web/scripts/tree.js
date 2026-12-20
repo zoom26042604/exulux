@@ -45,6 +45,13 @@ const tree = (() => {
       k: Math.min(cv.clientWidth / (b.x1 - b.x0 + margin), cv.clientHeight / (b.y1 - b.y0 + margin), .45) };
     redraw();
   }
+  // Shows a group of passives, in view
+  function over(ids) {
+    const b = bounds(ids.filter(i => T.nodes[i]).map(i => T.nodes[i]));
+    setAscendancy(false); focus = null;
+    view = { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, k: Math.min(cv.clientWidth / (b.x1 - b.x0 + 900), cv.clientHeight / (b.y1 - b.y0 + 900), .3) };
+    redraw(); $("tree-view").scrollIntoView({ block: "center" });
+  }
   function goTo(id) {
     const n = T.nodes[id];
     setAscendancy(!!n[5]); fit();
@@ -180,5 +187,5 @@ const tree = (() => {
     $("notables").addEventListener("click", e => { const b = e.target.closest("[data-node]"); if (b) { e.stopPropagation(); goTo(+b.dataset.node); } });
     new ResizeObserver(redraw).observe(cv);
   }
-  return { html, show, start };
+  return { over, html, show, start };
 })();

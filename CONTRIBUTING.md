@@ -47,7 +47,7 @@ Also write the `campaign.json` of the new league. Without it, the application wo
 ## Layout
 
 ```
-leagues/<id>/          league.json (dates, patches, tree and PoB versions), campaign.json (rewards)
+leagues/<id>/          league.json (dates, patches, tree and PoB versions), campaign.json (rewards, and the road act by act)
 src/exulux/
   pob/                 Path of Building: installation, engine, passive tree
   builds/              .build files, import, share codes, tiers, values, runes, comparison between PoB versions
@@ -63,7 +63,9 @@ vendor/, output/       downloaded or generated, never tracked
 | To… | Go to |
 |---|---|
 | Change a piece of advice | `app/advisor.py` |
-| Correct a campaign reward | `leagues/<id>/campaign.json` |
+| Change how gems and items are tried | `app/workshop.py` |
+| Change how screenshots are read | `app/screenshot.py` |
+| Correct a campaign reward or a step of the road | `leagues/<id>/campaign.json` |
 | Change a page | the file of the same name in `web/scripts/` |
 | Change colours, sizes or spacing | `web/styles/tokens.css` |
 | Change the guide | `web/scripts/guide.js` |
