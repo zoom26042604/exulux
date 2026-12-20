@@ -20,7 +20,7 @@ from ..builds.share_code import decode_pob_code
 from ..league import League, active_league
 from ..pob import PobEngine
 from ..pob.tree import TreeIndex
-from ..sheet import extract, trade
+from ..sheet import extract, icons, trade
 from ..sheet.art import GameArt
 from ..sheet.assets import add_pictures, gem_cards, write_art, write_assets
 from . import character as char
@@ -40,8 +40,16 @@ def _in_engine(f):
     """PoB has a single global state: everything that touches it goes through the same thread."""
     @wraps(f)
     def run(self, *args, **kwargs):
-        return self._thread.submit(f, self, *args, **kwargs).result()
+        return self._thread.submit(_then_free, f, self, *args, **kwargs).result()
     return run
+
+
+def _then_free(f, *args, **kwargs):
+    try:
+        return f(*args, **kwargs)
+    finally:
+        # the game's textures, kept while icons are being written (100 MB): written icons stay on disk
+        icons.release()
 
 
 def _support_ids(skill: dict) -> list[str]:

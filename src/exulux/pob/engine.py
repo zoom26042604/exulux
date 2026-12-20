@@ -75,6 +75,7 @@ class PobEngine:
         if self.lua.eval("__mainObject__.promptMsg"):
             raise RuntimeError(self.lua.eval("__mainObject__.promptMsg"))
         self.lua.execute(_WHOLE)
+        self.lua.execute("collectgarbage('collect')")  # what loading PoB's data left behind
         self.g = self.lua.globals()
         # The game gives plants a bonus while they are Overgrown. PoB reads its value but has no condition for it
         self.lua.execute('''data.skillStatMap["plant_skill_damage_+%_final_when_wet"] = {
@@ -82,6 +83,9 @@ class PobEngine:
 
     # --- loading ----------------------------------------------------------
     def load_xml(self, xml: str, name: str = "build") -> None:
+        # The build before leaves 100 MB or more of garbage. Lua would wait for its heap to double before collecting it,
+        # and the memory it took is never given back to Windows: collecting first keeps the peak low.
+        self.lua.execute("collectgarbage('collect')")
         with _cwd(POB_SRC):
             self.g.loadBuildFromXML(xml, name)
 
