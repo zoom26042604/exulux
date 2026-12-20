@@ -84,8 +84,9 @@ class PobEngine:
     # --- loading ----------------------------------------------------------
     def load_xml(self, xml: str, name: str = "build") -> None:
         # The build before leaves 100 MB or more of garbage. Lua would wait for its heap to double before collecting it,
-        # and the memory it took is never given back to Windows: collecting first keeps the peak low.
-        self.lua.execute("collectgarbage('collect')")
+        # and the memory it took is never given back to Windows: collecting first keeps the peak low. A collection takes
+        # about 0.2 s, so only when the heap has grown well past PoB's own data (about 140 MB).
+        self.lua.execute("if collectgarbage('count') > 250 * 1024 then collectgarbage('collect') end")
         with _cwd(POB_SRC):
             self.g.loadBuildFromXML(xml, name)
 
