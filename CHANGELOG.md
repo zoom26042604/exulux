@@ -2,7 +2,7 @@
 
 Versions follow [SemVer](https://semver.org): something new raises the middle number, a fix or new game data raises the last one. They do not follow the versions of the game.
 
-## 1.4.0 (not released yet)
+## 1.4.0 (2026-12-20)
 
 - The numbers are counted against a boss of the campaign or maps, which scales with your level, instead of a pinnacle boss of level 82. Settings lets you choose normal monsters, bosses or pinnacle bosses, and every page with numbers says what they assume.
 - Jewel sockets are named after the notable next to them, with a link that opens the tree on them.
