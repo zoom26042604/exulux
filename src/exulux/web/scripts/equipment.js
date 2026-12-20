@@ -45,6 +45,26 @@ const equipment = {
   // "+(41-45)% to Fire Resistance" -> "41 to 45%"
   rolls: text => [...text.matchAll(/\(([\d.]+)-([\d.]+)\)(%?)/g)].map(m => `${m[1]} to ${m[2]}${m[3]}`).join(", ") || text.match(/[\d.]+%?/)?.[0] || "",
 
+  // The game's Alt view: "Adds 2(2-3) to 5(4-6) Cold Damage", each number followed by its range
+  ranged(m) {
+    const ranges = [...(m.affixes?.[0]?.range ?? "").matchAll(/\(([\d.]+)-([\d.]+)\)/g)];
+    let n = 0;
+    const nums = m.line.match(/\d[\d.]*/g) ?? [];
+    if (m.affixes?.length !== 1 || !ranges.length || ranges.length !== nums.length) return esc(m.line);
+    return m.line.split(/(\d[\d.]*)/).map((part, k) => k % 2 ? `${esc(part)}<small>(${ranges[n][1]}-${ranges[n++][2]})</small>` : esc(part)).join("");
+  },
+  // "{ Prefix Modifier "Frosted" (Tier: 10) — Damage, Elemental, Cold, Attack }", as in game
+  heading(a) {
+    const tags = (a.tags ?? []).filter(t => !t.includes("_") && t !== "resource").map(t => t[0].toUpperCase() + t.slice(1));
+    return `${a.kind} Modifier${a.affix ? ` “${esc(a.affix)}”` : ""} (Tier: ${a.tier})${tags.length ? ` — ${tags.join(", ")}` : ""}`;
+  },
+  altMod(m) {
+    if (!m.affixes || m.above) return `<li><p class="mod-line">${esc(m.line)}</p>${m.above ? `<small class="warn">Higher than this slot can roll: T1 is only ${esc(this.rolls(m.above.range))}</small>` : "<small>No tier found in Path of Building</small>"}</li>`;
+    const best = m.affixes.filter(a => a.tier > 1).map(a => `T1 is ${esc(this.rolls(a.best))}, item level ${a.bestLevel}`);
+    return `<li>${m.affixes.map(a => `<p class="mod-head">${this.heading(a)}</p>`).join("")}<p class="mod-line">${this.ranged(m)}</p>${
+      best.length ? `<small>${best.join("<br>")}</small>` : ""}</li>`;
+  },
+
   mod(m) {
     if (m.above) return { kind: m.above.kind, html: `<li><span class="tier over">over</span><span class="text">${esc(m.line)}</span>
       <small>T1 on this slot is only ${esc(this.rolls(m.above.range))}</small></li>` };
@@ -61,11 +81,9 @@ const equipment = {
       const notes = [m.rolls?.filter(r => r.min !== undefined && r.min !== r.max).map(r => `${r.min} to ${r.max}`).join(", "), m.ignored && "not counted by Path of Building"].filter(Boolean);
       return `<li>${esc(m.line)}${notes.length ? `<small>${esc(notes.join(", "))}</small>` : ""}</li>`;
     }).join("")}</ul>` : "";
-    const all = it.mods.map(m => this.mod(m));
-    return [["Prefix", "Prefixes"], ["Suffix", "Suffixes"], ["Other", "No tier found in Path of Building"]].map(([kind, title]) => {
-      const some = all.filter(m => m.kind === kind);
-      return some.length ? `<div class="mods"><h4>${title}</h4><ul>${some.map(m => m.html).join("")}</ul></div>` : "";
-    }).join("");
+    const kind = m => m.above?.kind ?? m.affixes?.[0]?.kind ?? "Other";
+    const order = ["Prefix", "Suffix", "Other"], sorted = [...it.mods].sort((a, b) => order.indexOf(kind(a)) - order.indexOf(kind(b)));
+    return `<ul class="alt-mods">${sorted.map(m => this.altMod(m)).join("")}</ul>`;
   },
 
   card(slot) {
@@ -88,17 +106,25 @@ const equipment = {
     const w = it.weapon;
     if (!w) return "";
     const line = (label, v, up, cls = "") => `<span>${label}: <b class="${up ? "MAGIC" : ""}${cls}">${v}</b></span>`;
-    return `<p class="weapon-lines">${w.damage.map(d => line(`${d.kind} Damage`, `${Math.round(d.min)}-${Math.round(d.max)}`, d.kind === "Physical" && d.up, d.kind === "Physical" ? "" : ` ${d.kind.toLowerCase()}`)).join("")}
+    return `${w.damage.map(d => line(`${d.kind} Damage`, `${Math.round(d.min)}-${Math.round(d.max)}`, d.kind === "Physical" && d.up, d.kind === "Physical" ? "" : ` ${d.kind.toLowerCase()}`)).join("")}
       ${line("Critical Hit Chance", `${w.crit.toFixed(2)}%`, w.critUp)}${line("Attacks per Second", w.aps.toFixed(2), w.apsUp)}
-      ${w.dps ? `<span>Damage per second of the weapon: <b>${fmt(w.dps)}</b></span>` : ""}</p>`;
+      ${w.dps ? `<span class="soft">Damage per second of the weapon: <b>${fmt(w.dps)}</b></span>` : ""}`;
   },
 
+  // "Requires: Level 5, 14 Str", as in game
+  requires(it) {
+    const parts = [it.level > 1 && `Level <b>${it.level}</b>`, ...[["str", "Str"], ["dex", "Dex"], ["int", "Int"]].filter(([k]) => it.needs?.[k] > 0).map(([k, n]) => `<b>${it.needs[k]}</b> ${n}`)].filter(Boolean);
+    return parts.length ? `<p class="req">Requires: ${parts.join(", ")}</p>` : "";
+  },
+
+  // Laid out as the game's tooltip with Alt held: class, numbers, requirements, item level, then each modifier and its tier
   sheet(it) {
     const frame = ["left", "middle", "right"].map(s => `--${s}:url(${ASSETS}/slots/${it.rarity}-${s}.png)`).join(";");
+    const numbers = `${it.class ? `<span class="class">${esc(it.class)}</span>` : ""}${it.quality ? `<span>Quality: <b class="MAGIC">+${it.quality}%</b></span>` : ""}${this.weapon(it)}${this.defences(it)}`;
     return `<h3 class="card-title ${it.rarity}" style="${frame}">${esc(itemName(it))}${it.base && itemName(it) !== it.base ? `<span>${esc(it.base)}</span>` : ""}</h3>
-      <div class="card-body">${it.level ? `<p class="req">Requires level ${it.level}</p>` : ""}
-      ${it.quality ? `<p class="weapon-lines"><span>Quality: <b class="MAGIC">+${it.quality}%</b></span></p>` : ""}${this.weapon(it)}${this.defences(it)}${it.missing ? "<p>Path of Building does not have this item yet, so its modifiers are unknown here.</p>" : ""}
-      ${it.implicits.length ? `<ul class="plain">${it.implicits.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}${this.mods(it)}${this.sockets(it)}</div>`;
+      <div class="card-body">${numbers ? `<div class="numbers">${numbers}</div>` : ""}${this.requires(it)}${it.itemLevel ? `<p class="req">Item Level: <b>${it.itemLevel}</b></p>` : ""}
+      ${it.missing ? "<p>Path of Building does not have this item yet, so its modifiers are unknown here.</p>" : ""}${this.sockets(it)}
+      ${it.implicits.length ? `<ul class="plain">${it.implicits.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}${this.mods(it)}</div>`;
   },
 
   choose(slot) {

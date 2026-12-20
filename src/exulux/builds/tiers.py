@@ -60,7 +60,8 @@ local function describe(entry, lineIndex)
   local best = entry.best
   return { tier = entry.tier, of = entry.of, kind = entry.mod.type, level = entry.mod.level,
     range = entry.mod[lineIndex], best = best.mod[lineIndex], bestLevel = best.mod.level,
-    hybrid = #entry.lines > 1 or nil, desecrated = entry.desecrated }
+    hybrid = #entry.lines > 1 or nil, desecrated = entry.desecrated, affix = entry.mod.affix,
+    tags = entry.mod.modTags and #entry.mod.modTags > 0 and setmetatable(copyTable(entry.mod.modTags), { __jsontype = "array" }) or nil }
 end
 
 local function fits(value, ranges)

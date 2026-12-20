@@ -6,6 +6,7 @@ Versions follow [SemVer](https://semver.org): something new raises the middle nu
 
 - Items copied in game have the values of the game. The game writes no quality line when quality is 0, and Path of Building then gave them 20% quality: about a fifth too much armour, evasion, energy shield and weapon damage.
 - Quality can be entered by hand in “Edit its values”, for an item you improved without copying it again, or an item of a planned build. The card shows it as in game.
+- The item card of What I wear reads like the game's tooltip with Alt held: item class, quality, damage, critical hit chance, attacks per second, defences, requirements, item level, then each modifier with its name, tier and tags, and its numbers followed by their range.
 - Weapons show their damage, critical hit chance and attacks per second, in blue when their modifiers change them, as in game. Magic items show their full name.
 - How to play: under the gems of each act, the order to press the skills against packs, rare monsters and bosses, and what to do when it goes wrong. A planned build writes it in a form; each act only shows the lines of the skills it has. Changing the text computes nothing again.
 
