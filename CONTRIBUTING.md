@@ -57,7 +57,7 @@ uv run exulux league close --end 2027-04-20
 uv run exulux league new 1.1 "Name" --start 2027-04-30 --tree 1_1
 ```
 
-Also write the `campaign.json` of the new league. Without it, the application works but does not count rewards.
+Also write the `campaign.json` of the new league. Without it, the application works but does not count rewards. Its `drops` part holds the first area level of support sockets, support levels, skills, jewels, charms and runes: check it each league, because the goals of each act come from it.
 
 ## Layout
 
@@ -82,6 +82,7 @@ vendor/, output/       downloaded or generated, never tracked
 | Change how Exulux updates itself | `app/release.py`, `web/scripts/update.js`, `packaging/installer.iss` (`/update=yes`) |
 | Change how screenshots are read | `app/screenshot.py` (text, items), `app/skill_panel.py` (the Skills panel and its icons) |
 | Correct a campaign reward or a step of the road | `leagues/<id>/campaign.json` |
+| Correct when something starts to drop | `drops` in `leagues/<id>/campaign.json` |
 | Change a page | the file of the same name in `web/scripts/` |
 | Change colours, sizes or spacing | `web/styles/tokens.css` |
 | Change the guide | `web/scripts/guide.js` |

@@ -35,8 +35,8 @@ const road = {
     if (!b) return `<h3>Your build</h3><p>Aim for a build, and this column will tell you which passives, gems and items to get in each act.</p><p><a class="button" href="#builds">Choose a build</a></p>`;
     const taken = p => !this.data.own && p.path.every(n => state.alloc.has(n));
     return `<h3>${this.data.own ? "This build" : esc(this.data.name)} in act ${a.act}</h3>
-      ${b.gems.length ? `<h4>New skills</h4><ul class="road-gems">${b.gems.map(g => `<li><button data-gem="${esc(g.name)}">${gemPicture(g.name)}<span><b>${esc(g.name)}</b><small>from level ${g.level}</small></span></button>
-        ${g.supports.length ? `<p class="with">${g.supports.map(x => `<button data-gem="${esc(x)}" aria-label="${esc(x)}">${gemPicture(x)}</button>`).join("")}</p>` : ""}</li>`).join("")}</ul>` : ""}
+      ${b.gems.length ? `<h4>Gems to get</h4><ul class="road-gems">${b.gems.map(g => `<li><button data-gem="${esc(g.name)}">${gemPicture(g.name)}<span><b>${esc(g.name)}</b><small>${g.new ? `new, from level ${g.level}` : "add these supports"}</small></span></button>
+        ${g.supports.length ? `<p class="with">${g.supports.map(x => `<button data-gem="${esc(x)}" aria-label="${esc(x)}">${gemPicture(x)}</button>`).join("")}</p>` : ""}</li>`).join("")}</ul>` : ""}${b.gone.length ? `<p>You no longer need ${b.gone.map(esc).join(" and ")}.</p>` : ""}
       <h4>Passives, in this order</h4>${b.passives.length ? `<ol class="road-passives">${b.passives.map(p => `<li><button class="step" data-node="${p.id}">${p.icon ? `<img src="${icon(p.icon)}" alt="" width="64" height="64">` : "<i></i>"}
         <span><b>${esc(p.name)}</b><small>${plural(p.cost, "point")}${taken(p) ? ", <span class=\"up\">taken</span>" : ""}</small></span></button></li>`).join("")}</ol>
         <p>${act("road-tree", "Show them on the tree", a.act, "link")}</p>` : "<p>This build has no more passives to take here.</p>"}

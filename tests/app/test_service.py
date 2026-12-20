@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from exulux.app.campaign import Campaign
 from exulux.app.server import make_server
 from exulux.app.service import App
 from exulux.app.store import Store
@@ -380,3 +381,36 @@ def test_the_build_by_act_is_a_goal_even_without_any_gear(tmp_path):
             assert app.character(me)["stage"]["ascendancy"] == chosen
     finally:
         app.close()
+
+
+def test_each_act_only_asks_for_what_can_drop_by_then(tmp_path):
+    """Support sockets and levels, skills, Spirit and runes follow the area levels of the league."""
+    league = active_league()
+    log = tmp_path / "Client.txt"
+    log.write_text("", encoding="utf-8")
+    app = App(tmp_path / "assets", Store(tmp_path / "c.db"), league, log)
+    try:
+        plan = app.create("Plan", "Ranger", plan=True)
+        app.update(plan, {"level": 65})
+        app.skills(plan, [
+            {"name": "Ice Shot", "level": None, "supports": ["Rapid Attacks II", "Elemental Armament II", "Freeze", "Cold Attunement"]},
+            {"name": "Snipe", "level": None, "supports": ["Concentrated Area", "Cold Attunement", "Window of Opportunity II"]},
+            {"name": "Herald of Ice", "level": None, "supports": []}, {"name": "Wind Dancer", "level": None, "supports": []}])
+        acts = {n: {s["name"]: s["supports"] for s in app.goal(plan, n)["skills"]} for n in (1, 2, 4, 5)}
+        assert "Ice Shot" not in acts[1]  # a tier 5 skill only drops in the last area of the act
+        assert acts[1]["Snipe"] == ["Concentrated Area", "Cold Attunement"]  # two sockets
+        assert "Wind Dancer" not in acts[2]  # the Spirit of act 1 pays for one persistent skill
+        assert acts[2]["Ice Shot"] == ["Rapid Attacks I", "Elemental Armament II", "Freeze"]  # third socket, and the version that drops
+        assert len(acts[2]["Snipe"]) == 2  # the main skill gets the first orb
+        assert len(acts[4]["Ice Shot"]) == 4 and acts[4]["Snipe"][-1] == "Window of Opportunity I"
+        assert acts[5]["Snipe"][-1] == "Window of Opportunity II"
+        offered = {s["name"] for s in app.supports(plan, app.character(plan)["skills"], 0)}
+        assert "Rapid Attacks I" in offered or "Heavy Projectiles I" in offered
+        assert not offered & {"Poison I", "Bleed I", "Pin II"}  # retired in 1.0
+    finally:
+        app.close()
+
+
+def test_a_league_without_drop_levels_sets_no_limit():
+    campaign = Campaign([])
+    assert campaign.allows("supportSockets", 1) >= 5 and campaign.found_from("supportTier", 5) == 1

@@ -21,7 +21,8 @@ function W.gems()
       local first = not e.support and e.levels[math.max(g.Tier or 1, 1)]
       out[#out + 1] = { name = g.name, support = e.support and true or false, icon = e.icon, text = e.description, tags = g.tagString,
         str = g.reqStr, dex = g.reqDex, int = g.reqInt, tier = g.Tier, family = g.gemFamily, lineage = g.tags.lineage,
-        meta = (g.tagString or ""):find("Meta") and true or nil, from = first and first.levelRequirement or nil }
+        meta = (g.tagString or ""):find("Meta") and true or nil, from = first and first.levelRequirement or nil,
+        spirit = first and first.spiritReservationFlat or nil }
     end
   end
   table.sort(out, function(a, b) return a.name < b.name end)
@@ -84,7 +85,8 @@ function W.supports(index, without, weight, part)
   local calc, base = build.calcsTab:GetMiscCalculator()
   local from, list = { CombinedDPS = base.CombinedDPS, TotalEHP = base.TotalEHP }, arr()
   for id, g in pairs(build.data.gems) do
-    if g.gameId and g.grantedEffect.support and not g.grantedEffect.hidden and not g.uniqueTriggered and supported(group, g) then
+    if g.gameId and g.grantedEffect.support and not g.grantedEffect.hidden and not g.uniqueTriggered and ((g.Tier or 0) > 0 or g.tags.lineage) -- the others were retired in 1.0
+      and supported(group, g) then
       local entry = { name = g.name, clash = families[g.gemFamily or ""], dps = 0, ehp = 0, score = 0 }
       if not entry.clash then
         table.insert(group.gemList, { nameSpec = g.name, level = 1, quality = 0, enabled = true, enableGlobal1 = true, count = 1,

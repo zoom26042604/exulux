@@ -5,13 +5,14 @@
 from __future__ import annotations
 
 import json
+import re
 
 from ..league import League
 
 
 class Campaign:
-    def __init__(self, rewards: list[dict], acts: list[dict] | None = None):
-        self.rewards, self.acts = rewards, acts or []
+    def __init__(self, rewards: list[dict], acts: list[dict] | None = None, drops: dict | None = None):
+        self.rewards, self.acts, self.drops = rewards, acts or [], drops or {}
         for a in self.acts:
             seen: dict[str, int] = {}
             for s in a["steps"]:  # a zone can come back later in the act
@@ -23,7 +24,26 @@ class Campaign:
     def load(cls, league: League) -> Campaign:
         file = league.folder / "campaign.json"
         data = json.loads(file.read_text(encoding="utf-8")) if file.exists() else {}
-        return cls(data.get("rewards", []), data.get("acts"))
+        return cls(data.get("rewards", []), data.get("acts"), data.get("drops"))
+
+    # --- what can be found, and when ---------------------------------------
+    def allows(self, kind: str, level: int) -> int:
+        """Best value of this kind an area of this level gives. A league without this data sets no limit."""
+        steps = self.drops.get(kind)
+        return max((v for at, v in steps if at <= level), default=0) if steps else 99
+
+    def found_from(self, kind: str, value: int) -> int:
+        """First area level that gives this value."""
+        return min((at for at, v in self.drops.get(kind, []) if v >= value), default=1)
+
+    def reach(self, act: int) -> int:
+        """Area level to count on in an act. What only drops in its last area belongs to the next act."""
+        top = next((a["levels"][1] for a in self.acts if a["act"] == act), 0)
+        return max(1, top - 1)
+
+    def spirit(self, act: int) -> int:
+        """Spirit from the permanent rewards, up to the end of an act."""
+        return sum(int(m[1]) for r in self.rewards if r["act"] <= act for line in r.get("mods", []) if (m := re.fullmatch(r"\+(\d+) to Spirit", line)))
 
     def check(self, id: str, value) -> None:
         """Refuses a choice that does not exist."""

@@ -11,6 +11,24 @@
   "https://poe2atlas.wiki/rewards/act-1-to-6-rewards-guide/"
  ],
  "checked": "2026-12-20",
+ "drops": {
+  "about": "What an area level allows, as [area level, value]. supportSockets: 2 without an orb, then Lesser, Greater and Perfect Jeweller's Orbs. skillTier: best new skill an uncut gem gives. itemSockets is our own choice for a character that finds its gear, not a rule of the game.",
+  "sources": [
+   "https://outputlag.com/guides/path-of-exile-2-1-0-support-gems/",
+   "https://raiddex.com/en/path-of-exile-2/guides/skill-gems",
+   "https://raiddex.com/en/path-of-exile-2/guides/leveling-guide",
+   "https://raiddex.com/en/path-of-exile-2/items/lesser-jewellers-orb",
+   "https://raiddex.com/en/path-of-exile-2/items/ruby",
+   "https://wikily.gg/path-of-exile-2/currency/greater-desert-rune"
+  ],
+  "supportSockets": [[1, 2], [25, 3], [45, 4], [65, 5]],
+  "supportTier": [[1, 1], [16, 2], [33, 3], [45, 4], [55, 5]],
+  "skillTier": [[1, 1], [7, 3], [11, 4], [15, 5], [23, 7], [27, 8], [32, 9], [42, 11], [53, 13], [59, 14]],
+  "charmSlots": [[1, 1], [21, 2], [30, 3]],
+  "itemSockets": [[1, 1], [16, 4]],
+  "jewels": [[20, 1]],
+  "runeTier": [[5, 1], [31, 2], [52, 3], [65, 4]]
+ },
  "acts": [
   {"act": 1, "levels": [1, 15], "penalty": -10, "town": "Clearfell Encampment",
    "focus": [

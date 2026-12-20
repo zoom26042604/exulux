@@ -9,6 +9,8 @@ Versions follow [SemVer](https://semver.org): something new raises the middle nu
 - The Gems page lists the skills and supports of the act, and what you still miss.
 - The Passives page numbers the passives of the act on the tree, keeps the ones of earlier acts marked, and adds the ascendancy passives after each trial.
 - The ascendancy tree is no longer empty for a character who has not ascended. It shows the one of your target build, or any other of your class, and taking its first passive chooses it.
+- Each act only asks for what can drop by then: two supports per skill in act 1, a third for your main skill in act 2, a fourth in act 4, supports of the level that drops, skills and Spirit you can have, and lesser runes first. A support that comes later is replaced by its lesser version until then.
+- The Gems page says which Jeweller's Orb opens a socket and where it starts to drop. Supports and skills you cannot find yet come last, and the supports retired in 1.0 are no longer offered.
 - A quiver is no longer lost when the bow comes after it in a build.
 
 ## 1.2.0 (2026-12-20)

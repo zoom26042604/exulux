@@ -2,12 +2,12 @@
 // the Campaign, Passives, Gems and Gear pages all show the same one.
 const goal = {
   // act: number, 0 for the complete build, null until we know. picked: the player chose it, so every page follows
-  act: null, picked: false, who: null, acts: [], data: new Map(),
+  act: null, picked: false, who: null, data: new Map(),
 
   follows: () => app.me.plan || app.me.target,
-  words: act => act ? `the end of act ${act}` : "the complete build",
+  words: act => act ? `by the end of act ${act}` : "in the complete build",
   // The act of the character's level. Past the campaign: the complete build
-  mine: () => goal.acts.find(a => app.me.level <= a.levels[1])?.act ?? 0,
+  mine: () => app.over.acts.find(a => app.me.level <= a.levels[1])?.act ?? 0,
 
   reset() {
     const key = `${app.me.id} ${app.me.target?.key ?? ""}`;
@@ -16,7 +16,6 @@ const goal = {
   },
   async load() {
     this.reset();
-    if (!this.acts.length) this.acts = app.over.acts;
     this.act ??= this.mine();
     if (!this.follows()) return null;
     const act = this.act, who = this.who;
@@ -90,18 +89,30 @@ const goal = {
         ${s.supports.length ? `<p class="with">${s.supports.map(x => `<button data-gem="${esc(x)}" aria-label="${esc(x)}"${!app.me.plan && missing.includes(x) ? " class=\"missing\"" : ""}>${gemPicture(x)}</button>`).join("")}</p>` : ""}</li>`;
     }).join("");
   },
+  // What can be found by then. The orb names follow the number of sockets
+  ORBS: { 3: "Lesser", 4: "Greater", 5: "Perfect" },
+  limits(l) {
+    if (!l) return "";
+    const orb = this.ORBS[l.sockets], at = app.over.drops.supportSockets?.find(([, n]) => n === l.sockets)?.[0];
+    return `<p class="wide">Supports go up to level ${l.tier} in this act. ${orb ? `${l.others < l.sockets ? "Your main skill" : "Each skill"} can have ${l.sockets} of them with a ${orb} Jeweller's Orb, which drops from level ${at} areas. ${l.others < l.sockets ? `Count on ${l.others} for the others.` : ""}`
+      : `Every skill has ${l.sockets} support sockets, and nothing adds a third one yet.`}</p>`;
+  },
+  lacks(g) {
+    const list = [["Str", "Strength"], ["Dex", "Dexterity"], ["Int", "Intelligence"]].map(([k, n]) => [n, (g.needs[k]?.[1] ?? 0) - (g.needs[k]?.[0] ?? 0)]).filter(([, n]) => n > 0);
+    return list.length ? `<p class="down">You will need ${list.map(([name, n]) => `${fmt(n)} more ${name}`).join(" and ")} for all of these. Look for it on a ring or an amulet, or leave the last gem for later.</p>` : "";
+  },
   async showGems() {
     const box = $("goal-gems");
     if (!box) return;
     if (!this.follows()) { box.innerHTML = ""; return; }
-    const head = () => `<h2>Gems to have at ${this.words(this.act)}</h2>${this.tabs()}`;
+    const head = () => `<h2>Gems to have ${this.words(this.act)}</h2>${this.tabs()}`;
     this.reset(); this.act ??= this.mine();
     if (!this.data.has(this.act)) box.innerHTML = `${head()}<p class="loading">Reading the gems of this act</p>`;
     try {
       const g = await this.load();
       if (!g || !$("goal-gems")) return;
       const same = JSON.stringify(g.skills.map(s => [s.name, s.supports])) === JSON.stringify(app.me.skills.map(s => [s.name, s.supports]));
-      box.innerHTML = `${head()}<ul class="road-gems goal-gems">${this.gemRows(g)}</ul>${app.me.plan || same ? "" : `<p class="row">${act("goal-gems", "I have all of these")}<small>This replaces the gems of your character.</small></p>`}`;
+      box.innerHTML = `${head()}${this.limits(g.limits)}${this.lacks(g)}<ul class="road-gems goal-gems">${this.gemRows(g)}</ul>${app.me.plan || same ? "" : `<p class="row">${act("goal-gems", "I have all of these")}<small>This replaces the gems of your character.</small></p>`}`;
     } catch (e) { box.innerHTML = `${head()}<p class="down">${esc(e.message)}</p>`; }
   },
 };

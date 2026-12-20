@@ -328,20 +328,23 @@ local function earlier(base, level)
   return best
 end
 
-local function earlierRunes(item, runes, level)
+-- `sockets`: how many it can have. `best`: 1 for the lesser runes, 2 for the plain ones, 3 for the greater ones, 4 for the perfect ones
+local function earlierRunes(item, runes, level, sockets, best)
   local req, out = {}, {}
   for _, r in ipairs(poe2_valid_runes(item)) do req[r.name] = r.req or 0 end
   for i, n in ipairs(runes) do
+    if i > sockets then break end
     local plain = n:gsub("^Greater ", ""):gsub("^Perfect ", ""):gsub("^Lesser ", "")
     out[i] = "None"
     for _, try in ipairs({ n, plain, "Lesser " .. plain }) do
-      if req[try] and req[try] <= level then out[i] = try break end
+      local tier = try:find("^Lesser ") and 1 or try:find("^Greater ") and 3 or try:find("^Perfect ") and 4 or 2
+      if req[try] and req[try] <= level and tier <= best then out[i] = try break end
     end
   end
   return out
 end
 
-function A.earlier(slotName, level)
+function A.earlier(slotName, level, sockets, best)
   local slot = build.itemsTab.slots[slotName]
   local item = slot and build.itemsTab.items[slot.selItemId]
   if not item or not item.base then return end
@@ -377,8 +380,8 @@ function A.earlier(slotName, level)
     end
   end
   local out = new("Item"):Item(table.concat(text, "\n"))
-  local sockets = poe2_sockets(item)
-  if sockets and sockets.count > 0 then out = poe2_with_runes(out, earlierRunes(out, sockets.runes, level)) end
+  local has = poe2_sockets(item)
+  if has and has.count > 0 then out = poe2_with_runes(out, earlierRunes(out, has.runes, level, sockets, best)) end
   return json.encode({ raw = out:BuildRaw() })
 end
 
@@ -597,9 +600,9 @@ class Advisor:
         found = [g for s in [*GEAR_SLOTS, *self._call("jewels")] if (g := self._call("gear", s, weight))]
         return sorted(found, key=lambda g: -g["score"])
 
-    def earlier(self, slot: str, level: int) -> str | None:
+    def earlier(self, slot: str, level: int, sockets: int, best_rune: int) -> str | None:
         """Text of the loaded build's item as a character of this level could have it."""
-        found = self._call("earlier", slot, level)
+        found = self._call("earlier", slot, level, sockets, best_rune)
         return found and found["raw"]
 
     def compare(self, text: str, weight: float) -> dict | None:
