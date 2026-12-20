@@ -41,6 +41,11 @@
   #bench-numbers { display: grid; gap: var(--gap-2); justify-items: center; }
   .power { display: grid; justify-items: center; line-height: 1.2; }
   .power b { font: 400 3rem/1 var(--display); color: var(--gold-bright); font-variant-numeric: tabular-nums; }
+  .parts { display: flex; flex-wrap: wrap; justify-content: center; gap: .25rem; }
+  .parts button { display: grid; justify-items: center; min-width: 6.5rem; padding: .375rem .625rem; line-height: 1.25; color: var(--text-soft); }
+  .parts b { font-weight: 400; font-size: var(--l); font-variant-numeric: tabular-nums; }
+  .parts button:hover { background: var(--panel-high); }
+  .parts button[aria-pressed="true"] { color: var(--gold-bright); background: var(--ground-deep); }
   #bench-numbers ul { display: grid; gap: .125rem; }
   #bench-numbers li { display: grid; grid-template-columns: 9rem 4.5rem 5.5rem; gap: .75rem; align-items: baseline; font-variant-numeric: tabular-nums; }
   #bench-numbers li b { font-weight: 400; text-align: right; }

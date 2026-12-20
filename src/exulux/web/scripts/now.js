@@ -59,7 +59,7 @@ const gemRow = g => {
 };
 
 const noGear = "<p>Your character wears nothing yet. Paste an item from the game on the Gear page and choose “Wear it”.</p>";
-const gearRow = g => `<li><div class="gear-head"><h3>${esc(g.slot)}</h3><small class="${g.rarity}">${esc(itemName(g))}</small>${effects(g.low, g.high)}</div>${socketNote(g)}
+const gearRow = g => `<li><div class="gear-head"><h3>${esc(equipment.label(g.slot))}</h3>${worn(g)}${effects(g.low, g.high)}</div>${socketNote(g)}
   <p>${g.rarity === "UNIQUE" ? "Its modifiers never change, so the gain comes from a good rare. Look" : "Look"} for ${g.look.slice(0, 4).map(m => `<span class="mod">${m.tiers[m.best - 1].lines.map(l => esc(ranged(l))).join(" and ")}</span>`).join(", ")}.</p></li>`;
 
 const advice = {

@@ -3,11 +3,12 @@ from __future__ import annotations
 
 import json
 
+from ..builds.importer import PARTS_LUA
 from ..builds.rolls import ROLLS_LUA
 from ..pob import PobEngine
 from .advisor import GAIN_LUA, call
 
-_LUA = ROLLS_LUA + GAIN_LUA + r'''
+_LUA = ROLLS_LUA + PARTS_LUA + GAIN_LUA + r'''
 local W = {}
 
 -- Gems a player can socket. `from`: level of the character that can use it.
@@ -43,15 +44,18 @@ local function focus(index)
   return group
 end
 
-function W.skill(index)
+-- `part`: the part of the skill to count, or nothing for the strongest
+function W.skill(index, part)
+  if not build.skillsTab.socketGroupList[index] then return end
+  local parts = arr(poe2_parts(index))
+  local counted = poe2_choose_part(index, part)
   local group = focus(index)
-  if not group then return end
   local o, misfit = build.calcsTab.mainOutput, arr()
   for i, gem in ipairs(group.gemList) do
     if i > 1 and gem.gemData and gem.gemData.grantedEffect.support and not supported(group, gem.gemData) then misfit[#misfit + 1] = gem.gemData.name end
   end
   return json.encode({ dps = finite(o.CombinedDPS), ehp = finite(o.TotalEHP), mana = finite(o.ManaCost), spirit = finite(o.SpiritUnreserved),
-    level = group.gemList[1] and group.gemList[1].level, misfit = misfit })
+    level = group.gemList[1] and group.gemList[1].level, misfit = misfit, parts = parts, part = counted })
 end
 
 -- Names of the supports that work with skill number `index`
@@ -66,7 +70,8 @@ function W.fitting(index)
 end
 
 -- Every support that works with skill number `index`, most useful first. `without`: support to leave out (the socket being filled)
-function W.supports(index, without, weight)
+function W.supports(index, without, weight, part)
+  poe2_choose_part(index, part)
   local group = focus(index)
   if not group then return end
   local families = {}
@@ -235,15 +240,15 @@ class Workshop:
     def gems(self) -> list[dict]:
         return call(self._lua, "gems")
 
-    def skill(self, index: int) -> dict | None:
+    def skill(self, index: int, part: str | None = None) -> dict | None:
         """Damage and cost of skill number `index` (from 1) on its own, and its supports that do nothing for it."""
-        return call(self._lua, "skill", index)
+        return call(self._lua, "skill", index, part)
 
     def fitting(self, index: int) -> list[str]:
         return call(self._lua, "fitting", index)
 
-    def supports(self, index: int, without: str, weight: float) -> list[dict] | None:
-        return call(self._lua, "supports", index, without, weight)
+    def supports(self, index: int, without: str, weight: float, part: str | None = None) -> list[dict] | None:
+        return call(self._lua, "supports", index, without, weight, part)
 
     def items(self) -> dict:
         """{"uniques": [...], "bases": [...]}"""

@@ -80,7 +80,8 @@ end
 
 -- Route through the target tree: each turn, the path that brings the most per point.
 -- Without a target, any notable within `reach` points. Keystones are left out: PoB does not weigh all their drawbacks.
-function A.route(targets, limit, weight, reach)
+-- `strict`: never spend more than `limit`
+function A.route(targets, limit, weight, reach, strict)
   local calc, base = build.calcsTab:GetMiscCalculator()
   local wanted, free = {}, targets == ""
   for id in targets:gmatch("%d+") do wanted[tonumber(id)] = true end
@@ -94,7 +95,7 @@ function A.route(targets, limit, weight, reach)
     local best
     for _, node in ipairs(found) do
       local way = (big(node) or not free and not through[node]) and path(node)
-      if way and not (free and #way > limit - spent) then
+      if way and not ((free or strict) and #way > limit - spent) then
         local add = {}
         for n in pairs(taken) do add[n] = true end
         for _, n in ipairs(way) do add[n] = true end
@@ -217,11 +218,49 @@ local function perfect(slotName, item, calc, base, weight)
   return { dps = g.dps, ehp = g.ehp }
 end
 
+-- The modifier of a rare that brings the least: the one to mark before reforging the item
+local function weakest(slotName, item, calc, base, weight)
+  if item.rarity ~= "RARE" or #item.explicitModLines < 3 then return end
+  local found
+  for i, l in ipairs(item.explicitModLines) do
+    if l.fractured or poe2_shown(l):find("%(fractured%)") then return end -- already reforged, or fractured
+    local copy = new("Item"):Item(item:BuildRaw())
+    table.remove(copy.explicitModLines, i)
+    local g = gain(base, calc({ repSlotName = slotName, repItem = new("Item"):Item(copy:BuildRaw()) }, false), weight)
+    if not found or g.score > found.score then found = { line = poe2_shown(l), dps = -g.dps, ehp = -g.ehp, score = g.score } end
+  end
+  return found
+end
+
+-- An empty socket of the tree: the best plain jewel to look for
+local function emptySocket(slotName, weight)
+  local calc, base = build.calcsTab:GetMiscCalculator()
+  local best
+  for _, b in pairs(data.itemBases) do
+    if b.type == "Jewel" and not b.subType and b.name and not b.hidden then
+      local item = new("Item"):Item("Rarity: RARE\nCandidate\n" .. b.name)
+      if item.base and next(item.affixes or {}) then
+        local score = 0
+        local top = {}
+        for _, m in ipairs(reachable(item)) do
+          top[#top + 1] = gain(base, calc({ repSlotName = slotName, repItem = new("Item"):Item(blankText(item, { rolled(m.mod, 0.5) })) }, false), weight).score
+        end
+        table.sort(top, function(x, y) return x > y end)
+        for i = 1, math.min(4, #top) do score = score + top[i] end
+        if not best or score > best.score or score == best.score and b.name < best.item.baseName then best = { score = score, item = item } end
+      end
+    end
+  end
+  return best and best.item
+end
+
 -- One slot: what the current item is worth, what a decent find would be worth, and the mods to look for.
 -- A modifier rolls inside a range, so every gain goes from `low` to `high`
 function A.gear(slotName, weight)
   local slot = build.itemsTab.slots[slotName]
   local item = slot and build.itemsTab.items[slot.selItemId]
+  local empty = slot and slot.nodeId and not item
+  if empty then item = emptySocket(slotName, weight) end
   if not item or not item.base then return end
   local calc, base = build.calcsTab:GetMiscCalculator()
   local function with(mods)
@@ -255,9 +294,20 @@ function A.gear(slotName, weight)
     return gain(base, with(mods), weight)
   end
   local g = find(0.5)
-  return json.encode({ slot = slotName, name = item.title or item.name, base = item.baseName, rarity = item.rarity,
+  return json.encode({ slot = slotName, name = not empty and (item.title or item.name) or item.baseName, base = item.baseName,
+    rarity = empty and "NORMAL" or item.rarity, empty = empty or nil, mark = not empty and weakest(slotName, item, calc, base, weight) or nil,
     perfect = item.rarity == "UNIQUE" and perfect(slotName, item, calc, base, weight) or nil,
     sockets = poe2_sockets(item), look = look, low = find(0), high = find(1), dps = g.dps, ehp = g.ehp, score = g.score })
+end
+
+-- Slots of the jewel sockets taken on the tree
+function A.jewels()
+  local out = arr()
+  for id, node in pairs(build.spec.allocNodes) do
+    if build.itemsTab.slots["Jewel " .. id] and (node.type == "Socket" or node.containJewelSocket) then out[#out + 1] = "Jewel " .. id end
+  end
+  table.sort(out)
+  return json.encode(out)
 end
 
 local KEYS = { "CombinedDPS", "TotalEHP", "Life", "EnergyShield", "Mana", "Spirit", "Armour", "Evasion", "FireResist", "ColdResist",
@@ -279,7 +329,7 @@ function A.compare(text, weight)
   end
   local names = {}
   for name, slot in pairs(build.itemsTab.slots) do
-    if not slot.nodeId and not name:find("Swap") and build.itemsTab:IsItemValidForSlot(item, name) then names[#names + 1] = name end
+    if (not slot.nodeId or build.spec.allocNodes[slot.nodeId]) and not name:find("Swap") and build.itemsTab:IsItemValidForSlot(item, name) then names[#names + 1] = name end
   end
   table.sort(names)
   for _, name in ipairs(names) do
@@ -327,7 +377,7 @@ function A.export()
   local items = arr()
   for name, slot in pairs(build.itemsTab.slots) do
     local item = build.itemsTab.items[slot.selItemId]
-    if item and not slot.nodeId then items[#items + 1] = { slot = name, raw = item:BuildRaw() } end
+    if item and (not slot.nodeId or build.spec.allocNodes[slot.nodeId]) then items[#items + 1] = { slot = name, raw = item:BuildRaw() } end
   end
   return json.encode({ class = build.spec.curClassName, level = build.characterLevel, ascendancy = t.ascendancy or "",
     passives = passives, skills = skills, items = items })
@@ -336,14 +386,20 @@ end
 -- Links between passives, and starting passives with the name of their class or ascendancy
 function A.tree()
   local links, starts = {}, {}
+  local function start(id, name) -- two classes can share one start
+    if not id then return end
+    id = tostring(id)
+    starts[id] = starts[id] or arr()
+    table.insert(starts[id], name)
+  end
   for id, n in pairs(build.spec.nodes) do
     local l = arr()
     for _, m in ipairs(n.linked or {}) do l[#l + 1] = m.id end
     links[tostring(id)] = l
   end
   for index, class in pairs(build.spec.tree.classes) do
-    if class.startNodeId then starts[tostring(class.startNodeId)] = class.name end
-    for _, a in pairs(class.classes or {}) do if a.startNodeId then starts[tostring(a.startNodeId)] = a.id or a.name end end
+    start(class.startNodeId, class.name)
+    for _, a in pairs(class.classes or {}) do start(a.startNodeId, a.id or a.name) end
   end
   return json.encode({ links = links, starts = starts })
 end
@@ -454,9 +510,9 @@ class Advisor:
     def _call(self, name: str, *args):
         return call(self._lua, name, *args)
 
-    def route(self, targets: set[int], points: int, weight: float, reach: int = 7) -> list[dict]:
+    def route(self, targets: set[int], points: int, weight: float, reach: int = 7, strict: bool = False) -> list[dict]:
         """Next passives to take in the target tree, in order. Without a target: the best notables up to `reach` points away."""
-        return self._call("route", " ".join(map(str, sorted(targets))), points, weight, reach)
+        return self._call("route", " ".join(map(str, sorted(targets))), points, weight, reach, strict)
 
     def nearby(self, targets: set[int], weight: float, reach: int = 4, count: int = 5) -> list[dict]:
         return self._call("nearby", " ".join(map(str, sorted(targets))), reach, count, weight)
@@ -465,8 +521,8 @@ class Advisor:
         return self._call("path", node)
 
     def gear(self, weight: float) -> list[dict]:
-        """Worn items, from the most to the least useful to replace."""
-        found = [g for s in GEAR_SLOTS if (g := self._call("gear", s, weight))]
+        """Worn items and jewel sockets, from the most to the least useful to replace."""
+        found = [g for s in [*GEAR_SLOTS, *self._call("jewels")] if (g := self._call("gear", s, weight))]
         return sorted(found, key=lambda g: -g["score"])
 
     def compare(self, text: str, weight: float) -> dict | None:
@@ -491,10 +547,10 @@ class Advisor:
     def export(self) -> dict:
         return self._call("export")
 
-    def links(self) -> tuple[dict[int, set[int]], dict[int, str]]:
+    def links(self) -> tuple[dict[int, set[int]], dict[int, set[str]]]:
         """Neighbours of each passive, and starts of the tree (class or ascendancy)."""
         t = self._call("tree")
-        return {int(k): set(v) for k, v in t["links"].items()}, {int(k): v for k, v in t["starts"].items()}
+        return {int(k): set(v) for k, v in t["links"].items()}, {int(k): set(v) for k, v in t["starts"].items()}
 
     def gems(self) -> list[dict]:
         return self._call("gems")

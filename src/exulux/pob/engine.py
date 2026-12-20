@@ -60,6 +60,9 @@ class PobEngine:
         if self.lua.eval("__mainObject__.promptMsg"):
             raise RuntimeError(self.lua.eval("__mainObject__.promptMsg"))
         self.g = self.lua.globals()
+        # The game gives plants a bonus while they are Overgrown. PoB reads its value but has no condition for it
+        self.lua.execute('''data.skillStatMap["plant_skill_damage_+%_final_when_wet"] = {
+          { name = "Damage", type = "MORE", flags = 0, keywordFlags = 0, { type = "Condition", var = "PlantsOvergrown" } } }''')
 
     # --- loading ----------------------------------------------------------
     def load_xml(self, xml: str, name: str = "build") -> None:

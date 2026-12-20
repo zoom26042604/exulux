@@ -30,7 +30,7 @@ const bench = {
   },
   reset() {
     this.who = app.me.id; this.result = this.list = null; this.target = 0; this.more = 0;
-    this.draft = app.me.skills.map(s => ({ name: s.name, level: s.level, supports: this.five(s.supports) }));
+    this.draft = app.me.skills.map(s => ({ name: s.name, level: s.level, supports: this.five(s.supports), ...(s.part && { part: s.part }) }));
     this.skill = Math.min(this.skill, Math.max(0, this.draft.length - 1));
     if (!this.draft.length) this.target = "new";
     else this.target = this.free();
@@ -82,8 +82,16 @@ const bench = {
     };
     const rise = r?.before?.dps ? r.now.dps / r.before.dps - 1 : 0;
     return `${r ? `<div class="power"><b data-count="${r.now.dps}">${fmt(r.now.dps)}</b><span>damage per second</span>${gain(rise, "on today")}</div>
-      <ul>${line("Effective hit pool", "ehp")}${line("Mana cost", "mana", true)}${line("Spirit left", "spirit")}</ul>` : "<p class=\"loading\">Calculating</p>"}
+      ${this.parts(r.now)}<ul>${line("Effective hit pool", "ehp")}${line("Mana cost", "mana", true)}${line("Spirit left", "spirit")}</ul>` : "<p class=\"loading\">Calculating</p>"}
       <p class="row">${keep ? `${act("bench-keep", "Keep these gems")}${act("bench-cancel", "Undo all", undefined, "link")}` : "<small>These are the gems you have now.</small>"}</p>`;
+  },
+
+  // Hits of a skill: the one that prepares the combo, and the one that pays. Every gain is counted on the chosen one
+  parts(now) {
+    if (!(now.parts?.length > 1)) return "";
+    return `<div class="parts" role="group" aria-label="Hit that counts">${now.parts.map(p => `<button data-act="bench-part" data-v="${value(p.key)}" aria-pressed="${p.key === now.part}">
+      <span>${esc(p.label)}</span><b>${p.hit >= 1 ? fmt(p.hit) : fmt(p.dps)}</b><small>${p.hit >= 1 ? "a hit" : "per second"}</small></button>`).join("")}</div>
+      <small>All advice counts the hit you choose here.</small>`;
   },
 
   // Numbers roll from the old value to the new one
@@ -184,7 +192,7 @@ const bench = {
       this.draft.push({ name, level: null, supports: this.five([]) });
       this.skill = this.draft.length - 1; this.target = 0; this.list = null; this.result = null; this.words = this.tag = "";
     } else if (at === "skill") {
-      this.draft[this.skill].name = name; this.draft[this.skill].level = null; this.target = this.free(); this.list = null; this.words = this.tag = "";
+      this.draft[this.skill].name = name; delete this.draft[this.skill].part; this.draft[this.skill].level = null; this.target = this.free(); this.list = null; this.words = this.tag = "";
     } else {
       const s = this.draft[this.skill].supports, twin = s.findIndex((x, i) => x && i !== at && (x === name || g?.family && bank.byName.get(x)?.family === g.family));
       if (twin >= 0) s[twin] = null;
@@ -256,6 +264,7 @@ const aim = change => { change(); bench.more = 0; bench.triggered = false; retur
 actions["bench-skill"] = i => aim(() => { if (i !== bench.skill) bench.list = bench.result = null; bench.skill = i; bench.target = bench.free(); });
 actions["bench-new"] = () => aim(() => { bench.target = "new"; bench.words = ""; });
 actions["bench-target"] = at => aim(() => { if (typeof bench.target !== typeof at) bench.words = bench.tag = ""; bench.target = at; });
+actions["bench-part"] = key => { bench.draft[bench.skill].part = key; bench.list = null; return bench.ask(); };
 actions["bench-put"] = name => bench.put(name);
 actions["bench-empty"] = () => aim(() => { bench.draft[bench.skill].supports[bench.target] = null; });
 actions["bench-drop"] = () => aim(() => { bench.draft.splice(bench.skill, 1); bench.skill = 0; bench.list = bench.result = null; bench.target = bench.draft.length ? bench.free() : "new"; });

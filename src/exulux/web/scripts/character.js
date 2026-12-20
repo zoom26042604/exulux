@@ -50,16 +50,17 @@ views.character = {
     <section id="history"><h2>History</h2><p>Every change is kept. Going back is a change too, so you can undo it.</p>
       <ol class="history">${app.me.history.map((h, i) => `<li><time>${esc(h.at)}</time><span>${esc(h.what)}<small>Level ${h.level}</small></span>${i ? act("restore", "Go back to this", { entry: h.id }, "link") : "<small>Now</small>"}</li>`).join("")}</ol></section>`,
   show() {
+    const reopen = () => { if (rollEditor.open) actions["edit-rolls"](true); if (runeEditor.open) actions["edit-runes"](true); };
     numbers.show(app.me.plan ? "This build" : "What I wear", `/app/files/character.build?id=${app.me.id}`); equipment.show();
     $("gear-note").insertAdjacentHTML("afterend", `<p class="row"><a class="button" href="#gear">Change item</a>${act("edit-runes", "Runes", true, "link")}${act("edit-rolls", "Edit its values", true, "link")}${act("take-off", "Take it off", undefined, "link")}</p><div id="rolls"></div>`);
-    $("gear").addEventListener("click", () => { if (rollEditor.open) actions["edit-rolls"](true); if (runeEditor.open) actions["edit-runes"](true); });
+    $("jewels").addEventListener("click", reopen); $("gear").addEventListener("click", reopen);
     if (runeEditor.open) actions["edit-runes"](true);
     skills.show();
     $("skill-list").insertAdjacentHTML("afterend", `<p class="after"><a class="button" href="#gems">Change gems</a></p>`);
   },
   start() { equipment.start(); },
 };
-actions["take-off"] = () => change("equip", { slot: equipment.chosen }, `${equipment.chosen} is empty`);
+actions["take-off"] = () => change("equip", { slot: equipment.chosen }, `${equipment.label(equipment.chosen)} is empty`);
 actions.refund = v => change("refund", v, "Passive refunded");
 actions.attribute = v => change("attribute", v, `Now gives ${v.attribute}`);
 actions.restore = v => change("restore", v, "Went back");

@@ -16,6 +16,8 @@
   .slot img.sign { inset: 25%; width: 50%; height: 50%; opacity: .3; }
   .slot.empty img.sign { opacity: .18; }
   .slot small { position: absolute; left: 4px; bottom: 1px; line-height: 1.3; color: var(--up); text-shadow: 0 0 3px #000, 0 0 3px #000; }
+  .jewels { display: flex; flex-wrap: wrap; gap: 4px; margin-top: .375rem; }
+  .jewels .slot { width: calc((100cqi - 28px) / 8); min-width: 2.25rem; aspect-ratio: 1; }
   button.slot:hover { background: color-mix(in oklab, currentColor 24%, var(--ground-deep)); }
   button.slot[aria-pressed="true"] { outline: 2px solid var(--gold); outline-offset: 0; }
 

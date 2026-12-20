@@ -8,6 +8,7 @@ views.settings = {
     return `<div class="halves"><div><section><h2>${esc(m.name)}</h2><form data-form="settings" class="fields">
         <label>Name <input name="name" value="${esc(m.name)}" required maxlength="40" autocomplete="off"></label>
         <label>Level <input name="level" type="number" min="1" max="100" value="${m.level}" required></label>
+        <label>Ascendancy <select name="ascendancy">${options([["", "None yet"], ...m.ascendancies], m.ascendancy)}</select></label>
         <fieldset><legend>Advice favours</legend>${radios("focus", FOCUS, m.focus)}</fieldset>
         <label>Resistance penalty from the campaign <select name="penalty">${options([0, -10, -20, -30, -40, -50, -60].map(p => [String(p), `${p}%`]), String(m.penalty))}</select></label>
         <p class="hint">Change it until the resistances on the Character page match the ones in game.</p>
@@ -30,8 +31,8 @@ views.settings = {
 };
 
 actions.settings = (_, form) => {
-  const d = new FormData(form);
-  return change("update", { name: d.get("name"), level: +d.get("level"), focus: d.get("focus"), penalty: +d.get("penalty"), conditions: d.getAll("conditions") }, "Settings saved");
+  const d = new FormData(form), ascendancy = d.get("ascendancy");
+  return change("update", { ...(ascendancy !== app.me.ascendancy && { ascendancy }), name: d.get("name"), level: +d.get("level"), focus: d.get("focus"), penalty: +d.get("penalty"), conditions: d.getAll("conditions") }, "Settings saved");
 };
 actions.log = async (_, form) => { await change("log", { on: true, path: new FormData(form).get("path") || null }, "Following your game"); await live.update(); draw(true); };
 actions.import = async (_, form) => { if (await change("import", { text: new FormData(form).get("text") }, "Imported")) location.hash = "character"; };

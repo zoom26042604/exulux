@@ -53,6 +53,20 @@ def id(app, goal):
     return app.create("Ada", "Druid", guide={"plan": goal})
 
 
+def test_every_class_can_take_its_first_passives(app):
+    """Two classes can share one start of the tree."""
+    for name in app.tree.class_int_id:
+        new = app.create(name, name)
+        state = app.store.state(new)
+        first = {n for start in app._starts_of(state) for n in app.links[start]
+                 if n in app.sid and n not in app.starts and not app.sid[n].startswith("Ascendancy")}
+        assert first, name
+        app.take(new, [app.sid[min(first)]])
+        app.refund(new, min(first))
+        assert not app._taken(app.store.state(new))
+        app.delete(new)
+
+
 def test_new_character_gets_a_route_it_can_take(app, id):
     me = app.character(id)
     assert me["stage"]["class"] == "Druid" and not me["stage"]["ascendancy"] and me["points"]["earned"] == 0
@@ -269,3 +283,69 @@ def test_runes_of_a_pasted_item_are_recognised(app, id):
     text = GLOVES.replace("--------\nItem Level: 55\n", "--------\nSockets: S\n--------\nItem Level: 55\n--------\n+30 to maximum Life (rune)\n")
     found = app.compare(id, text)["item"]
     assert found["sockets"]["runes"] == ["Lesser Body Rune"] and "+30 to maximum Life" in found["implicits"]
+
+
+def test_advice_counts_the_part_of_the_skill_that_pays(app):
+    """Boneshatter prepares with a strike and pays with a shockwave: the shockwave counts, unless the player says otherwise."""
+    id = app.create("Combo", "Warrior")
+    app.update(id, {"level": 40})
+    app.equip(id, "Weapon 1", "Rarity: RARE\nMaul\nOak Greathammer\nAdds 20 to 34 Physical Damage")
+    app.skills(id, [{"name": "Boneshatter", "supports": []}])
+    skills = app.character(id)["skills"]
+    now = app.bench(id, skills, 0)["now"]
+    weak, strong = sorted(now["parts"], key=lambda p: p["dps"])
+    assert now["part"] == strong["key"] and strong["label"] == "Shockwave" and strong["hit"] > 2 * weak["hit"]
+    assert app.character(id)["stage"]["stats"]["CombinedDPS"] == pytest.approx(strong["dps"], rel=.001)
+    app.skills(id, [{**skills[0], "part": weak["key"]}])
+    assert app.character(id)["skills"][0]["part"] == weak["key"]
+    assert app.character(id)["stage"]["stats"]["CombinedDPS"] == pytest.approx(weak["dps"], rel=.001)
+
+
+def test_overgrown_plants_hit_harder(app):
+    id = app.create("Plants", "Druid")
+    app.update(id, {"level": 40})
+    app.skills(id, [{"name": "Thrashing Vines", "supports": []}])
+    dry = app.character(id)["stage"]["stats"]["CombinedDPS"]
+    app.update(id, {"conditions": ["PlantsOvergrown"]})
+    assert app.character(id)["stage"]["stats"]["CombinedDPS"] == pytest.approx(dry * 1.5, rel=.01)
+
+
+def test_jewel_in_a_socket_of_the_tree(app):
+    id = app.create("Jewel", "Warrior")
+    app.update(id, {"level": 70})
+    path = app._thread.submit(lambda: (app._load(app.store.state(id)), app.advisor.path(15484))[1]).result()
+    app.take(id, path)
+    assert next(g for g in app.gear(id) if g["slot"] == "Jewel 15484")["empty"]
+    life = app.character(id)["stage"]["stats"]["Life"]
+    app.equip(id, "Jewel 15484", "Rarity: RARE\nGem\nRuby\n+50 to maximum Life")
+    sheet = app.character(id)["stage"]
+    assert sheet["stats"]["Life"] > life and [i["base"] for i in sheet["items"]] == ["Ruby"]
+    assert "Jewel" not in app.export(id)[1].split("inventory_slots")[1]  # the game's file does not know them
+    with pytest.raises(ValueError):
+        app.equip(id, "Jewel 1", "Rarity: RARE\nGem\nRuby\n+50 to maximum Life")
+    app.refund(id, 15484)
+    assert app.character(id)["stage"]["items"] == []
+
+
+def test_ascendancy_passives_are_suggested_without_a_target(app):
+    id = app.create("Trial", "Warrior")
+    app.update(id, {"level": 60})
+    assert app.route(id)["ascendancy"] == []
+    with pytest.raises(ValueError):
+        app.update(id, {"ascendancy": "Ranger1"})
+    app.update(id, {"ascendancy": "Warrior1"})
+    steps = app.route(id)["ascendancy"]
+    assert steps and sum(len(s["path"]) for s in steps) <= 8
+    app.take(id, [n["sid"] for n in steps[0]["path"]])
+    assert app.character(id)["points"]["ascendancy"] == len(steps[0]["path"])
+    app.update(id, {"ascendancy": "Warrior2"})
+    assert app.character(id)["points"]["ascendancy"] == 0
+
+
+def test_weakest_modifier_is_the_one_to_reforge(app):
+    id = app.create("Forge", "Warrior")
+    app.equip(id, "Ring 1", "Rarity: RARE\nBand\nSapphire Ring\n+40 to maximum Life\n+12 to maximum Mana\n+20% to Fire Resistance")
+    mark = lambda: next(g for g in app.gear(id) if g["slot"] == "Ring 1").get("mark")
+    assert mark()["line"] == "+12 to maximum Mana"
+    app.equip(id, "Ring 1", "Rarity: RARE\nBand\nSapphire Ring\n{fractured}+40 to maximum Life\n+12 to maximum Mana\n+20% to Fire Resistance")
+    assert not mark()  # an item is reforged only once
