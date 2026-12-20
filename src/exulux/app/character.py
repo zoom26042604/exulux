@@ -1,9 +1,9 @@
-"""État d'un personnage suivi, et les opérations dessus (sans PoB).
+"""State of a followed character, and what can be done to it (without PoB).
 
-état = {name, level, class, penalty, focus, conditions, quests, guide, build, plan?}
-`guide` : le build qu'on vise, {plan: identifiant}, ou rien.
-`plan` : vrai pour un build préparé, faux pour un personnage joué.
-`build` a la forme d'un fichier .build ; un objet peut y porter `raw`, son texte complet.
+state = {name, level, class, penalty, focus, conditions, quests, guide, build, plan?}
+`guide`: the build to aim for, {plan: id}, or nothing.
+`plan`: true for a planned build, false for a character being played.
+`build` has the shape of a .build file; an item can also carry `raw`, its full text.
 """
 from __future__ import annotations
 
@@ -12,12 +12,12 @@ from ..builds.importer import SLOT_MAP
 from ..pob.tree import TreeIndex
 from .campaign import Campaign
 
-FOCUS = {"damage": .8, "balanced": .5, "survival": .2}  # part des dégâts dans un conseil
+FOCUS = {"damage": .8, "balanced": .5, "survival": .2}  # share of damage in a piece of advice
 CONDITIONS = {"conditionEnemyPinned": "Enemies are pinned", "conditionEnemyShocked": "Enemies are shocked",
               "conditionEnemyArmourBroken": "Enemy armour is broken"}
 ATTRIBUTES = ("Strength", "Dexterity", "Intelligence")
 PENALTIES = range(-60, 1, 10)
-SLOTS = {name: key for key, name in SLOT_MAP.items() if key[0] != "Charm1"}  # nom PoB -> (inventory_id, slot_x)
+SLOTS = {name: key for key, name in SLOT_MAP.items() if key[0] != "Charm1"}  # PoB name -> (inventory_id, slot_x)
 
 
 def new(name: str, class_name: str, guide: dict | None = None) -> dict:
@@ -31,9 +31,9 @@ def to_build(state: dict, campaign: Campaign) -> BuildFile:
         "questRewards": campaign.mods(state["quests"]), "conditions": state["conditions"]})
 
 
-# --- équipement -----------------------------------------------------------
+# --- gear -----------------------------------------------------------------
 def equip(state: dict, slot: str, raw: str | None) -> None:
-    """Met un objet (texte complet) dans un emplacement, ou le vide."""
+    """Puts an item (full text) in a slot, or empties the slot."""
     if slot not in SLOTS:
         raise ValueError("This slot does not exist.")
     slots = state["build"]["inventory_slots"]
@@ -43,7 +43,7 @@ def equip(state: dict, slot: str, raw: str | None) -> None:
         slots.append({"inventory_id": inventory, "slot_x": x, "slot_y": 0, "raw": raw})
 
 
-# --- passifs --------------------------------------------------------------
+# --- passives -------------------------------------------------------------
 def allocate(state: dict, tree: TreeIndex, nodes: list[str], attribute: str = "Intelligence") -> None:
     have = {p["id"] for p in state["build"]["passives"]}
     for id in nodes:
@@ -74,16 +74,16 @@ def set_attribute(state: dict, node: str, attribute: str) -> None:
 
 
 def points(state: dict, campaign: Campaign) -> dict:
-    """Points de passifs gagnés et dépensés (ascendance à part)."""
+    """Passive points earned and spent (ascendancy not included)."""
     ascendancy = sum(p["id"].startswith("Ascendancy") for p in state["build"]["passives"])
     spent = len(state["build"]["passives"]) - ascendancy
     earned = state["level"] - 1 + campaign.points(state["quests"])
     return {"spent": spent, "earned": earned, "free": earned - spent, "ascendancy": ascendancy}
 
 
-# --- suivi du journal -----------------------------------------------------
+# --- following the log ----------------------------------------------------
 def connected(have: set[int], wanted: list[int], links: dict[int, set[int]]) -> list[int]:
-    """Passifs de `wanted` reliés à l'arbre du personnage. Les autres viennent d'un autre personnage."""
+    """Passives of `wanted` connected to the character's tree. The others come from another character."""
     have, left, found = set(have), list(wanted), []
     while ready := [n for n in left if links.get(n, set()) & have]:
         found += ready

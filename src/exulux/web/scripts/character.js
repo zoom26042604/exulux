@@ -1,4 +1,4 @@
-// « Character » : la fiche complète, et de quoi la corriger.
+// "Character": the full sheet, and how to correct it.
 const gemEditor = {
   open: false,
   field: (name, support) => `<input list="${support ? "supports" : "gems"}-names" value="${esc(name)}" aria-label="${support ? "Support gem" : "Skill gem"}" placeholder="${support ? "Support" : "Skill gem"}"${support ? " data-support" : " data-skill"}>`,
@@ -11,7 +11,7 @@ const gemEditor = {
     supports: [...li.querySelectorAll("[data-support]")].map(i => i.value.trim()).filter(Boolean) })).filter(s => s.name),
 };
 
-// Valeurs d'un objet porté. Les modificateurs d'un unique sont fixes : seuls les nombres qui varient se changent.
+// Values of a worn item. The modifiers of a unique are fixed: only the numbers that vary can be changed.
 const rollEditor = {
   open: false,
   html() {
@@ -41,7 +41,7 @@ actions["edit-rolls"] = open => { rollEditor.open = open; runeEditor.open = fals
 actions.reroll = async (_, form) => {
   const values = {};
   for (const i of form.querySelectorAll("[data-line]")) (values[i.dataset.line] ??= [])[+i.dataset.n] = +i.value;
-  // Les nombres fixes d'une ligne sont renvoyés tels quels
+  // Fixed numbers of a line are sent back as they are
   const mods = equipment.find(equipment.chosen).mods;
   for (const [line, v] of Object.entries(values)) mods[line - 1].rolls.forEach((r, n) => { v[n] ??= r.value; });
   rollEditor.open = false;

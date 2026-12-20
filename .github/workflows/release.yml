@@ -1,4 +1,4 @@
-# Une fusion dans main avec un nouveau numéro de version fabrique l'installateur et publie la version.
+# A merge into main with a new version number builds the installer and publishes the version.
 name: Version
 on:
   push:
@@ -26,7 +26,7 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "new=$new" >> "$GITHUB_OUTPUT"
 
-  # Sans cache, et sans droit d'écriture : ce travail exécute des outils téléchargés
+  # No cache and no write access: this job runs downloaded tools
   build:
     needs: check
     if: needs.check.outputs.new == 'true'

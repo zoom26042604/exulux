@@ -1,7 +1,7 @@
-"""Images des objets et des gemmes, que PoB n'a pas : elles viennent de RePoE, un export public des données du jeu.
+"""Pictures of items and gems, which PoB does not have: they come from RePoE, a public export of the game data.
 
-Les deux index et les seules images utilisées sont gardés dans vendor/repoe/. Sans réseau, la page s'affiche
-quand même, avec les pictogrammes de PoB.
+Both indexes and only the pictures used are kept in vendor/repoe/. Without network, the page still
+shows, with PoB's own icons.
 """
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from ..paths import DATA, FROZEN, VENDOR
 URL = "https://repoe-fork.github.io/poe2/"
 CACHE = (DATA if FROZEN else VENDOR) / "repoe"
 INDEXES = ("base_items.min.json", "uniques.min.json")
-RETRY = 24 * 3600  # un nom absent peut venir d'un patch récent : on relit les index, au plus une fois par jour
+RETRY = 24 * 3600  # a missing name may come from a recent patch: read the indexes again, once a day at most
 
 
 def download(path: str) -> bytes:
@@ -27,7 +27,7 @@ def download(path: str) -> bytes:
 
 
 class GameArt:
-    """Copie dans `out` l'image demandée et renvoie son nom de fichier, ou None si elle est introuvable."""
+    """Copies the requested picture to `out` and returns its file name, or None if it cannot be found."""
 
     def __init__(self, out: Path, cache: Path = CACHE):
         self.out, self.cache, self.offline = out, cache, False
@@ -42,8 +42,8 @@ class GameArt:
                 file.parent.mkdir(parents=True, exist_ok=True)
                 file.write_bytes(data)
             except OSError as e:
-                self.offline = getattr(e, "code", None) != 404  # une image absente n'est pas une panne
-                print(f"Image du jeu indisponible ({name}) : {e}")
+                self.offline = getattr(e, "code", None) != 404  # a missing picture is not an outage
+                print(f"Game picture unavailable ({name}): {e}")
         return file if file.exists() else None
 
     def _load(self, refresh: bool = False) -> None:
@@ -61,7 +61,7 @@ class GameArt:
                     self.files.setdefault(("unique", item["name"]), item["visual_identity"]["dds_file"])
 
     def get(self, kind: str, name: str) -> str | None:
-        """`kind` : base, unique, gem ou support."""
+        """`kind`: base, unique, gem or support."""
         if self.files is None:
             self._load()
         if (kind, name) not in self.files:

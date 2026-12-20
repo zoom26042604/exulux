@@ -36,8 +36,7 @@ item pictures, from [RePoE](https://repoe-fork.github.io/poe2/), and once a day 
 
 ## Work on it
 
-You need [uv](https://docs.astral.sh/uv/) and git. See [CONTRIBUTING.md](CONTRIBUTING.md) for branches, versions and code layout (in French, like the
-comments in the code).
+You need [uv](https://docs.astral.sh/uv/) and git. See [CONTRIBUTING.md](CONTRIBUTING.md) for branches, versions and code layout.
 
 ```bash
 uv sync

@@ -1,7 +1,7 @@
-// Cadre de l'application : entête du personnage, navigation, et distribution des actions.
+// Application frame: character header, navigation, and dispatch of actions.
 const TABS = [["now", "Now"], ["gear", "Gear"], ["character", "Character"], ["campaign", "Campaign"], ["builds", "Builds"], ["guide", "Guide"], ["settings", "Settings"]];
 const newVersion = () => app.release ? `<a class="link" href="${esc(app.release.url)}" target="_blank" rel="noopener">Exulux ${esc(app.release.version)} is out</a>` : "";
-// Vrai pour les pages affichées sans entête de personnage
+// True for pages shown without a character header
 const alone = () => app.view === "characters" || !app.me;
 
 function frame() {
@@ -21,7 +21,7 @@ function frame() {
     <main id="main" tabindex="-1">${views[app.view].html()}</main>`;
 }
 
-// `keep` : même page, donc on garde le défilement, le bouton actif et la position dans l'arbre
+// `keep`: same page, so we keep the scroll, the active button and the position in the tree
 function draw(keep) {
   const focus = document.activeElement?.dataset, y = scrollY;
   details.hide(true);

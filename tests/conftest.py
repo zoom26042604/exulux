@@ -12,15 +12,15 @@ def engine():
 
 @pytest.fixture(scope="session")
 def tree():
-    # Version fixe : les builds de tests/fixtures ne suivent pas les leagues.
+    # Fixed version: the builds of tests/fixtures do not follow the leagues.
     return TreeIndex("1_0")
 
 
 @pytest.fixture(scope="session", autouse=True)
 def no_network(tmp_path_factory):
-    """Aucun test ne télécharge : les images d'objets manquent, et la page doit s'en passer."""
+    """No test downloads anything: item pictures are missing, and the page must do without them."""
     def refuse(path):
-        raise OSError("réseau coupé pendant les tests")
+        raise OSError("network is off during tests")
 
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr("exulux.sheet.art.download", refuse)

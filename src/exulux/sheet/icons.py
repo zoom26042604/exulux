@@ -1,4 +1,4 @@
-"""Extraction des icônes du jeu fournies par PoB (tableaux de textures DDS compressés en zstd)."""
+"""Extracts the game icons provided by PoB (DDS texture arrays compressed with zstd)."""
 from __future__ import annotations
 
 import hashlib
@@ -10,8 +10,8 @@ from pathlib import Path
 import zstandard
 from PIL import Image
 
-HEADER = 148  # en-tête DDS (128 octets) + extension DX10 (20 octets)
-_BLOCK_BYTES = {71: 8, 72: 8, 98: 16, 99: 16}  # BC1 et BC7 : octets par bloc de 4x4 pixels
+HEADER = 148  # DDS header (128 bytes) + DX10 extension (20 bytes)
+_BLOCK_BYTES = {71: 8, 72: 8, 98: 16, 99: 16}  # BC1 and BC7: bytes per block of 4x4 pixels
 
 
 @lru_cache(maxsize=16)
@@ -25,31 +25,31 @@ def _level_size(fmt: int, w: int, h: int) -> int:
         return max(1, (w + 3) // 4) * max(1, (h + 3) // 4) * _BLOCK_BYTES[fmt]
     if fmt in (28, 29):  # RGBA 8 bits
         return w * h * 4
-    raise ValueError(f"Format DXGI non géré : {fmt}")
+    raise ValueError(f"DXGI format not supported: {fmt}")
 
 
 def layer(path: Path, index: int) -> Image.Image:
-    """Image n° `index` (à partir de 1, comme dans PoB) d'un tableau de textures."""
+    """Picture number `index` (from 1, as in PoB) of a texture array."""
     d = _read(path)
     h, w = struct.unpack_from("<II", d, 12)
     mips = max(1, struct.unpack_from("<I", d, 28)[0])
     fmt, count = struct.unpack_from("<I", d, 128)[0], struct.unpack_from("<I", d, 140)[0]
     if not 1 <= index <= count:
-        raise IndexError(f"{path.name} : image {index} hors de 1..{count}")
+        raise IndexError(f"{path.name}: picture {index} is out of 1..{count}")
     stride = sum(_level_size(fmt, max(1, w >> m), max(1, h >> m)) for m in range(mips))
     first = _level_size(fmt, w, h)
     if fmt in (28, 29):
         start = HEADER + (index - 1) * stride
         return Image.frombytes("RGBA", (w, h), d[start:start + first])
     head = bytearray(d[:HEADER])
-    struct.pack_into("<I", head, 28, 1)  # un seul niveau de détail
-    struct.pack_into("<I", head, 140, 1)  # une seule image
+    struct.pack_into("<I", head, 28, 1)  # a single mipmap level
+    struct.pack_into("<I", head, 140, 1)  # a single picture
     start = HEADER + (index - 1) * stride
     return Image.open(io.BytesIO(bytes(head) + d[start:start + first])).convert("RGBA")
 
 
 class IconStore:
-    """Écrit chaque icône demandée une seule fois et renvoie son nom de fichier."""
+    """Writes each requested icon once and returns its file name."""
 
     def __init__(self, out: Path, sources: dict[str, tuple[Path, int | list[int]]]):
         self.out, self.sources = out, sources
@@ -57,7 +57,7 @@ class IconStore:
         out.mkdir(parents=True, exist_ok=True)
 
     def image(self, name: str) -> Image.Image | None:
-        """Image d'origine. Une source est un n° d'image, ou [x, y, largeur, hauteur, n°]."""
+        """Original picture. A source is a picture number, or [x, y, width, height, number]."""
         if name not in self.sources:
             return None
         path, where = self.sources[name]
@@ -70,7 +70,7 @@ class IconStore:
         if not icon or icon not in self.sources:
             return None
         if icon not in self.names:
-            name = hashlib.md5(icon.encode()).hexdigest()[:12] + ".webp"  # stable : le navigateur peut le garder
+            name = hashlib.md5(icon.encode()).hexdigest()[:12] + ".webp"  # stable: the browser can keep it
             if not (self.out / name).exists():
                 self.image(icon).save(self.out / name, quality=88)
             self.names[icon] = name

@@ -1,4 +1,4 @@
-/* Une ligne par compétence : la gemme, puis ses supports */
+/* One line per skill: the gem, then its supports */
 @layer components {
   .skills { display: grid; gap: var(--gap-3); }
   .skill { display: grid; grid-template-columns: 24rem minmax(0, 1fr); gap: var(--gap-1) var(--gap-4); align-items: start; }

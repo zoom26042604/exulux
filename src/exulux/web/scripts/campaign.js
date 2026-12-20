@@ -1,4 +1,4 @@
-// « Campaign » : récompenses permanentes, à cocher une fois obtenues.
+// "Campaign": permanent rewards, to tick once taken.
 const reward = r => {
   const got = app.me.quests[r.id], where = `${r.area}${r.turnIn ? `, handed in at ${r.turnIn}` : ""}`;
   const note = r.unconfirmed ? "<small>Not confirmed by a second source</small>" : "";

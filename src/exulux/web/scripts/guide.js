@@ -1,4 +1,4 @@
-// « Guide » : se servir d'Exulux seul, du premier personnage au premier build.
+// "Guide": using Exulux on your own, from the first character to the first build.
 const GUIDE = [
   ["Start", `<ol><li>Create your character with the same name as in game, on the <a href="#characters">characters page</a>. If you already have it in Path of Building, start from its code.</li>
     <li>Give it your items: hover an item in game, press Ctrl+C, and paste it on the <a href="#gear">Gear page</a>. Then choose “Wear it”.</li>

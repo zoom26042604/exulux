@@ -1,4 +1,4 @@
-// « Now » : quoi faire maintenant. Passifs, gemmes, équipement, et ce que le jeu vient d'annoncer.
+// "Now": what to do now. Passives, gems, gear, and what the game has just announced.
 const rewardGain = r => r.points ? `${plural(r.points, "passive point")}` : (r.mods ?? []).join(", ") || r.options.map(o => o.join(" and ")).join(", or ");
 
 const live = {
@@ -26,7 +26,7 @@ const live = {
       <p class="row">${act("news", names || attributes.length || c.level || c.points.length ? "Update my character" : "Update", true)}${act("news", "Not this character", false, "link")}</p></form>`;
   },
 
-  // Ne redessine que si quelque chose a changé, pour ne pas fermer un choix en cours
+  // Redraws only if something changed, so as not to close a choice in progress
   async update() {
     if (!app.me || app.me.plan || document.hidden) return;
     try {
@@ -35,7 +35,7 @@ const live = {
       app.live = now;
       if ($("live")) $("live").innerHTML = this.html();
       $("zone").textContent = now.scene ? `In ${now.scene}` : "";
-    } catch { /* le prochain essai dira si le serveur est arrêté */ }
+    } catch { /* the next try will tell if the server has stopped */ }
   },
 };
 
@@ -88,7 +88,7 @@ views.now = {
     $("live").innerHTML = live.html();
     const a = await fill("next", "advice", x => advice.passives(x));
     if (!a || !$("gems")) return;
-    // Les conseils contiennent des gemmes que le personnage n'a pas : on ajoute leurs fiches
+    // Advice contains gems the character does not have: add their details
     for (const g of a.gems) Object.assign(B.gems, g.cards);
     $("gems").innerHTML = advice.gems(a);
     if (a.progress && $("progress")) $("progress").textContent += ` You have ${a.progress.have} of its ${a.progress.all} passives.`;

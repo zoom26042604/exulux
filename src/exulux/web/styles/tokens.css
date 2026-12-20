@@ -1,11 +1,11 @@
-/* Toutes les valeurs partagées. Le fond est neutre : la couleur ne sert qu'à dire quelque chose (rareté, tier, attribut, élément). */
+/* All shared values. The ground is neutral: colour is only used to say something (rarity, tier, attribute, element). */
 @layer tokens, base, components;
 
 /* A font by Jos Buivenga (exljbris) -> www.exljbris.com */
 @font-face { font-family: Fontin; src: url(/assets/fonts/fontin-regular.ttf); font-weight: 400; font-display: swap; }
 @font-face { font-family: Fontin; src: url(/assets/fonts/fontin-bold.ttf); font-weight: 700; font-display: swap; }
 @font-face { font-family: "Fontin SmallCaps"; src: url(/assets/fonts/fontin-smallcaps.ttf); font-display: swap; }
-/* Police de secours quand Fontin n'est pas installée (voir README) */
+/* Fallback font when Fontin is not installed (see README) */
 @font-face { font-family: "Alegreya Sans"; src: url(/assets/fonts/alegreya-sans-400.woff2) format("woff2"); font-weight: 400; font-display: swap; }
 @font-face { font-family: "Alegreya Sans"; src: url(/assets/fonts/alegreya-sans-700.woff2) format("woff2"); font-weight: 700; font-display: swap; }
 
@@ -25,7 +25,7 @@
     --up: oklch(.8 .11 145);
     --down: oklch(.74 .13 35);
     --str: oklch(.74 .13 28); --dex: oklch(.8 .13 140); --int: oklch(.75 .1 250);
-    /* Couleurs du jeu, unique et magique un peu éclaircies pour rester lisibles */
+    /* The game's colours, unique and magic slightly lighter to stay readable */
     --rare: oklch(.9 .13 102); --unique: oklch(.7 .13 50); --magic: oklch(.71 .14 282); --normal: oklch(.83 0 0);
     --fire: oklch(.7 .17 35); --cold: oklch(.77 .1 235); --lightning: oklch(.87 .14 95); --chaos: oklch(.7 .16 335);
 

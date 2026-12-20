@@ -25,7 +25,7 @@ def test_active_league_is_the_one_without_end_date(tmp_path):
 def test_there_must_be_exactly_one_active_league(tmp_path, ends):
     write_league(tmp_path, "1.0", "2026-12-11", ends[0])
     write_league(tmp_path, "1.1", "2027-04-30", ends[1])
-    with pytest.raises(RuntimeError, match="exactement une league"):
+    with pytest.raises(RuntimeError, match="exactly one league"):
         active_league(tmp_path)
 
 
@@ -56,11 +56,11 @@ def test_edit_keeps_the_other_fields(tmp_path):
 
 def test_new_league_needs_the_previous_one_closed(tmp_path):
     write_league(tmp_path, "1.0", "2026-12-11", None)
-    with pytest.raises(RuntimeError, match="encore en cours"):
+    with pytest.raises(RuntimeError, match="still running"):
         create("1.1", "Next", "2027-04-30", "1_1", tmp_path)
     edit(tmp_path / "1.0", end="2027-04-20")
     create("1.1", "Next", "2027-04-30", "1_1", tmp_path)
     x = active_league(tmp_path)
     assert (x.id, x.name, x.tree_version, x.pob_commit, x.game_version) == ("1.1", "Next", "1_1", "abc", "1.1")
-    with pytest.raises(RuntimeError, match="invalide"):
+    with pytest.raises(RuntimeError, match="Invalid league id"):
         create("../x", "Bad", "2027-04-30", "1_1", tmp_path)

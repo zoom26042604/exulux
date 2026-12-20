@@ -1,6 +1,6 @@
-"""Récompenses permanentes de la campagne (leagues/<id>/campaign.json).
+"""Permanent rewards of the campaign (leagues/<id>/campaign.json).
 
-`quests` associe l'identifiant d'une récompense obtenue à `true`, ou au numéro de l'option choisie.
+`quests` maps the id of a reward already taken to `true`, or to the number of the chosen option.
 """
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ class Campaign:
         return cls(json.loads(file.read_text(encoding="utf-8"))["rewards"] if file.exists() else [])
 
     def check(self, id: str, value) -> None:
-        """Refuse un choix qui n'existe pas."""
+        """Refuses a choice that does not exist."""
         reward = self.by_id.get(id)
         options = reward and reward.get("options")
         valid = value is False or (type(value) is int and 0 <= value < len(options) if options else value is True)
@@ -28,7 +28,7 @@ class Campaign:
             raise ValueError("This campaign reward or choice does not exist.")
 
     def mods(self, quests: dict) -> list[str]:
-        """Lignes de bonus obtenues."""
+        """Bonus lines already earned."""
         out = []
         for r in self.rewards:
             if (got := quests.get(r["id"])) is not None:
@@ -42,7 +42,7 @@ class Campaign:
         return [r for r in self.rewards if r["id"] not in quests]
 
     def points_from(self, quests: dict, scene: str | None, points: int) -> list[str]:
-        """Récompenses qui peuvent expliquer des points reçus dans cette zone, la plus précise d'abord."""
+        """Rewards that may explain points received in this zone, the most precise first."""
         missing = [r for r in self.missing(quests) if r.get("points") == points]
         return ([r["id"] for r in missing if r["area"] == scene] or [r["id"] for r in missing if r.get("turnIn") == scene]
                 or [r["id"] for r in missing])

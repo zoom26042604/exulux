@@ -1,4 +1,4 @@
-"""Lit dans PoB ce que la fiche affiche : stats, objets, gemmes, arbre."""
+"""Reads from PoB what the sheet shows: stats, items, gems, tree."""
 from __future__ import annotations
 
 import json
@@ -42,7 +42,7 @@ end
 for slotName, slot in pairs(build.itemsTab.slots) do
   local item = build.itemsTab.items[slot.selItemId]
   if item and not slot.nodeId then
-    local fixed = lines(item.runeModLines) -- les runes s'affichent avec les implicites, sans tier
+    local fixed = lines(item.runeModLines) -- runes are shown with the implicits, without a tier
     for _, l in ipairs(lines(item.implicitModLines)) do fixed[#fixed + 1] = l end
     out.items[#out.items + 1] = { slot = slotName, name = item.title or item.name, base = item.baseName,
       rarity = item.rarity, level = item.requirements and item.requirements.level,
@@ -100,12 +100,12 @@ end
 return json.encode({ nodes = out, radii = build.spec.tree.orbitRadii, scale = build.spec.tree.scaleImage or 1 })
 '''
 
-# Avertissements de l'import, traduits pour l'interface (en anglais)
+# Import warnings, reworded for the interface
 _NOTES = [
-    (r"Gemme inconnue de PoB, ignorée : .*/(?:SupportGem|SkillGem)?(.+)", r"Path of Building does not have the gem “\1” yet, so it is left out."),
-    (r"(.+): unique introuvable: (.+)", r"Path of Building does not have \2 yet. The \1 slot is empty in these numbers, so damage is unreliable."),
-    (r"Choix d'attribut absents du fichier, déduits des prérequis : (.+)", r"The build file does not say which attribute each travel node takes. We chose \1 from gem and item requirements."),
-    (r"Prérequis non atteint : (\w+) (\d+)/(\d+)", r"\1 is \2 but the gear and gems need \3. Jewels and runes are not in the file, so the rest has to come from them."),
+    (r"Gem unknown to PoB, ignored: .*/(?:SupportGem|SkillGem)?(.+)", r"Path of Building does not have the gem “\1” yet, so it is left out."),
+    (r"(.+): unique not found: (.+)", r"Path of Building does not have \2 yet. The \1 slot is empty in these numbers, so damage is unreliable."),
+    (r"Attribute choices missing from the file, deduced from the requirements: (.+)", r"The build file does not say which attribute each travel node takes. We chose \1 from gem and item requirements."),
+    (r"Requirement not met: (\w+) (\d+)/(\d+)", r"\1 is \2 but the gear and gems need \3. Jewels and runes are not in the file, so the rest has to come from them."),
 ]
 
 
@@ -117,18 +117,18 @@ def _note(warning: str) -> str:
 
 
 def loaded(eng: PobEngine, b: BuildFile, warnings: list[str]) -> dict:
-    """Données du build qui vient d'être chargé dans PoB."""
+    """Data of the build just loaded into PoB."""
     data = json.loads(eng.run(_STAGE_LUA))
-    data["nodes"].sort(key=lambda n: n["id"])  # Lua ne garantit pas l'ordre
+    data["nodes"].sort(key=lambda n: n["id"])  # Lua does not guarantee the order
     data["items"].sort(key=lambda i: i["slot"])
     data["level"] = eng.info()["level"]
     data["class"], data["ascendancy"] = eng.info()["class"], eng.info()["ascendancy"]
-    if data["ascendancy"] == "None":  # personnage qui n'a pas encore choisi
+    if data["ascendancy"] == "None":  # character that has not chosen yet
         data["ascendancy"] = None
     data["stats"] = {k: round(v, 2) for k, v in eng.stats(STATS).items() if math.isfinite(v)}
     data["notes"] = [_note(w) for w in warnings]
     filled = {i["slot"] for i in data["items"]}
-    for e in b.items:  # uniques inconnus de PoB : affichés quand même, sans leurs mods
+    for e in b.items:  # uniques PoB does not know: shown anyway, without their mods
         slot = SLOT_MAP.get((e["inventory_id"], e.get("slot_x", 0)))
         if e.get("unique_name") and slot and slot not in filled:
             data["items"].append({"slot": slot, "name": e["unique_name"], "base": "", "rarity": "UNIQUE",
@@ -142,7 +142,7 @@ def gem(eng: PobEngine, name: str) -> dict | None:
 
 
 def _edge(a: dict, b: dict, orbit: int, radii: list[float], scale: float) -> list[float]:
-    """Tracé d'un lien : [x1,y1,x2,y2] ou arc [cx,cy,rayon,angle1,angle2] (cf. PassiveTree:BuildConnector)."""
+    """Shape of a link: [x1,y1,x2,y2] or arc [cx,cy,radius,angle1,angle2] (see PassiveTree:BuildConnector)."""
     if orbit and abs(orbit) < len(radii):
         r = radii[abs(orbit)] * scale
         dx, dy = b["x"] - a["x"], b["y"] - a["y"]
@@ -163,7 +163,7 @@ def _edge(a: dict, b: dict, orbit: int, radii: list[float], scale: float) -> lis
 
 
 def passive_tree(eng: PobEngine) -> dict:
-    """Géométrie de tout l'arbre, commune à tous les builds."""
+    """Geometry of the whole tree, shared by all builds."""
     raw = json.loads(eng.run(_TREE_LUA))
     nodes = {n["id"]: n for n in raw["nodes"]}
     edges, seen = [], set()
@@ -184,7 +184,7 @@ def passive_tree(eng: PobEngine) -> dict:
 
 
 def icon_sources(tree: TreeIndex) -> dict[str, tuple[Path, int | list[int]]]:
-    """Nom d'image -> (fichier de textures, position) : passifs, gemmes, cadres et illustrations."""
+    """Picture name -> (texture file, position): passives, gems, frames and artwork."""
     folder = POB_SRC / "TreeData" / tree.version
     coords = json.loads((folder / "tree.json").read_text(encoding="utf-8"))["ddsCoords"]
     sources = {}

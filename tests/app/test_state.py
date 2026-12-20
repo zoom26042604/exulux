@@ -1,4 +1,4 @@
-"""Parties de l'application qui n'ont pas besoin de PoB : stockage, campagne, journal du jeu."""
+"""Parts of the application that do not need PoB: storage, campaign, game log."""
 
 import pytest
 
@@ -87,7 +87,7 @@ def test_log_resumes_where_it_stopped(tmp_path):
     found = game_log.read(file, end)
     assert found.levels == {"Ada": 3} and found.end < file.stat().st_size
     assert game_log.read(file, 0, stop=end).levels == {"Ada": 2}
-    file.write_bytes(line(": Ada (Oracle) is now level 4").encode())  # journal recréé par le jeu
+    file.write_bytes(line(": Ada (Oracle) is now level 4").encode())  # log created again by the game
     assert game_log.read(file, 10_000).levels == {"Ada": 4}
 
 

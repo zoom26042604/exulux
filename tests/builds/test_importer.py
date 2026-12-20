@@ -1,4 +1,4 @@
-"""Fidélité de l'import `.build` : ce que PoB reçoit doit correspondre au build décrit."""
+"""Accuracy of the `.build` import: what PoB receives must match the build described."""
 import json
 
 import pytest
@@ -15,13 +15,13 @@ def test_buildfile_maps_to_known_tree_nodes(tree):
     xml, warnings = to_pob_xml(BuildFile.load(LATE), tree)
     assert 'className="Druid"' in xml and 'ascendClassName="Oracle"' in xml
     assert f'treeVersion="{tree.version}"' in xml
-    assert not [w for w in warnings if "passif" in w]
+    assert not [w for w in warnings if "passive" in w]
 
 
 def test_trailing_attribute_list_is_not_allocated():
-    # Mobalytics ajoute en fin de fichier des nœuds d'attribut hors de l'arbre alloué.
+    # Mobalytics adds attribute nodes outside the allocated tree at the end of the file.
     b = BuildFile.load(LATE)
-    assert len(b.passives) == 111  # 103 passifs + 8 d'ascendance
+    assert len(b.passives) == 111  # 103 passives + 8 of the ascendancy
     assert "dexterity46" not in b.passives and "strength8" in b.passives
 
 
@@ -38,14 +38,14 @@ def test_unspecified_attributes_go_to_requirements(engine, tree):
     warnings = load_into_engine(engine, BuildFile.load(LATE), tree)
     s = engine.stats()
     for a in ("Str", "Dex", "Int"):
-        # Un prérequis hors d'atteinte (joyaux et runes absents du .build) doit être signalé.
-        assert s[a] >= s.get(f"Req{a}", 0) or any(f"non atteint : {a} " in w for w in warnings)
+        # A requirement out of reach (jewels and runes missing from the .build) must be reported.
+        assert s[a] >= s.get(f"Req{a}", 0) or any(f"not met: {a} " in w for w in warnings)
     assert s["Str"] >= s["ReqStr"] and s["Dex"] >= s.get("ReqDex", 0)
-    assert any("Choix d'attribut" in w for w in warnings)
+    assert any("Attribute choices" in w for w in warnings)
 
 
 def edited_build(tmp_path, **by_passive) -> BuildFile:
-    """Build de référence avec des champs ajoutés sur certains passifs."""
+    """Reference build with fields added to some passives."""
     d = json.loads(LATE.read_text(encoding="utf-8"))
     for p in d["passives"]:
         p.update(by_passive.get(p["id"], {}))
@@ -82,7 +82,7 @@ def test_campaign_context_follows_level(engine, tree):
 def test_gem_text():
     assert parse_gem_text("Level 12, 15% Quality") == (12, 15)
     assert parse_gem_text("Level 7") == (7, 0)
-    assert parse_gem_text("note libre") == (None, 0)
+    assert parse_gem_text("free note") == (None, 0)
 
 
 def test_unknown_gem_is_reported(engine, tree):
@@ -99,7 +99,7 @@ def test_real_character_uses_its_own_level_and_rewards(engine, tree, tmp_path):
     (tmp_path / "me.character.json").write_text(json.dumps(character), encoding="utf-8")
     load_into_engine(engine, BuildFile.load(f), tree)
     assert engine.info()["level"] == 59
-    assert engine.stats(["Spirit"])["Spirit"] == guessed["Spirit"] - 60 + 7  # les récompenses devinées sont retirées
+    assert engine.stats(["Spirit"])["Spirit"] == guessed["Spirit"] - 60 + 7  # the guessed rewards are removed
 
 
 def test_unique_unknown_to_pob_is_read_from_its_text(engine, tree, tmp_path):
@@ -109,7 +109,7 @@ def test_unique_unknown_to_pob_is_read_from_its_text(engine, tree, tmp_path):
     f = tmp_path / "u.build"
     f.write_text(json.dumps(d), encoding="utf-8")
     warnings = load_into_engine(engine, BuildFile.load(f), tree)
-    assert not [w for w in warnings if "introuvable" in w]
+    assert not [w for w in warnings if "not found" in w]
     item = engine.run("local i = build.itemsTab.items[build.itemsTab.slots.Helmet.selItemId] "
                       "return i.title .. '|' .. i.rarity .. '|' .. i.armourData.Armour")
-    assert item == "Imaginary Crown|UNIQUE|146"  # (97 + 28) x 1,17, comme en jeu : qualité laissée à 0
+    assert item == "Imaginary Crown|UNIQUE|146"  # (97 + 28) x 1.17, as in the game: quality left at 0

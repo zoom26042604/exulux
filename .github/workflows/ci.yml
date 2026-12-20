@@ -1,4 +1,4 @@
-# Vérifie chaque proposition de changement. Windows, comme le programme.
+# Checks every proposed change. Windows, like the program.
 name: Tests
 on:
   push:

@@ -1,4 +1,4 @@
-// Fiche d'un objet, d'une gemme ou d'un passif. La souris l'ouvre au survol ; un clic, un appui ou Entrée la fixe.
+// Details of an item, gem or passive. The mouse opens them on hover; a click, a tap or Enter pins them.
 const details = (() => {
   const box = document.createElement("aside");
   box.id = "details"; box.hidden = true; box.setAttribute("aria-live", "polite");
@@ -35,7 +35,7 @@ const details = (() => {
   function pin(el, html, x, y) { hide(true); pinned = el; el.setAttribute?.("aria-expanded", "true"); place(html, x, y); }
 
   const SOURCE = "[data-gem],[data-slot],[data-node]";
-  // Sur grand écran, l'objet s'affiche à côté de l'inventaire (equipment.js), pas dans une bulle
+  // On a large screen, the item shows next to the inventory (equipment.js), not in a tooltip
   const source = e => { const el = e.target.closest?.(SOURCE); return el?.dataset.slot && equipment.hasPanel() ? null : el; };
   document.addEventListener("pointerover", e => {
     const el = source(e);

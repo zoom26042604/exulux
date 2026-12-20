@@ -1,4 +1,4 @@
-// « Settings » : réglages du personnage, import et suivi du jeu.
+// "Settings": character settings, import and following the game.
 const FOCUS = [["damage", "Damage first"], ["balanced", "Both equally"], ["survival", "Survival first"]];
 const radios = (name, list, chosen) => list.map(([v, label]) => `<label><input type="radio" name="${name}" value="${esc(v)}"${v === chosen ? " checked" : ""}>${esc(label)}</label>`).join("");
 
