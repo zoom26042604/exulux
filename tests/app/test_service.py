@@ -53,6 +53,20 @@ def id(app, goal):
     return app.create("Ada", "Druid", guide={"plan": goal})
 
 
+def test_every_class_can_take_its_first_passives(app):
+    """Two classes can share one start of the tree."""
+    for name in app.tree.class_int_id:
+        new = app.create(name, name)
+        state = app.store.state(new)
+        first = {n for start in app._starts_of(state) for n in app.links[start]
+                 if n in app.sid and n not in app.starts and not app.sid[n].startswith("Ascendancy")}
+        assert first, name
+        app.take(new, [app.sid[min(first)]])
+        app.refund(new, min(first))
+        assert not app._taken(app.store.state(new))
+        app.delete(new)
+
+
 def test_new_character_gets_a_route_it_can_take(app, id):
     me = app.character(id)
     assert me["stage"]["class"] == "Druid" and not me["stage"]["ascendancy"] and me["points"]["earned"] == 0

@@ -336,14 +336,20 @@ end
 -- Links between passives, and starting passives with the name of their class or ascendancy
 function A.tree()
   local links, starts = {}, {}
+  local function start(id, name) -- two classes can share one start
+    if not id then return end
+    id = tostring(id)
+    starts[id] = starts[id] or arr()
+    table.insert(starts[id], name)
+  end
   for id, n in pairs(build.spec.nodes) do
     local l = arr()
     for _, m in ipairs(n.linked or {}) do l[#l + 1] = m.id end
     links[tostring(id)] = l
   end
   for index, class in pairs(build.spec.tree.classes) do
-    if class.startNodeId then starts[tostring(class.startNodeId)] = class.name end
-    for _, a in pairs(class.classes or {}) do if a.startNodeId then starts[tostring(a.startNodeId)] = a.id or a.name end end
+    start(class.startNodeId, class.name)
+    for _, a in pairs(class.classes or {}) do start(a.startNodeId, a.id or a.name) end
   end
   return json.encode({ links = links, starts = starts })
 end
@@ -491,10 +497,10 @@ class Advisor:
     def export(self) -> dict:
         return self._call("export")
 
-    def links(self) -> tuple[dict[int, set[int]], dict[int, str]]:
+    def links(self) -> tuple[dict[int, set[int]], dict[int, set[str]]]:
         """Neighbours of each passive, and starts of the tree (class or ascendancy)."""
         t = self._call("tree")
-        return {int(k): set(v) for k, v in t["links"].items()}, {int(k): v for k, v in t["starts"].items()}
+        return {int(k): set(v) for k, v in t["links"].items()}, {int(k): set(v) for k, v in t["starts"].items()}
 
     def gems(self) -> list[dict]:
         return self._call("gems")

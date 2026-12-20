@@ -2,6 +2,10 @@
 
 Versions follow [SemVer](https://semver.org): something new raises the middle number, a fix or new game data raises the last one. They do not follow the versions of the game.
 
+## 1.1.1 (2026-12-20)
+
+- Duelist, Shadow, Witch and Ranger characters can take passives again, and refunding one no longer removes the rest of their tree.
+
 ## 1.1.0 (2026-12-20)
 
 - Every passive of the tree shows its icon and frame, dimmed until you take it, as in the game.

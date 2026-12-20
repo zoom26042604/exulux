@@ -846,7 +846,7 @@ class App:
         """Starts of the tree for the class and ascendancy. Without an ascendancy, all those of the class are possible."""
         chosen = self.tree.ascendancies.get(state["build"]["ascendancy"], (None, None))[1]
         own = [a for c, a in self.tree.ascendancies.values() if c == state["class"] and chosen in (None, a)]
-        return {n for n, name in self.starts.items() if name == state["class"] or name in own}
+        return {n for n, names in self.starts.items() if names & {state["class"], *own}}
 
     def _changes(self, id: int, state: dict, log: Path, stop: int | None = None) -> dict | None:
         found = game_log.read(log, self.store.get(f"log:{id}", log.stat().st_size), stop)
