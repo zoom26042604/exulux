@@ -320,8 +320,10 @@ class App:
             needs = {k: [own.get(k) or 0, own.get(f"Req{k}") or 0] for k in ("Str", "Dex", "Int")}
             add_pictures(data, self.icons, self.pictures)
             names = {g["name"] for s in data["skills"] for g in s}
-            return {"needs": needs, "name": plan["name"], "act": act, "level": state["level"], "penalty": state["penalty"], "stage": data, "skills": self._skill_names(state),
-                    "limits": limits,
+            return {"needs": needs, "name": plan["name"], "act": act, "level": state["level"], "penalty": state["penalty"], "stage": data,
+                    "skills": [n | {"from": self._used_from(s), "key": "Persistent" not in (self.gem_bank.get(("skill", n["name"]), {}).get("tags") or "")}
+                               for s, n in zip(state["build"]["skills"], self._skill_names(state))],
+                    "limits": limits, "keys": self.campaign.allows("skillBar", 1) if self.campaign.drops.get("skillBar") else None,
                     "gems": gem_cards(self.engine, names, self.icons, self.pictures)}
         return self._remember(plan, f"goal {act}", compute)
 

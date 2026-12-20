@@ -84,7 +84,7 @@ const goal = {
     const have = new Map(app.me.skills.map(s => [s.name, s]));
     return g.skills.map(s => {
       const mine = have.get(s.name), missing = s.supports.filter(x => !mine?.supports.includes(x));
-      const note = app.me.plan ? "" : !mine ? "<small class=\"down\">to get</small>" : missing.length ? `<small class="down">${plural(missing.length, "support")} to add</small>` : "<small class=\"up\">ready</small>";
+      const note = (s.from > 1 ? `<small>from level ${s.from}${s.key ? "" : ", no key needed"}</small>` : s.key ? "" : "<small>no key needed</small>") + (app.me.plan ? "" : !mine ? "<small class=\"down\">to get</small>" : missing.length ? `<small class="down">${plural(missing.length, "support")} to add</small>` : "<small class=\"up\">ready</small>");
       return `<li><button data-gem="${esc(s.name)}">${gemPicture(s.name)}<span><b>${esc(s.name)}</b>${note}</span></button>
         ${s.supports.length ? `<p class="with">${s.supports.map(x => `<button data-gem="${esc(x)}" aria-label="${esc(x)}"${!app.me.plan && missing.includes(x) ? " class=\"missing\"" : ""}>${gemPicture(x)}</button>`).join("")}</p>` : ""}</li>`;
     }).join("");
@@ -96,6 +96,11 @@ const goal = {
     const orb = this.ORBS[l.sockets], at = app.over.drops.supportSockets?.find(([, n]) => n === l.sockets)?.[0];
     return `<p class="wide">Supports go up to level ${l.tier} in this act. ${orb ? `${l.others < l.sockets ? "Your main skill" : "Each skill"} can have ${l.sockets} of them with a ${orb} Jeweller's Orb, which drops from level ${at} areas. ${l.others < l.sockets ? `Count on ${l.others} for the others.` : ""}`
       : `Every skill has ${l.sockets} support sockets, and nothing adds a third one yet.`}</p>`;
+  },
+  // Skills you press need a key of the skill bar. Persistent ones are switched on in the skill panel
+  keys(g) {
+    const n = g.skills.filter(s => s.key).length;
+    return g.keys && n > g.keys ? `<p class="down">${n} skills to press, for ${g.keys} keys: keep the first ${g.keys} on your bar.</p>` : "";
   },
   lacks(g) {
     const list = [["Str", "Strength"], ["Dex", "Dexterity"], ["Int", "Intelligence"]].map(([k, n]) => [n, (g.needs[k]?.[1] ?? 0) - (g.needs[k]?.[0] ?? 0)]).filter(([, n]) => n > 0);
@@ -112,7 +117,7 @@ const goal = {
       const g = await this.load();
       if (!g || !$("goal-gems")) return;
       const same = JSON.stringify(g.skills.map(s => [s.name, s.supports])) === JSON.stringify(app.me.skills.map(s => [s.name, s.supports]));
-      box.innerHTML = `${head()}${this.limits(g.limits)}${this.lacks(g)}<ul class="road-gems goal-gems">${this.gemRows(g)}</ul>${app.me.plan || same ? "" : `<p class="row">${act("goal-gems", "I have all of these")}<small>This replaces the gems of your character.</small></p>`}`;
+      box.innerHTML = `${head()}${this.limits(g.limits)}${this.keys(g)}${this.lacks(g)}<ul class="road-gems goal-gems">${this.gemRows(g)}</ul>${app.me.plan || same ? "" : `<p class="row">${act("goal-gems", "I have all of these")}<small>This replaces the gems of your character.</small></p>`}`;
     } catch (e) { box.innerHTML = `${head()}<p class="down">${esc(e.message)}</p>`; }
   },
 };

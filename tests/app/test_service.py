@@ -404,6 +404,9 @@ def test_each_act_only_asks_for_what_can_drop_by_then(tmp_path):
         assert len(acts[2]["Snipe"]) == 2  # the main skill gets the first orb
         assert len(acts[4]["Ice Shot"]) == 4 and acts[4]["Snipe"][-1] == "Window of Opportunity I"
         assert acts[5]["Snipe"][-1] == "Window of Opportunity II"
+        skills = {s["name"]: s for s in app.goal(plan, 2)["skills"]}
+        assert skills["Ice Shot"]["from"] >= 14 and skills["Ice Shot"]["key"] and not skills["Herald of Ice"]["key"]
+        assert app.goal(plan, 2)["keys"] == 7
         offered = {s["name"] for s in app.supports(plan, app.character(plan)["skills"], 0)}
         assert "Rapid Attacks I" in offered or "Heavy Projectiles I" in offered
         assert not offered & {"Poison I", "Bleed I", "Pin II"}  # retired in 1.0
