@@ -38,7 +38,7 @@ def to_build(state: dict, campaign: Campaign) -> BuildFile:
     return BuildFile.from_dict(state["build"], {
         "level": state["level"], "class": state["class"], "resistancePenalty": state["penalty"],
         "questRewards": campaign.mods(state["quests"]), "conditions": state["conditions"],
-        "enemy": state.get("enemy", ENEMY)})
+        "enemy": state.get("enemy", ENEMY), "gemCap": state.get("gemCap")})
 
 
 # --- gear -----------------------------------------------------------------

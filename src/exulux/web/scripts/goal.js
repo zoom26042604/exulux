@@ -109,6 +109,12 @@ const goal = {
     return `<p class="wide">Supports go up to level ${l.tier} in this act. ${orb ? `${l.others < l.sockets ? "Your main skill" : "Each skill"} can have ${l.sockets} of them with a ${orb} Jeweller's Orb, which drops from level ${at} areas. ${l.others < l.sockets ? `Count on ${l.others} for the others.` : ""}`
       : `Every skill has ${l.sockets} support sockets, and nothing adds a third one yet.`}</p>`;
   },
+  // How far skill gems go by then, and what quality is worth on the main skill
+  growth(g) {
+    const l = g.gemLevel, q = g.quality, pct = Math.round((q?.gain ?? 0) * 100);
+    return `${l ? `<p class="wide">Skill gems go up to level ${l.level}${g.act ? " in this act" : ""}: an Uncut Skill Gem of level ${l.level} ${l.from ? `drops from level ${l.from} areas` : "comes from maps"}. Use it on your main skill first.</p>` : ""}${
+      q && pct >= 1 ? `<p class="wide">20% quality on ${esc(q.skill)} adds ${pct}% damage. Each Gemcutter's Prism gives it quality.</p>` : ""}`;
+  },
   // Skills you press need a key of the skill bar. Persistent ones are switched on in the skill panel
   keys(g) {
     const n = g.skills.filter(s => s.key).length;
@@ -129,7 +135,7 @@ const goal = {
       const g = await this.load();
       if (!g || !$("goal-gems")) return;
       const same = JSON.stringify(g.skills.map(s => [s.name, s.supports])) === JSON.stringify(app.me.skills.map(s => [s.name, s.supports]));
-      box.innerHTML = `${head()}${this.limits(g.limits)}${this.keys(g)}${this.lacks(g)}<ul class="road-gems goal-gems">${this.gemRows(g)}</ul>${app.me.plan || same ? "" : `<p class="row">${act("goal-gems", "I have all of these")}<small>This replaces the gems of your character.</small></p>`}`;
+      box.innerHTML = `${head()}${this.limits(g.limits)}${this.growth(g)}${this.keys(g)}${this.lacks(g)}<ul class="road-gems goal-gems">${this.gemRows(g)}</ul>${app.me.plan || same ? "" : `<p class="row">${act("goal-gems", "I have all of these")}<small>This replaces the gems of your character.</small></p>`}`;
     } catch (e) { box.innerHTML = `${head()}<p class="down">${esc(e.message)}</p>`; }
   },
 };

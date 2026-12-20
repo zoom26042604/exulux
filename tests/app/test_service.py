@@ -420,6 +420,21 @@ def test_each_act_only_asks_for_what_can_drop_by_then(tmp_path):
         app.close()
 
 
+def test_skill_gems_of_an_act_are_no_higher_than_the_uncut_gems_that_drop(tmp_path):
+    league = active_league()
+    log = tmp_path / "Client.txt"
+    log.write_text("", encoding="utf-8")
+    app = App(tmp_path / "assets", Store(tmp_path / "c.db"), league, log)
+    try:
+        target = app.create("Goal", text=(SAMPLE / "early.build").read_text(encoding="utf-8"), plan=True)
+        first = app.goal(target, 1)
+        cap = app.campaign.allows("skillTier", app.campaign.reach(1))
+        levels = [s[0]["level"] for s in first["stage"]["skills"]]
+        assert levels and max(levels) <= cap and first["gemLevel"]["level"] <= cap
+    finally:
+        app.close()
+
+
 def test_a_league_without_drop_levels_sets_no_limit():
     campaign = Campaign([])
     assert campaign.allows("supportSockets", 1) >= 5 and campaign.found_from("supportTier", 5) == 1

@@ -313,6 +313,30 @@ class App:
         path = lootfilter.write(g["name"], stages, base or None)
         return {"path": str(path), "count": sum(len(s["bases"]) + len(s["runes"]) for s in stages)}
 
+    def _quality_gain(self) -> dict | None:
+        """What 20% quality on the main skill brings, measured by PoB on the build just loaded."""
+        put = self.engine.run('''return function(q)
+          local g = build.skillsTab.socketGroupList[build.mainSocketGroup]
+          for _, gem in ipairs(g and g.gemList or {}) do
+            if gem.gemData and not gem.gemData.grantedEffect.support then
+              local old = gem.quality or 0
+              gem.quality = q
+              build.skillsTab:ProcessSocketGroup(g)
+              return gem.gemData.name, old
+            end
+          end
+        end''')
+        before = self.engine.stats(["CombinedDPS"]).get("CombinedDPS") or 0
+        found = put(20)
+        if not found or not before:
+            return None
+        name, old = found
+        self.engine.recalc()
+        after = self.engine.stats(["CombinedDPS"]).get("CombinedDPS") or 0
+        put(old)
+        self.engine.recalc()
+        return {"skill": name, "from": old, "gain": after / before - 1} if old < 20 else None
+
     @staticmethod
     def _looked_for(g: dict, label: str, low: int, high: int | None) -> dict:
         items = g["stage"]["items"]
@@ -339,13 +363,17 @@ class App:
                       "tier": self.campaign.allows("supportTier", reach)} if act and self.campaign.drops else None
             data = extract.loaded(self.engine, char.to_build(state, self.campaign), self._load(state))
             own = self.engine.stats(["Str", "ReqStr", "Dex", "ReqDex", "Int", "ReqInt"])
+            quality = self._quality_gain()
             found = trade.links(self.engine, self.league.name)
             for i in data["items"]:
                 i["trade"] = found.get(i["slot"])
             needs = {k: [own.get(k) or 0, own.get(f"Req{k}") or 0] for k in ("Str", "Dex", "Int")}
             add_pictures(data, self.icons, self.pictures)
             names = {g["name"] for s in data["skills"] for g in s}
+            gem_level = max((g["level"] or 0 for s in data["skills"] for g in s[:1]), default=0)
             return {"needs": needs, "name": plan["name"], "act": act, "level": state["level"], "penalty": state["penalty"], "stage": data,
+                    "quality": quality, "gemLevel": {"level": gem_level, "from": self.campaign.found_from("skillTier", gem_level)
+                                 if any(v >= gem_level for _, v in self.campaign.drops.get("skillTier", [])) else None} if gem_level else None,
                     "skills": [n | {"from": self._used_from(s), "key": "Persistent" not in (self.gem_bank.get(("skill", n["name"]), {}).get("tags") or "")}
                                for s, n in zip(state["build"]["skills"], self._skill_names(state))],
                     "limits": limits, "keys": self.campaign.allows("skillBar", 1) if self.campaign.drops.get("skillBar") else None,
@@ -367,6 +395,7 @@ class App:
         build["passives"] = [p for p in build["passives"] if p["id"] in taken]
         build["skills"] = [s | {"additional_text": None} for s in self._skills_at(plan, act)]  # the level of a gem follows the character's
         reach = self.campaign.reach(act)
+        state["gemCap"] = self.campaign.allows("skillTier", reach)
         self._load(plan)
         items = []
         for i in self._slots(plan):
