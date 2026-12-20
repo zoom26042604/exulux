@@ -1,5 +1,7 @@
 """The application from end to end, with PoB, a trial league and the web server."""
+import base64
 import dataclasses
+import gzip
 import json
 import re
 import threading
@@ -368,6 +370,10 @@ def test_the_build_by_act_is_a_goal_even_without_any_gear(tmp_path):
         taken = [{n["id"] for n in g["stage"]["nodes"]} for g in (first, third, done)]
         assert taken[0] < taken[1] <= taken[2]
         assert first["stage"]["stats"]["Life"] < third["stage"]["stats"]["Life"]
+        found = [i for i in done["stage"]["items"] if i.get("trade")]
+        assert found and all(i["trade"].startswith("https://www.pathofexile.com/trade2/search/poe2/") for i in found)
+        query = json.loads(gzip.decompress(base64.urlsafe_b64decode(found[0]["trade"].rsplit("/", 1)[1])))
+        assert query.get("name") or query["filters"]["type_filters"]["filters"]["category"]["option"] and query["stats"][0]["filters"]
         with pytest.raises(ValueError):
             app.goal(me, 9)
         assert app.goal(app.create("Bob", "Druid")) is None

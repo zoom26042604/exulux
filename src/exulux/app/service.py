@@ -20,7 +20,7 @@ from ..builds.share_code import decode_pob_code
 from ..league import League, active_league
 from ..pob import PobEngine
 from ..pob.tree import TreeIndex
-from ..sheet import extract
+from ..sheet import extract, trade
 from ..sheet.art import GameArt
 from ..sheet.assets import add_pictures, gem_cards, write_art, write_assets
 from . import character as char
@@ -317,6 +317,9 @@ class App:
                       "tier": self.campaign.allows("supportTier", reach)} if act and self.campaign.drops else None
             data = extract.loaded(self.engine, char.to_build(state, self.campaign), self._load(state))
             own = self.engine.stats(["Str", "ReqStr", "Dex", "ReqDex", "Int", "ReqInt"])
+            found = trade.links(self.engine, self.league.name)
+            for i in data["items"]:
+                i["trade"] = found.get(i["slot"])
             needs = {k: [own.get(k) or 0, own.get(f"Req{k}") or 0] for k in ("Str", "Dex", "Int")}
             add_pictures(data, self.icons, self.pictures)
             names = {g["name"] for s in data["skills"] for g in s}
