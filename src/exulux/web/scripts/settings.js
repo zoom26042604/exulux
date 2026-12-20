@@ -5,7 +5,7 @@ const radios = (name, list, chosen) => list.map(([v, label]) => `<label><input t
 views.settings = {
   html() {
     const m = app.me, on = app.live?.on;
-    return `<section><h2>${esc(m.name)}</h2><form data-form="settings" class="fields">
+    return `<div class="halves"><div><section><h2>${esc(m.name)}</h2><form data-form="settings" class="fields">
         <label>Name <input name="name" value="${esc(m.name)}" required maxlength="40" autocomplete="off"></label>
         <label>Level <input name="level" type="number" min="1" max="100" value="${m.level}" required></label>
         <fieldset><legend>Advice favours</legend>${radios("focus", FOCUS, m.focus)}</fieldset>
@@ -13,7 +13,7 @@ views.settings = {
         <p class="hint">Change it until the resistances on the Character page match the ones in game.</p>
         <fieldset><legend>When you fight, usually</legend>${Object.entries(app.over.conditions).map(([id, label]) => `<label><input type="checkbox" name="conditions" value="${id}"${m.conditions.includes(id) ? " checked" : ""}>${esc(label)}</label>`).join("")}</fieldset>
         <p class="hint">Passives and items that need one of these count for nothing until you tick it.</p>
-        <p><button class="button">Save settings</button></p></form></section>
+        <p><button class="button">Save settings</button></p></form></section></div><div>
       ${m.plan ? "" : `<section><h2>Follow my game</h2><p class="wide">Exulux reads the game's log file on this computer to see your zone, your level and the passives you take. It keeps none of the chat, sends nothing anywhere, and asks before it changes your character.</p>
         <form data-form="log" class="fields">${on ? "" : `<label>Path of Client.txt, only if the game is not found on its own <input name="path" spellcheck="false" autocomplete="off" placeholder="C:\\Games\\Path of Exile 2\\logs\\Client.txt"></label>`}
         <p>${on ? act("follow", "Stop following", { on: false }) : `<button class="button">Follow my game</button>`}</p></form></section>`}
@@ -24,7 +24,7 @@ views.settings = {
         <form data-form="add-backup" class="fields"><label>Add the builds of a copy <input type="file" name="file" accept=".json" required></label><p><button class="button">Add these builds</button></p></form></section>
       <section><h2>Delete ${esc(m.name)}</h2><form data-form="delete" class="fields"><label>Type the name to confirm. This also deletes the history, and cannot be undone. <input name="confirm" autocomplete="off" required></label><p><button class="button">Delete</button></p></form></section>
       <section><h2>About</h2><p>Exulux ${esc(app.over.version)}. ${newVersion() || "Once a day, it asks GitHub if there is a newer version."}</p>
-        <p class="hint">Not affiliated with or endorsed by Grinding Gear Games. Numbers by the Path of Building Community. <a href="https://github.com/zoom26042604/exulux" target="_blank" rel="noopener">Source and help</a></p></section>`;
+        <p class="hint">Not affiliated with or endorsed by Grinding Gear Games. Numbers by the Path of Building Community. <a href="https://github.com/zoom26042604/exulux" target="_blank" rel="noopener">Source and help</a></p></section></div></div>`;
   },
 };
 

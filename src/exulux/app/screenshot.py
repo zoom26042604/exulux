@@ -10,6 +10,7 @@ import io
 import re
 import sys
 from collections import defaultdict
+from dataclasses import dataclass
 from difflib import SequenceMatcher
 
 from PIL import Image, ImageOps
@@ -22,7 +23,47 @@ WIDTH = 2600  # longest side Windows accepts
 TRIES = (True, False)  # dark text on light ground is read best, but not always
 
 
-def read_text(data: bytes, invert: bool = True) -> list[str]:
+@dataclass
+class Word:
+    x: float
+    y: float
+    width: float
+    height: float
+    text: str
+
+
+@dataclass
+class Line:
+    """Words read on one line. `x`: left side, `y`: middle, in pixels of the picture."""
+    words: list[Word]
+
+    @property
+    def text(self) -> str:
+        return " ".join(w.text for w in self.words)
+
+    @property
+    def x(self) -> float:
+        return min(w.x for w in self.words)
+
+    @property
+    def height(self) -> float:
+        return max(w.height for w in self.words)
+
+    @property
+    def y(self) -> float:
+        return (min(w.y for w in self.words) + max(w.y + w.height for w in self.words)) / 2
+
+
+def open_picture(data: bytes) -> Image.Image:
+    try:
+        picture = Image.open(io.BytesIO(data))
+        picture.load()
+        return picture
+    except (OSError, Image.DecompressionBombError):
+        raise ValueError("This picture cannot be read.") from None
+
+
+def scan(picture: Image.Image, invert: bool = True, zoom: float = 3) -> list[Line]:
     """Lines of text of a picture, from top to bottom."""
     if sys.platform != "win32":
         raise ValueError("Reading screenshots needs Windows.")
@@ -31,12 +72,8 @@ def read_text(data: bytes, invert: bool = True) -> list[str]:
     from winrt.windows.media.ocr import OcrEngine
     from winrt.windows.storage.streams import DataWriter
 
-    try:
-        picture = Image.open(io.BytesIO(data)).convert("L")
-    except (OSError, Image.DecompressionBombError):
-        raise ValueError("This picture cannot be read.") from None
-    scale = min(WIDTH / max(picture.size), 3)  # small text is read better once enlarged
-    picture = picture.resize((max(40, round(picture.width * scale)), max(40, round(picture.height * scale))), Image.LANCZOS)
+    scale = min(WIDTH / max(picture.size), zoom)  # small text is read better once enlarged
+    picture = picture.convert("L").resize([max(40, round(v * scale)) for v in picture.size], Image.LANCZOS)
     picture = ImageOps.autocontrast(picture, cutoff=1)
     picture = (ImageOps.invert(picture) if invert else picture).convert("RGBA")
     engine = OcrEngine.try_create_from_language(Language("en-US")) or OcrEngine.try_create_from_user_profile_languages()
@@ -48,11 +85,15 @@ def read_text(data: bytes, invert: bool = True) -> list[str]:
 
     async def recognise():
         return await engine.recognize_async(bitmap)
-    found = []
+    lines = []
     for line in asyncio.run(recognise()).lines:
-        boxes = [w.bounding_rect for w in line.words]
-        found.append((min(b.y for b in boxes), min(b.x for b in boxes), line.text))
-    return [text for _, _, text in sorted(found)]
+        boxes = [(w.bounding_rect, w.text) for w in line.words]
+        lines.append(Line([Word(b.x / scale, b.y / scale, b.width / scale, b.height / scale, t) for b, t in boxes]))
+    return sorted(lines, key=lambda x: (min(w.y for w in x.words), x.x))
+
+
+def read_text(data: bytes, invert: bool = True) -> list[str]:
+    return [line.text for line in scan(open_picture(data), invert)]
 
 
 def _shape(text: str) -> str:

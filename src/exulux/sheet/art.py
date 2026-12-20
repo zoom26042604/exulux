@@ -16,7 +16,7 @@ from ..paths import DATA, FROZEN, VENDOR
 
 URL = "https://repoe-fork.github.io/poe2/"
 CACHE = (DATA if FROZEN else VENDOR) / "repoe"
-INDEXES = ("base_items.min.json", "uniques.min.json")
+INDEXES = ("base_items.min.json", "uniques.min.json", "skill_gems.min.json")
 PAUSE = 30  # seconds without asking again after a network failure
 RETRY = 24 * 3600  # a missing name may come from a recent patch: read the indexes again, once a day at most
 
@@ -45,6 +45,7 @@ class GameArt:
         self.out, self.cache, self.offline = out, cache, 0.0  # time until which the network is left alone
         self._turns = threading.Semaphore(4)  # the source is a free service: a few downloads at a time
         self.files: dict[tuple[str, str], str] | None = None
+        self._loading = threading.Lock()
         out.mkdir(parents=True, exist_ok=True)
 
     def _cached(self, name: str, refresh: bool = False) -> Path | None:
@@ -61,23 +62,32 @@ class GameArt:
         return file if file.exists() else None
 
     def _load(self, refresh: bool = False) -> None:
-        self.files = {}
-        bases, uniques = (self._cached(n, refresh) for n in INDEXES)
+        files: dict[tuple[str, str], str] = {}
+        bases, uniques, gems = (self._cached(n, refresh) for n in INDEXES)
         if bases:
             for item in json.loads(bases.read_text(encoding="utf-8")).values():
                 source = item["visual_identity"]["dds_file"]
                 kind = "support" if item["item_class"] == "Support Skill Gem" else "gem" if "Gem" in item["item_class"] else "base"
                 if item["name"] and not source.endswith("BlankGem.dds"):
-                    self.files.setdefault((kind, item["name"]), source)
+                    files.setdefault((kind, item["name"]), source)
         if uniques:
             for item in json.loads(uniques.read_text(encoding="utf-8")).values():
                 if not item["is_alternate_art"]:
-                    self.files.setdefault(("unique", item["name"]), item["visual_identity"]["dds_file"])
+                    files.setdefault(("unique", item["name"]), item["visual_identity"]["dds_file"])
+        if gems:  # the round icon of a support, the one its socket shows. Lineage gems share theirs, so they keep the picture of the item
+            for gem in json.loads(gems.read_text(encoding="utf-8")).values():
+                name, source = gem["base_item"]["display_name"], gem.get("icon_dds_file")
+                if gem["gem_type"] == "support" and source and source.endswith(".dds"):
+                    files.setdefault(("icon", name), source)
+                    if not gem.get("is_lineage"):
+                        files["support", name] = source
+        self.files = files
 
     def get(self, kind: str, name: str) -> str | None:
-        """`kind`: base, unique, gem or support."""
-        if self.files is None:
-            self._load()
+        """`kind`: base, unique, gem, support, or icon (the round icon of a support)."""
+        with self._loading:
+            if self.files is None:
+                self._load()
         if (kind, name) not in self.files:
             index = self.cache / INDEXES[0]
             if index.exists() and time.time() - index.stat().st_mtime > RETRY:
@@ -85,6 +95,8 @@ class GameArt:
         source = self.files.get((kind, name))
         if not source or not (file := self._cached(source.removesuffix(".dds") + ".webp")):
             return None
+        if kind == "icon":  # only read by Exulux, never shown
+            return str(file)
         target = re.sub(r"\W+", "-", f"{kind}-{name}".lower()) + ".webp"
         if not (self.out / target).exists() or (self.out / target).stat().st_size != file.stat().st_size:
             _write(self.out / target, file.read_bytes())

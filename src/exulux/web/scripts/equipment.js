@@ -88,7 +88,8 @@ const equipment = {
       const b = e.target.closest("[data-slot]");
       if (b && this.hasPanel() && b.dataset.slot !== this.chosen) this.choose(b.dataset.slot);
     };
-    gear.addEventListener("pointerover", e => { if (e.pointerType === "mouse") pick(e); });
+    // Only a real movement counts: a page can open under a mouse that stays still
+    gear.addEventListener("pointermove", e => { if (e.pointerType === "mouse" && (e.movementX || e.movementY)) pick(e); });
     gear.addEventListener("focusin", pick);
     gear.addEventListener("click", pick);
     $("sets").addEventListener("click", e => {

@@ -24,7 +24,7 @@ from ..sheet import extract
 from ..sheet.art import GameArt
 from ..sheet.assets import add_pictures, gem_cards, write_art, write_assets
 from . import character as char
-from . import game_log, release, screenshot
+from . import game_log, release, screenshot, skill_panel
 from .advisor import Advisor
 from .campaign import Campaign
 from .store import Store
@@ -55,6 +55,8 @@ class App:
         self._thread, self._pictures_lock = ThreadPoolExecutor(1), Lock()
         self._memo: dict[tuple, Any] = {}
         self._wordings: screenshot.Wordings | None = None
+        self._prints: dict[str, list] = {}  # icons of supports, by file
+        self._shared: dict[str, set[str]] = {}  # supports that show the same icon, as tiers I and II do
         self._loaded: tuple[str, list[str]] | None = None
         self._art: dict[str, str | None] = {}
         self._start()
@@ -400,11 +402,14 @@ class App:
         except (binascii.Error, TypeError):
             raise ValueError("This picture cannot be read.") from None
         names = lambda kind: {n for k, n in self.gem_bank if k == kind}
+        if what == "gems" and (rows := skill_panel.read(data, names("skill"))):
+            return {"skills": [self._read_skill(row) for row in rows]}
         for invert in screenshot.TRIES:
             lines = screenshot.read_text(data, invert)
             if what == "gems":
                 if found := screenshot.read_gems(lines, names("skill"), names("support")):
-                    return {"skills": found}
+                    return {"skills": [s | {"level": None, "boosted": False, "cut": False, "supports": [
+                        {"seen": None, "options": [n], "sure": True} for n in s["supports"]]} for s in found]}
                 continue
             if not self._wordings:
                 self._wordings = screenshot.Wordings(self._mod_lines())
@@ -412,6 +417,59 @@ class App:
                 return found
         raise ValueError("No skill name was found in this picture. The game must be in English, with the names visible." if what == "gems"
                          else "No item was found in this picture. The game must be in English. Try again with only the item box in the picture.")
+
+    def _read_skill(self, row: dict) -> dict:
+        """A skill of the game's panel, with the most likely names for each support icon. `others`: the rest of the supports it takes."""
+        icons, supports, fitting = row.pop("icons"), [], self._fitting(row["name"])
+        mine = self._icons(fitting) if icons else {}
+        names = lambda file: sorted(self._shared[file] & set(fitting) or self._shared[file])
+        for icon in icons:
+            ranked = skill_panel.rank(icon, mine)[:6]
+            if not ranked or ranked[0][0] < skill_panel.LIKELY + .05:  # Path of Building may be wrong about what works with this skill
+                best = ranked[0][0] if ranked else 0
+                stranger = skill_panel.rank(icon, self._icons([n for k, n in self.gem_bank if k == "support"]))[0]
+                if stranger[0] > max(skill_panel.LIKELY, best + skill_panel.CLEAR):
+                    ranked = [stranger, *ranked[:5]]
+            first, second = ranked[0], ranked[1] if len(ranked) > 1 else (0, "")
+            sure = first[0] > skill_panel.LIKELY and first[0] - second[0] > skill_panel.CLEAR and len(names(first[1])) == 1
+            supports.append({"seen": skill_panel.as_text(icon), "options": [n for _, f in ranked for n in names(f)], "sure": sure})
+        return row | {"supports": supports, "others": fitting if icons else []}
+
+    def _icons(self, names: list[str]) -> dict[str, list]:
+        """Icons of these supports, ready to compare, by file. Downloaded the first time."""
+        with ThreadPoolExecutor(4) as pool:
+            files = dict(zip(names, pool.map(lambda n: self.pictures.get("icon", n), names)))
+        taught, out = self.store.get("taught-icons", {}), {}
+        for name, file in files.items():
+            if not file:
+                continue
+            if file not in self._prints:
+                self._prints[file] = skill_panel.prints_of(Path(file))
+            self._shared.setdefault(file, set()).add(name)
+            out.setdefault(file, list(self._prints[file])).extend(taught.get(name, []))
+        return out
+
+    @_in_engine
+    def _fitting(self, skill: str) -> list[str]:
+        """Supports that work with a skill on its own."""
+        state = char.new("Reading", "Witch")
+        state["build"]["skills"] = self._skill_list([{"name": skill}])
+
+        def compute():
+            self._load(state)
+            self._loaded = None
+            return self.workshop.fitting(1)
+        return self._remember(state, "fitting", compute)
+
+    def teach(self, icons: list[dict]) -> None:
+        """Remembers which support the player saw in a socket: [{"seen": picture, "name": support}]."""
+        taught = self.store.get("taught-icons", {})
+        for icon in icons:
+            if ("support", icon["name"]) not in self.gem_bank:
+                raise ValueError("Path of Building does not know this support.")
+            seen = screenshot.open_picture(base64.b64decode(icon["seen"])).convert("RGB")
+            taught[icon["name"]] = (taught.get(icon["name"], []) + [skill_panel.taught(seen)])[-3:]
+        self.store.set("taught-icons", taught)
 
     @_in_engine
     def _mod_lines(self) -> list[str]:

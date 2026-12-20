@@ -32,7 +32,9 @@ const live = {
     try {
       const now = await read("live");
       if (JSON.stringify(now) === JSON.stringify(app.live)) return;
+      const was = !!app.live?.on;
       app.live = now;
+      if (app.view === "now" && was !== !!now.on) return draw(true); // the block moves to the top once on
       if ($("live")) $("live").innerHTML = this.html();
       $("zone").textContent = now.scene ? `In ${now.scene}` : "";
     } catch { /* the next try will tell if the server has stopped */ }
@@ -49,7 +51,7 @@ const step = (s, i, all, free) => {
 
 const gemRow = g => {
   const pic = n => `<button data-gem="${esc(n)}">${gemArt(g.cards[n])}<span>${esc(n)}</span></button>`;
-  return `<li><h3>${g.new ? "Add" : "Improve"} ${esc(g.skill)}</h3>${g.from > app.me.level ? `<small>That build adds it at level ${g.from}</small>` : ""}
+  return `<li><h3>${g.new ? "Add" : g.dps < -.005 ? "Later, for" : "Improve"} ${esc(g.skill)}</h3>${!g.new && g.dps < -.005 ? "<small>Your build uses these, but today they would lower your damage.</small>" : ""}${g.from > app.me.level ? `<small>That build adds it at level ${g.from}</small>` : ""}
     <div class="gem-move"><div class="supports">${(g.new ? [g.skill, ...g.add] : g.add).map(pic).join("")}</div>
     ${g.remove.length ? `<p class="hint">Takes the place of ${g.remove.map(esc).join(", ")}</p>` : ""}
     <p class="row">${g.dps != null ? gain(g.dps, `${esc(g.skill)} damage`) || "<small>No damage change that Path of Building can measure</small>" : ""}
@@ -67,7 +69,7 @@ const advice = {
     if (!t) return `<h2>Next passives</h2><p>Aim for one of your builds to get a route through the tree.</p><p><a class="button" href="#builds">Choose a build</a></p>${this.nearby(a)}`;
     return `<h2>Next passives</h2><p>${head}</p>
       ${a.route.length ? `<ol class="steps">${a.route.map((s, i) => step(s, i, a.route, free)).join("")}</ol>` : `<p>You have every passive of ${esc(t.name)}. Choose what comes next on the Builds page.</p>`}
-      ${a.ascendancy.length ? `<p>Ascendancy passives to take next: ${a.ascendancy.map(n => `<b>${esc(n.name)}</b>`).join(", ")}.</p>` : ""}
+      ${a.ascendancy.length ? `<p class="then">Ascendancy passives to take next: ${a.ascendancy.map(n => `<b>${esc(n.name)}</b>`).join(", ")}.</p>` : ""}
       ${a.extra.length ? `<details><summary>${plural(a.extra.length, "passive")} you have that ${esc(t.name)} does not use</summary><p>${a.extra.map(n => esc(n.name)).join(", ")}. Refund them when you need the points.</p></details>` : ""}
       ${this.nearby(a)}`;
   },
@@ -79,10 +81,9 @@ const advice = {
 views.now = {
   html: () => {
     const t = app.me.target;
-    return `<section id="live" class="live"></section>
-    ${t ? `<section class="aim"><h2>Aiming for ${esc(t.name)}</h2><p id="progress">It is a level ${t.level} build.</p></section>` : ""}
-    <div class="now"><section id="next"><h2>Next passives</h2><p class="loading">Calculating every path</p></section>
-      <div><section id="gems"></section><section id="weak"><h2>Gear to replace first</h2><p class="loading">Calculating every slot</p></section></div></div>`;
+    const follow = `<section id="live" class="live"></section>`, on = app.live?.on;
+    return `${on ? follow : ""}<div class="now"><section>${t ? `<p class="aim">Aiming for <b>${esc(t.name)}</b>, a level ${t.level} build.<span id="progress"></span> ${act("road-now", "See it act by act", undefined, "link")}</p>` : ""}<div id="next"><h2>Next passives</h2><p class="loading">Calculating every path</p></div></section>
+      <div><section id="gems"></section><section id="weak"><h2>Gear to replace first</h2><p class="loading">Calculating every slot</p></section></div></div>${on ? "" : follow}`;
   },
   async show() {
     $("live").innerHTML = live.html();
@@ -99,6 +100,7 @@ views.now = {
 };
 
 actions.follow = v => change("log", v, v.on ? "Following your game" : "Stopped following your game").then(() => live.update());
+actions["road-now"] = () => { location.hash = "campaign"; };
 actions.take = v => change("take", v, "Added to your tree");
 actions.news = async accept => {
   const form = $("news"), pick = s => [...form.querySelectorAll(s)];

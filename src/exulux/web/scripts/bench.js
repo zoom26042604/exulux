@@ -41,14 +41,14 @@ const bench = {
   changed() { return JSON.stringify(this.clean()) !== JSON.stringify(app.me.skills); },
   picksSkill() { return typeof this.target !== "number" || this.triggered; },
 
-  html: () => `<section id="bench" class="bench"><h2 class="away">Gems</h2><div id="rail" class="rail"></div><div id="stage" class="stage"></div>
-    <div id="vault" class="vault"></div></section>
-    <section><h2>Read my gems from a screenshot</h2><p class="wide">Take a picture of your skills in game, with their names visible. The gems found are added to the list above, and you choose what to keep.</p>${shots.drop("gems")}</section>`,
+  html: () => `<section id="gem-shot" class="gem-shot">${shots.gems()}</section><section id="bench" class="bench"><h2 class="away">Gems</h2><div id="rail" class="rail"></div><div id="stage" class="stage"></div>
+    <div id="vault" class="vault"></div></section>`,
 
   rail() {
     return `<ul>${this.draft.map((s, i) => `<li><button data-act="bench-skill" data-v="${i}" data-drop-skill="${i}" aria-pressed="${i === this.skill && this.target !== "new"}">${gemPicture(s.name)}
       <span><b>${esc(s.name)}</b><i class="pips" role="img" aria-label="${s.supports.filter(Boolean).length} supports">${s.supports.map(x => `<i class="${x ? attribute(bank.byName.get(x)) : "off"}"></i>`).join("")}</i></span></button></li>`).join("")}
-      <li><button data-act="bench-new" aria-pressed="${this.target === "new"}"><i class="plus" aria-hidden="true">+</i><span><b>Add a skill</b></span></button></li></ul>`;
+      <li><button data-act="bench-new" aria-pressed="${this.target === "new"}"><i class="plus" aria-hidden="true">+</i><span><b>Add a skill</b></span></button></li></ul>
+      <p>${act("shot-open", "Read a screenshot", undefined, "link")}</p>`;
   },
 
   // Sockets stand on a circle, the first at the top
@@ -165,12 +165,13 @@ const bench = {
     } catch (e) { if (fresh()) say(e.message, true); } finally { if (fresh()) $("vault").removeAttribute("aria-busy"); }
   },
 
-  // Gems read in a screenshot: skills already here receive the supports found, the others are added
+  // Gems read in a screenshot: they replace those of the same skill, and the other skills stay
   add(found) {
     for (const f of found) {
       let s = this.draft.find(x => x.name === f.name);
       if (!s) this.draft.push(s = { name: f.name, level: null, supports: this.five([]) });
-      for (const x of f.supports) if (!s.supports.includes(x) && s.supports.includes(null)) s.supports[s.supports.indexOf(null)] = x;
+      if (f.level) s.level = f.level;
+      if (!f.cut) s.supports = this.five([...new Set(f.supports)]);
     }
     this.skill = this.draft.findIndex(x => x.name === found[0].name);
     this.target = this.free(); this.list = this.result = null;

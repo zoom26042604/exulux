@@ -1,5 +1,5 @@
 // Application frame: character header, navigation, and dispatch of actions.
-const TABS = [["now", "Now"], ["gems", "Gems"], ["gear", "Gear"], ["character", "Character"], ["campaign", "Campaign"], ["builds", "Builds"], ["guide", "Guide"], ["settings", "Settings"]];
+const TABS = [["now", "Now"], ["campaign", "Campaign"], ["passives", "Passives"], ["gems", "Gems"], ["gear", "Gear"], ["character", "Character"], ["builds", "Builds"], ["guide", "Guide"], ["settings", "Settings"]];
 const newVersion = () => app.release ? `<a class="link" href="${esc(app.release.url)}" target="_blank" rel="noopener">Exulux ${esc(app.release.version)} is out</a>` : "";
 // True for pages shown without a character header
 const alone = () => app.view === "characters" || !app.me;
@@ -11,13 +11,13 @@ function frame() {
       : guide ? `<a class="link" href="#characters">Create a character</a>` : ""}${newVersion()}</p>` : ""}${views[guide ? "guide" : "characters"].html()}</main>`;
   }
   const m = app.me, s = stage(), l = app.over.league, p = m.points, hero = m.plan && heroes().find(c => c.class === m.class);
-  return `<a class="skip" href="#main">Skip to the page</a><header class="top me">${m.art ? `<img class="art" src="${ASSETS}/art/${esc(m.art)}" alt="" width="1100" height="1100">` : ""}
+  return `<a class="skip" href="#main">Skip to the page</a><header class="top me${app.view === "now" ? "" : " slim"}">${m.art ? `<img class="art" src="${ASSETS}/art/${esc(m.art)}" alt="" width="1100" height="1100">` : ""}
     <div class="intro"><p class="row"><a class="link" href="#characters">All characters</a>${hero ? act("open", `Back to ${esc(hero.name)}`, { id: hero.id }, "link") : ""}${newVersion()}</p>
       <h1>${esc(m.name)}</h1><p class="who">${esc([s.ascendancy, s.class].filter(Boolean).join(" "))}, level ${m.level}${m.plan ? ", a build you are planning" : ""}</p>
       <p id="zone">${app.live?.scene ? `In ${esc(app.live.scene)}` : ""}</p>
       <p class="row">${m.level < 100 && !m.plan ? act("level", `I am level ${m.level + 1}`, m.level + 1) : ""}${m.level > 1 && !m.plan ? act("level", `Back to level ${m.level - 1}`, m.level - 1, "link") : ""}${p.free > 0 ? `<span class="up">${plural(p.free, "passive point")} to spend</span>` : ""}</p>
-      <p class="age">${esc(l.name)}, version ${esc(l.gameVersion)}.${l.late ? " <strong>A game patch came out after Path of Building's data, so some numbers may be out of date.</strong>" : ""}</p></div></header>
-    <nav class="tabs" aria-label="Pages"><ul>${TABS.map(([id, label]) => `<li><a href="#${id}"${id === app.view ? ' aria-current="page"' : ""}>${label}</a></li>`).join("")}</ul></nav>
+      <p class="age${l.late ? " late" : ""}">${esc(l.name)}, version ${esc(l.gameVersion)}.${l.late ? " <strong>A game patch came out after Path of Building's data, so some numbers may be out of date.</strong>" : ""}</p></div></header>
+    <nav class="tabs" aria-label="Pages"><ul>${TABS.map(([id, label]) => `<li${id === "guide" ? " class=\"apart\"" : ""}><a href="#${id}"${id === app.view ? ' aria-current="page"' : ""}>${label}</a></li>`).join("")}</ul></nav>
     <main id="main" tabindex="-1">${views[app.view].html()}</main>`;
 }
 

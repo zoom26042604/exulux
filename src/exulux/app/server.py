@@ -53,6 +53,7 @@ POST = {
     "uniques": lambda app, id, d: app.uniques(id, d["slot"]),
     "forge": lambda app, id, d: app.forge(id, d.get("slot", ""), d["base"], d["mods"], d["level"]),
     "screenshot": lambda app, id, d: app.screenshot(d["picture"], d["what"]),
+    "teach": lambda app, id, d: app.teach(d["icons"]),
     "step": lambda app, id, d: app.step(id, d["step"], bool(d["done"])),
     "import": lambda app, id, d: app.import_build(id, d["text"]),
     "restore": lambda app, id, d: app.restore(id, d["entry"]),

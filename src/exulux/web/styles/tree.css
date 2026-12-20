@@ -4,7 +4,7 @@
   .tree-head h2 { margin: 0; }
   .tree-head p { color: var(--text-soft); }
   .tree-view { position: relative; margin: var(--gap-2) calc(-1 * var(--edge)) 0; background: var(--ground-deep); }
-  #tree { display: block; width: 100%; height: min(80vh, 52rem); cursor: grab; touch-action: pan-y; }
+  #tree { display: block; width: 100%; height: max(26rem, calc(100vh - 14rem)); cursor: grab; touch-action: pan-y; }
   #tree:active { cursor: grabbing; }
   #tree:focus-visible { outline-offset: -4px; }
   .exploring #tree { touch-action: none; }

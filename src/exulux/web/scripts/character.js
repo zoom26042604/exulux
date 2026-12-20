@@ -37,7 +37,7 @@ actions.reroll = async (_, form) => {
 };
 
 state.nodeActions = id => {
-  if (app.view !== "character" || T.nodes[id][5] && T.nodes[id][5] !== stage().ascendancy) return "";
+  if (app.view !== "passives" || T.nodes[id][5] && T.nodes[id][5] !== stage().ascendancy) return "";
   const choice = app.me.attributes[id];
   if (!state.alloc.has(id)) return `<p class="row">${act("take", "Take it, with the path to it", { node: id })}</p>`;
   return `${choice ? `<p class="row">${["Strength", "Dexterity", "Intelligence"].map(a => act("attribute", a, { node: id, attribute: a }, a === choice ? "link chosen" : "link")).join("")}</p>` : ""}
@@ -47,21 +47,26 @@ state.nodeActions = id => {
 views.character = {
   html: () => `${equipment.html()}
     ${skills.html()}
-    ${tree.html()}
     <section id="history"><h2>History</h2><p>Every change is kept. Going back is a change too, so you can undo it.</p>
       <ol class="history">${app.me.history.map((h, i) => `<li><time>${esc(h.at)}</time><span>${esc(h.what)}<small>Level ${h.level}</small></span>${i ? act("restore", "Go back to this", { entry: h.id }, "link") : "<small>Now</small>"}</li>`).join("")}</ol></section>`,
-  show(keep) {
-    numbers.show(`Level ${app.me.level}`, `/app/files/character.build?id=${app.me.id}`); equipment.show();
+  show() {
+    numbers.show(app.me.plan ? "This build" : "What I wear", `/app/files/character.build?id=${app.me.id}`); equipment.show();
     $("gear-note").insertAdjacentHTML("afterend", `<p class="row"><a class="button" href="#gear">Change item</a>${act("edit-runes", "Runes", true, "link")}${act("edit-rolls", "Edit its values", true, "link")}${act("take-off", "Take it off", undefined, "link")}</p><div id="rolls"></div>`);
     $("gear").addEventListener("click", () => { if (rollEditor.open) actions["edit-rolls"](true); if (runeEditor.open) actions["edit-runes"](true); });
     if (runeEditor.open) actions["edit-runes"](true);
     skills.show();
     $("skill-list").insertAdjacentHTML("afterend", `<p class="after"><a class="button" href="#gems">Change gems</a></p>`);
-    tree.show(keep);
+  },
+  start() { equipment.start(); },
+};
+views.passives = {
+  html: tree.html,
+  show(keep) {
     const p = app.me.points;
+    tree.show(keep);
     $("points").textContent = `${p.spent} of ${p.earned} points used${p.free > 0 ? `, ${p.free} to spend` : ""}. Click a passive to take or refund it.`;
   },
-  start() { equipment.start(); tree.start(); },
+  start() { tree.start(); },
 };
 
 actions["take-off"] = () => change("equip", { slot: equipment.chosen }, `${equipment.chosen} is empty`);

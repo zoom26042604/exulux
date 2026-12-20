@@ -81,7 +81,7 @@ views.campaign = {
 };
 actions["road-act"] = n => { road.act = n; road.draw(); document.querySelector(`[data-act="road-act"][data-v="${n}"]`)?.focus({ preventScroll: true }); };
 actions["road-tree"] = ids => {
-  location.hash = "character";
+  location.hash = "passives";
   setTimeout(() => { state.planned = new Set(ids.filter(i => !state.alloc.has(i))); tree.over(ids); }, 60);
 };
 document.addEventListener("change", async e => {

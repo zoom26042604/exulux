@@ -16,6 +16,21 @@ A branch starts from `dev` and comes back to it through a pull request. Tests ru
 
 Commit messages are short and start with a verb: `Add a loot filter`, `Fix the rune limit on body armours`.
 
+## Version numbers
+
+`MAJOR.MINOR.PATCH`, as in [SemVer](https://semver.org). SemVer is written for libraries, so here is what it means for a program:
+
+| Number | When | Example |
+|---|---|---|
+| `PATCH` | a fix, or new game data: a patch, a hotfix, a newer Path of Building | 1.1.0 to 1.1.1 |
+| `MINOR` | the player can do something new, a page changes place, or a new league is supported | 1.1.1 to 1.2.0 |
+| `MAJOR` | characters saved by the new version cannot be opened by the old one, or the program is rebuilt | 1.2.0 to 2.0.0 |
+
+- The highest change decides, and the numbers after it go back to 0.
+- The number says nothing about the game: Exulux 1.1 is not Path of Exile 2 1.1. The league and the game version are shown in the program.
+- Changes wait under `## Unreleased` in `CHANGELOG.md`, and go out together. A bug that gives wrong numbers or loses data goes out alone, at once.
+- A published number is never reused. If a version is bad, the next one fixes it.
+
 ## Publishing a version
 
 1. On `dev`: raise `version` in `pyproject.toml` (`uv version --bump minor` or `patch`) and write the section with the same number in `CHANGELOG.md`.
@@ -64,7 +79,7 @@ vendor/, output/       downloaded or generated, never tracked
 |---|---|
 | Change a piece of advice | `app/advisor.py` |
 | Change how gems and items are tried | `app/workshop.py` |
-| Change how screenshots are read | `app/screenshot.py` |
+| Change how screenshots are read | `app/screenshot.py` (text, items), `app/skill_panel.py` (the Skills panel and its icons) |
 | Correct a campaign reward or a step of the road | `leagues/<id>/campaign.json` |
 | Change a page | the file of the same name in `web/scripts/` |
 | Change colours, sizes or spacing | `web/styles/tokens.css` |

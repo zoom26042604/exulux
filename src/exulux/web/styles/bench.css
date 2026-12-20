@@ -76,7 +76,25 @@
   @media (max-width: 48rem) {
     .bench { grid-template-columns: minmax(0, 1fr); }
     .stage { position: static; }
-    .rail ul { grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr)); }
+    #bench-numbers ul { width: 100%; max-width: 21rem; }
+    #bench-numbers li { grid-template-columns: minmax(0, 1fr) auto auto; }
+    .rail ul { grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr)); }
     .gems { grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr)); }
   }
+}
+@layer components {
+  .gem-shot:empty { display: none; }
+  .gem-shot { display: grid; gap: var(--gap-2); }
+  .gem-shot h2, .gem-shot .shot { margin: 0; }
+  #shot-wait:empty { display: none; }
+  .read-skills { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); gap: var(--gap-4); margin-block: var(--gap-2); }
+  .read-skills > li { display: grid; gap: .5rem; align-content: start; }
+  .read-name { display: flex; align-items: center; gap: .75rem; --gem: 2.75rem; }
+  .read-name b { flex: 1; min-width: 0; font: 400 var(--l)/1.15 var(--display); }
+  .read-name input { width: 4.5rem; }
+  .read-skills ul { display: grid; gap: .375rem; }
+  .read-skills ul li { display: grid; grid-template-columns: 2.75rem 2.75rem minmax(0, 1fr); gap: .625rem; align-items: center; }
+  .read-skills ul img { width: 2.75rem; height: 2.75rem; }
+  .read-found { --gem: 2.75rem; min-height: 2.75rem; display: grid; place-items: center; }
+  .read-skills .unsure select { color: var(--gold-bright); }
 }

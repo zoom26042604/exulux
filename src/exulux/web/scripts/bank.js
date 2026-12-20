@@ -1,7 +1,7 @@
 // Item bank of the Gear page: every unique and base, sorted by what they bring, and the forge where a rare is made by hand.
 const ranged = line => line.replace(/\((-?[\d.]+)-(-?[\d.]+)\)/g, "($1 to $2)");
 const finder = {
-  slot: null, mode: "uniques", words: "", wearable: true, more: 0, SHOWN: 48, gains: null, turn: 0, view: "list",
+  slot: null, mode: "look", words: "", wearable: true, more: 0, SHOWN: 48, gains: null, turn: 0, view: "list",
   forge: null, // { base, mods: [id], level, words, answer }
   KINDS: { "Weapon 1": ["Bow", "Crossbow", "Claw", "Dagger", "Spear", "Flail", "Wand", "Sceptre", "Staff", "Talisman", "One Hand Axe", "One Hand Mace",
     "One Hand Sword", "Two Hand Axe", "Two Hand Mace", "Two Hand Sword", "Fishing Rod"],
@@ -30,14 +30,14 @@ const finder = {
       return `<button class="slot ${it ? it.rarity : "empty"} ${area}" style="grid-area:${area}" data-act="find-slot" data-v="${value(slot)}" aria-pressed="${this.slot === slot}" aria-label="${esc(`${slot}: ${it ? itemName(it) : "empty"}`)}">${
         it?.art ? `<img src="${ASSETS}/items/${esc(it.art)}" alt="">` : symbol}</button>`;
     }).join("");
-    $("finder-all").innerHTML = this.slot ? act("find-slot", "Show every slot", null, "link") : "<small>Choose a slot to see what helps it most.</small>";
+    $("finder-all").innerHTML = this.slot ? `<span class="row">${equipment.find(this.slot) ? act("find-details", "Runes and values", undefined, "link") : ""}${act("find-slot", "Show every slot", null, "link")}</span>` : "<small>Choose a slot to see what helps it most.</small>";
   },
 
   head() {
     const place = this.slot ? ` for ${this.slot.toLowerCase()}` : "";
-    return `<div class="finder-head"><div class="modes" role="group" aria-label="What to look for">${[["uniques", "Uniques"], ["bases", "Make a rare"], ["paste", "Paste or screenshot"]].map(([id, label]) =>
+    return `<div class="finder-head"><div class="modes" role="group" aria-label="What to look for">${[["look", "What to look for"], ["uniques", "Uniques"], ["bases", "Make a rare"], ["paste", "Paste or screenshot"]].map(([id, label]) =>
       `<button data-act="find-mode" data-v="${value(id)}" aria-pressed="${this.mode === id}">${label}</button>`).join("")}</div>
-      ${this.mode === "paste" ? "" : `<p class="row"><input type="search" id="find-words" placeholder="${this.mode === "uniques" ? "Name or modifier" : "Name of a base"}" aria-label="Find an item" value="${esc(this.words)}" autocomplete="off">
+      ${this.mode === "paste" ? "" : this.mode === "look" ? `<p class="wide">${this.slot ? "" : "Slots where a good find helps you most, first. "}A good find has the two best prefixes and two best suffixes you can roll at level ${app.me.level}, on the base you wear, with average rolls.</p>` : `<p class="row"><input type="search" id="find-words" placeholder="${this.mode === "uniques" ? "Name or modifier" : "Name of a base"}" aria-label="Find an item" value="${esc(this.words)}" autocomplete="off">
         <label class="tick"><input type="checkbox" id="find-wearable"${this.wearable ? " checked" : ""}> Only what level ${app.me.level} can wear</label></p>
         <p class="hint">${this.mode === "uniques" ? this.slot ? `Every unique${place}, with average rolls. The most useful to you first.` : "Every unique Path of Building knows." : `Pick a base${place}. You choose its modifiers next.`}</p>`}</div>`;
   },
@@ -47,8 +47,17 @@ const finder = {
     if (!box) return;
     if (this.view === "item") box.innerHTML = `<p>${act("find-back", "Back to the list", undefined, "link")}</p><div id="item-result" aria-live="polite">${items.result() || "<p class=\"loading\">Calculating</p>"}</div>`;
     else if (this.view === "forge") this.showForge();
+    else if (this.mode === "look") this.look(box);
     else if (this.mode === "paste") box.innerHTML = `${this.head()}${items.form()}<div id="item-result" aria-live="polite">${items.result()}</div>`;
     else { box.innerHTML = `${this.head()}<ul class="finds" id="find-list"></ul><p id="find-more"></p>`; this.list(); }
+  },
+
+  look(box) {
+    box.innerHTML = `${this.head()}<div id="slots"><p class="loading">Calculating every slot</p></div>`;
+    return fill("slots", "gear", list => {
+      const mine = this.slot ? list.filter(g => g.slot === this.slot) : list;
+      return mine.length ? `<ul class="slot-list">${mine.map(slotRow).join("")}</ul>` : this.slot ? `<p>Nothing to compare here yet. See the uniques for this slot, or make a rare.</p>` : noGear;
+    });
   },
 
   found() {
@@ -138,8 +147,9 @@ const wornKinds = new Set(equipment.SLOTS.flatMap(([, s]) => finder.kinds(s)).fi
 
 const look = change => { change(); finder.more = 0; details.hide(true); return finder.rank(); };
 const top = () => $("finder").scrollIntoView({ block: "start" });
-actions["find-slot"] = slot => look(() => { finder.slot = slot; finder.view = "list"; if (finder.mode === "paste") finder.mode = "uniques"; finder.slots(); });
+actions["find-slot"] = slot => look(() => { finder.slot = slot; finder.view = "list"; if (finder.mode === "paste") finder.mode = "look"; finder.slots(); });
 actions["find-mode"] = mode => look(() => { finder.mode = mode; finder.view = "list"; finder.words = ""; });
+actions["find-details"] = () => { equipment.chosen = finder.slot; location.hash = "character"; };
 actions["find-more"] = () => { finder.more += 96; finder.list(); };
 actions["find-back"] = () => look(() => { finder.view = "list"; finder.forge = null; items.text = ""; items.found = null; });
 actions["find-unique"] = async key => {
@@ -161,15 +171,12 @@ actions["forge-drop"] = id => { finder.forge.mods = finder.forge.mods.filter(m =
 actions["forge-swap"] = ([from, to]) => { finder.forge.mods = finder.forge.mods.map(m => m === from ? to : m); return finder.craft(); };
 
 views.gear = {
-  html: () => `${finder.html()}<section><h2>What to look for</h2>
-      <p class="wide">Slots where a good find helps you most, first. A good find has the two best prefixes and two best suffixes you can roll at level ${app.me.level}, on the base you wear, with average rolls.</p>
-      <div id="slots"><p class="loading">Calculating every slot</p></div></section>`,
+  html: finder.html,
   async show() {
     finder.slots();
     try { await bank.load(); } catch (e) { return say(e.message, true); }
     if (!$("finder")) return;
     finder.view === "list" ? finder.rank() : finder.panel();
-    await fill("slots", "gear", list => list.length ? `<ul class="slot-list">${list.map(slotRow).join("")}</ul>` : noGear);
   },
   start() {
     const root = $("finder");

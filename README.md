@@ -22,9 +22,10 @@ The **Guide** page inside the program explains the rest.
 |---|---|
 | All characters | every character you play, of any class |
 | Now | next passives, gems to change, gear to replace, rewards left in your zone |
-| Gems | what each support brings to a skill, with every gem of the game to try |
+| Gems | what each support brings to a skill, with every gem of the game to try; your own are read from a screenshot |
 | Gear | if an item copied from the game, or read from a screenshot, is better than yours; every unique tried on your character; rares you make yourself |
-| Character | the full sheet: items, runes, gems and tree, all editable, with a history you can go back in |
+| Passives | the whole tree, with the passives you have and the ones to take next |
+| Character | the full sheet: items, runes and numbers, with a history you can go back in |
 | Campaign | the road act by act: where to go, what to focus on, rewards left, and what your build needs by then |
 | Builds | the builds you plan for this class, from nothing, a copy, a Path of Building code or a .build file |
 

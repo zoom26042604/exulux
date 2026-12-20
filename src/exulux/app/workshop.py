@@ -54,6 +54,17 @@ function W.skill(index)
     level = group.gemList[1] and group.gemList[1].level, misfit = misfit })
 end
 
+-- Names of the supports that work with skill number `index`
+function W.fitting(index)
+  local group, out = focus(index), arr()
+  if not group then return json.encode(out) end
+  for _, g in pairs(build.data.gems) do
+    if g.gameId and g.grantedEffect.support and not g.grantedEffect.hidden and not g.uniqueTriggered and supported(group, g) then out[#out + 1] = g.name end
+  end
+  table.sort(out)
+  return json.encode(out)
+end
+
 -- Every support that works with skill number `index`, most useful first. `without`: support to leave out (the socket being filled)
 function W.supports(index, without, weight)
   local group = focus(index)
@@ -227,6 +238,9 @@ class Workshop:
     def skill(self, index: int) -> dict | None:
         """Damage and cost of skill number `index` (from 1) on its own, and its supports that do nothing for it."""
         return call(self._lua, "skill", index)
+
+    def fitting(self, index: int) -> list[str]:
+        return call(self._lua, "fitting", index)
 
     def supports(self, index: int, without: str, weight: float) -> list[dict] | None:
         return call(self._lua, "supports", index, without, weight)
