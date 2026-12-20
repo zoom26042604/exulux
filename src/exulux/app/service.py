@@ -18,6 +18,7 @@ from ..builds.build_file import BuildFile
 from ..builds.importer import SLOT_MAP, estimate_level, load_into_engine, slot_of
 from ..builds.share_code import decode_pob_code
 from ..league import League, active_league
+from ..paths import FROZEN
 from ..pob import PobEngine
 from ..pob.tree import TreeIndex
 from ..sheet import extract, icons, trade
@@ -27,6 +28,7 @@ from . import character as char
 from . import game_log, lootfilter, release, screenshot, skill_panel
 from .advisor import Advisor
 from .campaign import Campaign
+from .diskcache import DiskCache
 from .store import Store
 from .workshop import Workshop
 
@@ -52,6 +54,13 @@ def _then_free(f, *args, **kwargs):
         icons.release()
 
 
+def _code_date() -> str:
+    """Installed, the version says it all. From the sources, the code changes without a new version."""
+    if FROZEN:
+        return ""
+    return str(max(f.stat().st_mtime_ns for f in Path(__file__).parents[1].rglob("*.py")))
+
+
 def _support_ids(skill: dict) -> list[str]:
     return [x if isinstance(x, str) else x["id"] for x in skill.get("support_skills", [])]
 
@@ -63,6 +72,9 @@ class App:
         self._default_log, self._log_searched = log, log is not None
         self._thread, self._pictures_lock = ThreadPoolExecutor(1), Lock()
         self._memo: dict[tuple, Any] = {}
+        data = json.dumps([self.campaign.rewards, self.campaign.acts, self.campaign.drops], sort_keys=True)  # changes with a data update
+        self._disk = DiskCache(assets / "results.db", f"{version('exulux')} {self.league.id} {self.league.pob_commit} "
+                                                      f"{hashlib.md5(data.encode()).hexdigest()} {_code_date()}")
         self._wordings: screenshot.Wordings | None = None
         self._prints: dict[str, list] = {}  # icons of supports, by file
         self._shared: dict[str, set[str]] = {}  # supports that show the same icon, as tiers I and II do
@@ -96,6 +108,7 @@ class App:
 
     def close(self) -> None:
         self._thread.shutdown()
+        self._disk.close()
 
     # --- target build -----------------------------------------------------
     def _target(self, state: dict) -> dict | None:
@@ -122,7 +135,10 @@ class App:
         target = self._target(state)  # advice also changes when the target build changes
         key = (self._key(state), what, target and target["key"])
         if key not in self._memo:
-            value = compute()
+            value = self._disk.get(key)
+            if value is None:
+                value = compute()
+                self._disk.put(key, value)
             while len(self._memo) >= MEMORY:
                 self._memo.pop(next(iter(self._memo)))
             self._memo[key] = value
