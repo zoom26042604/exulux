@@ -12,7 +12,7 @@ Versions follow [SemVer](https://semver.org): something new raises the middle nu
 - Each act only asks for what can drop by then: two supports per skill in act 1, a third for your main skill in act 2, a fourth in act 4, supports of the level that drops, skills and Spirit you can have, and lesser runes first. A support that comes later is replaced by its lesser version until then.
 - The Gems page says which Jeweller's Orb opens a socket and where it starts to drop. Supports and skills you cannot find yet come last, and the supports retired in 1.0 are no longer offered.
 - Each gem of an act shows the level it needs, and the Gems page warns when an act has more skills to press than the 7 keys of the skill bar. Persistent skills need no key.
-- Rings, amulets, belts and weapons keep the line of their base (the resistance of a Sapphire Ring, the charm slots of a belt) when an item is written as text, so the numbers count it. Items show their Armour, Evasion and Energy Shield.
+- Rings, amulets, belts and weapons keep the line of their base (the resistance of a Sapphire Ring, the charm slots of a belt) when an item is written as text, so the numbers count it. Items show their Armour, Evasion and Energy Shield: the gear to aim for gives the total from the lowest to the highest rolls, next to the fixed value of the base.
 - A quiver is no longer lost when the bow comes after it in a build.
 
 ## 1.2.0 (2026-12-20)

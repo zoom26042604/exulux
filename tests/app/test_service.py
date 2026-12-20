@@ -425,4 +425,4 @@ def test_an_item_written_as_text_keeps_the_line_of_its_base(app, id):
     app.equip(id, "Helmet", "Rarity: RARE\nTest Cap\nFelt Cap\nItem Level: 40\n+30 to maximum Life")
     items = {i["slot"]: i for i in app.character(id)["stage"]["items"]}
     assert items["Ring 1"]["implicits"] == ["+25% to Cold Resistance"]
-    assert items["Helmet"]["defences"]["Evasion"] > 0
+    assert items["Helmet"]["defences"]["Evasion"]["value"] > 0

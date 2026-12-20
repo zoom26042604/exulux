@@ -56,7 +56,7 @@ const goal = {
     const mine = this.own(i.slot), label = equipment.label(i.slot), runes = i.sockets?.runes.filter(r => r !== "None") ?? [];
     return `<li><button class="pic" data-act="find-slot" data-v="${value(i.slot)}" aria-label="${esc(label)}, only this slot">${i.art ? `<img src="${ASSETS}/items/${esc(i.art)}" alt="">` : ""}</button>
       <div><h3>${esc(label)}</h3><p class="base"><b class="${i.rarity}">${esc(i.rarity === "UNIQUE" ? itemName(i) : i.base)}</b>${i.level > 1 ? `<small>level ${i.level}</small>` : ""}</p>
-      ${equipment.defences(i)}${i.implicits.length > (i.runeLines ?? 0) ? `<ul class="goal-fixed">${i.implicits.slice(i.runeLines ?? 0).map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
+      ${equipment.defences(i, true)}${i.implicits.length > (i.runeLines ?? 0) ? `<ul class="goal-fixed">${i.implicits.slice(i.runeLines ?? 0).map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
       ${i.mods.length ? `<ul class="goal-mods">${i.mods.map(m => `<li class="mod">${esc(this.range(m))}</li>`).join("")}</ul>` : ""}
       ${runes.length ? `<p class="runes">${[...new Set(runes)].map(r => `${i.sockets.art?.[r] ? `<img src="${ASSETS}/items/${esc(i.sockets.art[r])}" alt="">` : ""}${esc(r)}${runes.filter(x => x === r).length > 1 ? " ×2" : ""}`).join(" ")}</p>` : ""}
       ${app.me.plan ? "" : `<p class="worn">${mine ? `You wear <b class="${mine.rarity}">${esc(itemName(mine))}</b>` : "You wear nothing here yet."} ${act("goal-found", mine ? "Replace it" : "Add what I found", i.slot, "link")}</p>`}</div></li>`;
