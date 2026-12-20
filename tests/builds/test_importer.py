@@ -21,8 +21,8 @@ def test_buildfile_maps_to_known_tree_nodes(tree):
 def test_trailing_attribute_list_is_not_allocated():
     # Mobalytics ajoute en fin de fichier des nœuds d'attribut hors de l'arbre alloué.
     b = BuildFile.load(LATE)
-    assert len(b.passives) == 128  # 120 passifs + 8 d'ascendance
-    assert "strength7" not in b.passives and "strength95" in b.passives
+    assert len(b.passives) == 111  # 103 passifs + 8 d'ascendance
+    assert "dexterity46" not in b.passives and "strength8" in b.passives
 
 
 @pytest.mark.parametrize("path", [EARLY, LATE], ids=lambda p: p.stem)
@@ -39,8 +39,8 @@ def test_unspecified_attributes_go_to_requirements(engine, tree):
     s = engine.stats()
     for a in ("Str", "Dex", "Int"):
         # Un prérequis hors d'atteinte (joyaux et runes absents du .build) doit être signalé.
-        assert s[a] >= s[f"Req{a}"] or any(f"non atteint : {a} " in w for w in warnings)
-    assert s["Str"] >= s["ReqStr"] and s["Dex"] >= s["ReqDex"]
+        assert s[a] >= s.get(f"Req{a}", 0) or any(f"non atteint : {a} " in w for w in warnings)
+    assert s["Str"] >= s["ReqStr"] and s["Dex"] >= s.get("ReqDex", 0)
     assert any("Choix d'attribut" in w for w in warnings)
 
 
@@ -62,10 +62,10 @@ def test_explicit_attribute_choice_is_respected(engine, tree, tmp_path):
 
 
 def test_weapon_set_passives(engine, tree, tmp_path):
-    b = edited_build(tmp_path, spells6={"weapon_set": 2}, oracle_strength_spell3={"weapon_set": 1})
+    b = edited_build(tmp_path, mana17={"weapon_set": 2}, mana_regeneration18={"weapon_set": 1})
     load_into_engine(engine, b, tree, level=96)
     mode = lambda sid: engine.run(f"return build.spec.allocNodes[{tree.by_string_id[sid]}].allocMode")
-    assert (mode("spells6"), mode("oracle_strength_spell3"), mode("energy_shield36")) == (2, 1, 0)
+    assert (mode("mana17"), mode("mana_regeneration18"), mode("energy_shield_and_armour1")) == (2, 1, 0)
 
 
 def test_campaign_context_follows_level(engine, tree):

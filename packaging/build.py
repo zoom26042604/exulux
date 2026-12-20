@@ -8,8 +8,10 @@ import shutil
 import subprocess
 import sys
 import tomllib
+from importlib.metadata import distribution
 from pathlib import Path
 
+from packaging.requirements import Requirement
 from PIL import Image, ImageDraw
 
 from exulux.league import active_league
@@ -48,6 +50,30 @@ def content() -> None:
     shutil.copy(POB_DIR / "LICENSE.md", pob)
 
 
+def licenses() -> None:
+    """Textes de licence de tout ce que le programme embarque. Celui de PoB reste à côté de son code."""
+    out = STAGE / "licenses"
+    out.mkdir()
+    shutil.copy(ROOT / "LICENSE", out / "Exulux.txt")
+    shutil.copy(Path(sys.base_prefix) / "LICENSE.txt", out / "Python.txt")
+    shutil.copytree(Path(__file__).with_name("licenses"), out, dirs_exist_ok=True)  # bibliothèques sans texte dans leur paquet
+    todo, seen = [NAME.lower(), "pyinstaller", "setuptools", "packaging"], set()  # packaging : sa licence Apache est aussi celle d'OpenSSL
+    while todo:
+        name = todo.pop()
+        if name in seen:
+            continue
+        seen.add(name)
+        dist = distribution(name)
+        texts = [f for f in dist.files or [] if f.parts[0].endswith(".dist-info") and f.name.upper().startswith(("LICEN", "COPYING", "NOTICE", "AUTHORS"))]
+        for f in texts:
+            shutil.copy(dist.locate_file(f), out / f"{dist.name}-{f.name}")
+        if not texts and dist.name.lower() != NAME.lower():
+            (out / f"{dist.name}.txt").write_text(f"{dist.name} {dist.version}\n{dist.metadata.as_string()}", encoding="utf-8")
+        for r in map(Requirement, dist.requires or []):
+            if not r.marker or r.marker.evaluate({"extra": ""}):
+                todo.append(r.name)
+
+
 def program() -> Path:
     icon(WORK / "exulux.ico")
     main = WORK / "main.py"
@@ -75,6 +101,7 @@ if __name__ == "__main__":
     WORK.mkdir(parents=True, exist_ok=True)
     version = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
     content()
+    licenses()
     folder = program()
     setup = installer(version)
     print(f"Programme    : {folder / (NAME + '.exe')}")

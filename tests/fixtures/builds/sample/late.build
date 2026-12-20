@@ -1,0 +1,496 @@
+{
+ "author": "",
+ "link": "",
+ "ascendancy": "Druid1",
+ "name": "Sample late",
+ "inventory_slots": [
+  {
+   "inventory_id": "Weapon1",
+   "slot_x": 0,
+   "slot_y": 0,
+   "unique_name": "Imaginary Relic"
+  },
+  {
+   "inventory_id": "Weapon2",
+   "slot_x": 0,
+   "slot_y": 0,
+   "additional_text": "Voltaic Staff\n1. 72% increased Spell Damage\n2. 21% increased Cast Speed\n3. +88 to maximum Mana",
+   "level_interval": [
+    20,
+    100
+   ]
+  },
+  {
+   "inventory_id": "Helm1",
+   "slot_x": 0,
+   "slot_y": 0,
+   "additional_text": "Heavy Crown\n1. +61 to maximum Energy Shield\n2. +74 to maximum Life\n3. +32% to Cold Resistance",
+   "level_interval": [
+    60,
+    100
+   ]
+  },
+  {
+   "inventory_id": "BodyArmour1",
+   "slot_x": 0,
+   "slot_y": 0,
+   "additional_text": "Sacramental Robe\n1. +70 to maximum Energy Shield\n2. 85% increased Energy Shield\n3. +36% to Fire Resistance",
+   "level_interval": [
+    60,
+    100
+   ]
+  },
+  {
+   "inventory_id": "Gloves1",
+   "slot_x": 0,
+   "slot_y": 0,
+   "additional_text": "Jewelled Gloves\n1. +66 to maximum Life\n2. +29% to Lightning Resistance",
+   "level_interval": [
+    45,
+    100
+   ]
+  },
+  {
+   "inventory_id": "Boots1",
+   "slot_x": 0,
+   "slot_y": 0,
+   "additional_text": "Sekhema Sandals\n1. 30% increased Movement Speed\n2. +52 to maximum Life\n3. +27% to Cold Resistance",
+   "level_interval": [
+    60,
+    100
+   ]
+  },
+  {
+   "inventory_id": "Amulet1",
+   "slot_x": 0,
+   "slot_y": 0,
+   "additional_text": "Lunar Amulet\n1. +21 to Intelligence\n2. 18% increased Cast Speed\n3. +64 to maximum Mana",
+   "level_interval": [
+    14,
+    100
+   ]
+  },
+  {
+   "inventory_id": "Belt1",
+   "slot_x": 0,
+   "slot_y": 0,
+   "additional_text": "Linen Belt\n1. +95 to maximum Life\n2. +33% to Fire Resistance\n3. +19 to Strength"
+  },
+  {
+   "inventory_id": "Ring1",
+   "slot_x": 0,
+   "slot_y": 0,
+   "additional_text": "Sapphire Ring\n1. +58 to maximum Life\n2. +30% to Lightning Resistance\n3. +71 to maximum Mana",
+   "level_interval": [
+    12,
+    100
+   ]
+  },
+  {
+   "inventory_id": "Ring2",
+   "slot_x": 0,
+   "slot_y": 0,
+   "additional_text": "Amethyst Ring\n1. +49 to maximum Life\n2. +26% to Fire Resistance\n3. +25% to Cold Resistance",
+   "level_interval": [
+    20,
+    100
+   ]
+  },
+  {
+   "inventory_id": "Flask1",
+   "slot_x": 0,
+   "slot_y": 0,
+   "additional_text": "Ultimate Life Flask",
+   "level_interval": [
+    60,
+    100
+   ]
+  }
+ ],
+ "skills": [
+  {
+   "id": "Metadata/Items/Gems/SkillGemSpark",
+   "support_skills": [
+    {
+     "id": "Metadata/Items/Gems/SupportGemControlledDestruction"
+    },
+    {
+     "id": "Metadata/Items/Gems/SupportGemArcaneSurge"
+    }
+   ]
+  },
+  {
+   "id": "Metadata/Items/Gems/SkillGemOrbOfStorms",
+   "support_skills": [
+    {
+     "id": "Metadata/Items/Gems/SupportGemImaginary"
+    }
+   ],
+   "level_interval": [
+    8,
+    100
+   ]
+  },
+  {
+   "id": "Metadata/Items/Gems/SkillGemFrostBomb",
+   "support_skills": [
+    {
+     "id": "Metadata/Items/Gems/SupportGemConcentratedEffect"
+    }
+   ]
+  }
+ ],
+ "passives": [
+  {
+   "id": "placeholder1"
+  },
+  {
+   "id": "energy_shield_and_armour1"
+  },
+  {
+   "id": "energy_shield_and_armour2"
+  },
+  {
+   "id": "energy_shield_and_armour3"
+  },
+  {
+   "id": "templar_druid_notable2"
+  },
+  {
+   "id": "mana1"
+  },
+  {
+   "id": "mana4"
+  },
+  {
+   "id": "mana17"
+  },
+  {
+   "id": "intelligence29"
+  },
+  {
+   "id": "intelligence32"
+  },
+  {
+   "id": "intelligence33_"
+  },
+  {
+   "id": "intelligence40"
+  },
+  {
+   "id": "mana_regeneration13"
+  },
+  {
+   "id": "mana_regeneration2"
+  },
+  {
+   "id": "mana_regeneration18"
+  },
+  {
+   "id": "energy_shield_and_armour20"
+  },
+  {
+   "id": "energy_shield_and_armour19"
+  },
+  {
+   "id": "energy_shield_and_armour18"
+  },
+  {
+   "id": "energy_shield_and_armour17"
+  },
+  {
+   "id": "energy_shield_and_armour14"
+  },
+  {
+   "id": "mastery_caster_6358"
+  },
+  {
+   "id": "cast_speed34"
+  },
+  {
+   "id": "intelligence34"
+  },
+  {
+   "id": "strength8"
+  },
+  {
+   "id": "strength7"
+  },
+  {
+   "id": "shapeshifting35"
+  },
+  {
+   "id": "shapeshifting36"
+  },
+  {
+   "id": "shapeshifting37"
+  },
+  {
+   "id": "intelligence39"
+  },
+  {
+   "id": "intelligence37"
+  },
+  {
+   "id": "intelligence83"
+  },
+  {
+   "id": "cast_speed24"
+  },
+  {
+   "id": "cast_speed29"
+  },
+  {
+   "id": "cast_speed40"
+  },
+  {
+   "id": "intelligence38"
+  },
+  {
+   "id": "intelligence2"
+  },
+  {
+   "id": "energy_shield42__"
+  },
+  {
+   "id": "energy_shield43"
+  },
+  {
+   "id": "energy_shield38"
+  },
+  {
+   "id": "stun_threshold_from_energy_shield8"
+  },
+  {
+   "id": "stun_threshold_from_energy_shield12"
+  },
+  {
+   "id": "intelligence49"
+  },
+  {
+   "id": "elemental12"
+  },
+  {
+   "id": "elemental11_"
+  },
+  {
+   "id": "elemental39"
+  },
+  {
+   "id": "mastery_elemental_6477"
+  },
+  {
+   "id": "elemental33"
+  },
+  {
+   "id": "intelligence35_"
+  },
+  {
+   "id": "intelligence15"
+  },
+  {
+   "id": "elemental15"
+  },
+  {
+   "id": "sorcerer_start2"
+  },
+  {
+   "id": "cold34"
+  },
+  {
+   "id": "sorcerer_start1"
+  },
+  {
+   "id": "fire32"
+  },
+  {
+   "id": "intelligence16"
+  },
+  {
+   "id": "intelligence17"
+  },
+  {
+   "id": "energy_shield11"
+  },
+  {
+   "id": "energy_shield37"
+  },
+  {
+   "id": "mana18"
+  },
+  {
+   "id": "energy_shield10_"
+  },
+  {
+   "id": "witch_sorceress_notable2"
+  },
+  {
+   "id": "cast_speed15_"
+  },
+  {
+   "id": "cast_speed36_"
+  },
+  {
+   "id": "intelligence86"
+  },
+  {
+   "id": "life_recoup3"
+  },
+  {
+   "id": "life_recoup4__"
+  },
+  {
+   "id": "life_recoup13"
+  },
+  {
+   "id": "remnant6"
+  },
+  {
+   "id": "remnant7"
+  },
+  {
+   "id": "remnant10"
+  },
+  {
+   "id": "spells1"
+  },
+  {
+   "id": "spells3"
+  },
+  {
+   "id": "spells12"
+  },
+  {
+   "id": "spells33"
+  },
+  {
+   "id": "intelligence84"
+  },
+  {
+   "id": "energy_shield12"
+  },
+  {
+   "id": "energy_shield16"
+  },
+  {
+   "id": "energy_shield35"
+  },
+  {
+   "id": "mastery_energy_shield_6487"
+  },
+  {
+   "id": "energy_shield34_"
+  },
+  {
+   "id": "mana_regeneration48"
+  },
+  {
+   "id": "mana_regeneration47_"
+  },
+  {
+   "id": "mana_regeneration49"
+  },
+  {
+   "id": "attributes53"
+  },
+  {
+   "id": "cast_speed11"
+  },
+  {
+   "id": "cast_speed14"
+  },
+  {
+   "id": "cast_speed16"
+  },
+  {
+   "id": "cast_speed37"
+  },
+  {
+   "id": "attributes14"
+  },
+  {
+   "id": "energy_shield_and_armour30"
+  },
+  {
+   "id": "energy_shield_and_armour31"
+  },
+  {
+   "id": "energy_shield_and_armour33"
+  },
+  {
+   "id": "energy_shield_and_armour35"
+  },
+  {
+   "id": "intelligence6"
+  },
+  {
+   "id": "attributes21"
+  },
+  {
+   "id": "spell_criticals13"
+  },
+  {
+   "id": "spell_criticals8"
+  },
+  {
+   "id": "spell_criticals11_"
+  },
+  {
+   "id": "minion_defence20"
+  },
+  {
+   "id": "minion_defence18"
+  },
+  {
+   "id": "minion_defence13"
+  },
+  {
+   "id": "minion_offence25"
+  },
+  {
+   "id": "minion_offence21_"
+  },
+  {
+   "id": "AscendancyDruid1Small1"
+  },
+  {
+   "id": "AscendancyDruid1Notable2"
+  },
+  {
+   "id": "AscendancyDruid1Small5"
+  },
+  {
+   "id": "AscendancyDruid1Notable5"
+  },
+  {
+   "id": "AscendancyDruid1Small7"
+  },
+  {
+   "id": "AscendancyDruid1Notable7"
+  },
+  {
+   "id": "AscendancyDruid1Small8"
+  },
+  {
+   "id": "AscendancyDruid1Notable8"
+  },
+  {
+   "id": "intelligence29"
+  },
+  {
+   "id": "intelligence32"
+  },
+  {
+   "id": "intelligence33_"
+  },
+  {
+   "id": "dexterity46"
+  },
+  {
+   "id": "dexterity25"
+  },
+  {
+   "id": "attributes70"
+  }
+ ]
+}

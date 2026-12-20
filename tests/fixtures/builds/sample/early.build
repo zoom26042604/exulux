@@ -1,0 +1,141 @@
+{
+ "author": "",
+ "link": "",
+ "ascendancy": "Druid1",
+ "name": "Sample early",
+ "inventory_slots": [
+  {
+   "inventory_id": "Weapon1",
+   "slot_x": 0,
+   "slot_y": 0,
+   "additional_text": "Voltaic Staff\n1. 35% increased Spell Damage\n2. +25 to maximum Mana"
+  },
+  {
+   "inventory_id": "Helm1",
+   "slot_x": 0,
+   "slot_y": 0,
+   "additional_text": "Horned Crown\n1. +31 to maximum Life\n2. +9 to Intelligence",
+   "level_interval": [
+    8,
+    100
+   ]
+  },
+  {
+   "inventory_id": "Gloves1",
+   "slot_x": 0,
+   "slot_y": 0,
+   "additional_text": "Rope Cuffs\n1. +17% to Lightning Resistance"
+  },
+  {
+   "inventory_id": "Boots1",
+   "slot_x": 0,
+   "slot_y": 0,
+   "additional_text": "Padded Leggings\n1. 15% increased Movement Speed\n2. +14 to maximum Life",
+   "level_interval": [
+    6,
+    100
+   ]
+  },
+  {
+   "inventory_id": "Ring1",
+   "slot_x": 0,
+   "slot_y": 0,
+   "additional_text": "Topaz Ring\n1. +22 to maximum Mana"
+  },
+  {
+   "inventory_id": "Flask1",
+   "slot_x": 0,
+   "slot_y": 0,
+   "additional_text": "Greater Life Flask",
+   "level_interval": [
+    10,
+    100
+   ]
+  }
+ ],
+ "skills": [
+  {
+   "id": "Metadata/Items/Gems/SkillGemSpark",
+   "support_skills": [
+    {
+     "id": "Metadata/Items/Gems/SupportGemControlledDestruction"
+    }
+   ]
+  },
+  {
+   "id": "Metadata/Items/Gems/SkillGemOrbOfStorms",
+   "level_interval": [
+    8,
+    100
+   ]
+  }
+ ],
+ "passives": [
+  {
+   "id": "placeholder1"
+  },
+  {
+   "id": "energy_shield_and_armour1"
+  },
+  {
+   "id": "energy_shield_and_armour2"
+  },
+  {
+   "id": "energy_shield_and_armour3"
+  },
+  {
+   "id": "templar_druid_notable2"
+  },
+  {
+   "id": "mana1"
+  },
+  {
+   "id": "mana4"
+  },
+  {
+   "id": "mana17"
+  },
+  {
+   "id": "intelligence29"
+  },
+  {
+   "id": "intelligence32"
+  },
+  {
+   "id": "intelligence33_"
+  },
+  {
+   "id": "intelligence40"
+  },
+  {
+   "id": "mana_regeneration13"
+  },
+  {
+   "id": "mana_regeneration2"
+  },
+  {
+   "id": "mana_regeneration18"
+  },
+  {
+   "id": "energy_shield_and_armour20"
+  },
+  {
+   "id": "energy_shield_and_armour19"
+  },
+  {
+   "id": "energy_shield_and_armour18"
+  },
+  {
+   "id": "energy_shield_and_armour17"
+  },
+  {
+   "id": "energy_shield_and_armour14"
+  },
+  {
+   "id": "mastery_caster_6358"
+  },
+  {
+   "id": "cast_speed34"
+  }
+ ]
+}

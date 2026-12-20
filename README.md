@@ -50,6 +50,8 @@ uv run pytest
 
 Exulux is under the [MIT licence](LICENSE). It is not affiliated with or endorsed by Grinding Gear Games. Path of Exile 2 and its art belong to them.
 
-Calculations: Path of Building Community, MIT. Item pictures: RePoE. Font: Alegreya Sans, OFL.
+Calculations: Path of Building Community, MIT. Its code is not in this repository: `exulux setup` downloads it, and the installer includes a
+copy of the parts it needs, with its licence. The licences of everything else inside the installer are in its `licenses` folder. Item pictures: RePoE.
+Font: Alegreya Sans, OFL.
 [Fontin](https://www.exljbris.com/fontin.html), the font of the game, is used when you have it: put `Fontin-Regular.ttf`, `Fontin-Bold.ttf` and
 `Fontin-SmallCaps.ttf` in `%LOCALAPPDATA%\Exulux\fonts`. Its licence does not allow us to include it.
