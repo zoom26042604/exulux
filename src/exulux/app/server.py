@@ -10,6 +10,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 from ..paths import WEB
+from . import lootfilter
 from .service import App
 
 # Assembly order. main.js starts the application.
@@ -32,6 +33,7 @@ GET = {
     "goal": lambda app, id, act=0: app.goal(id, act),
     "road": lambda app, id: app.road(id),
     "release": lambda app, id: app.newer(),
+    "filters": lambda app, id: lootfilter.bases() if lootfilter.folder().is_dir() else [],
 }
 POST = {
     "create": lambda app, id, d: {"id": app.create(
@@ -60,6 +62,7 @@ POST = {
     "screenshot": lambda app, id, d: app.screenshot(d["picture"], d["what"]),
     "teach": lambda app, id, d: app.teach(d["icons"]),
     "step": lambda app, id, d: app.step(id, d["step"], bool(d["done"])),
+    "loot-filter": lambda app, id, d: app.loot_filter(id, d.get("base")),
     "import": lambda app, id, d: app.import_build(id, d["text"]),
     "restore": lambda app, id, d: app.restore(id, d["entry"]),
     "add-backup": lambda app, id, d: app.add_backup(d["text"]),

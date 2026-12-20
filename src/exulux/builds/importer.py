@@ -176,8 +176,18 @@ end
 # Real character: its rewards replace those PoB deduces from the level. They go through PoB's
 # custom mods, because its quest list can be behind the game.
 _CHARACTER_LUA = r'''
-return function(penalty, rewards, conditions)
+return function(penalty, rewards, conditions, enemy, gemCap)
   local input = build.configTab.input
+  if enemy then input.enemyIsBoss = enemy end
+  -- skill gems no higher than the uncut gems that can drop by then
+  if gemCap then
+    for _, group in ipairs(build.skillsTab.socketGroupList) do
+      for _, gem in ipairs(group.gemList) do
+        if gem.gemData and not gem.gemData.grantedEffect.support and gem.level > gemCap then gem.level = gemCap end
+      end
+      build.skillsTab:ProcessSocketGroup(group)
+    end
+  end
   for _, quest in ipairs(data.questRewards) do
     if quest.useConfig then
       input["quest" .. quest.Description .. quest.Area .. quest.Info] = quest.Options and "None" or false
@@ -321,7 +331,8 @@ def load_into_engine(eng: PobEngine, b: BuildFile, tree: TreeIndex, level: int |
     eng.run(_CONTEXT_LUA)
     if b.character:
         eng.run(_CHARACTER_LUA)(b.character.get("resistancePenalty"), "\n".join(b.character.get("questRewards", [])),
-                                 " ".join(b.character.get("conditions", [])))
+                                 " ".join(b.character.get("conditions", [])), b.character.get("enemy"),
+                                 b.character.get("gemCap"))
     known_gem = eng.run("return function(id) return build.data.gemsByGameId[id] ~= nil end")
     for skill in b.skills:
         if _active(skill, level):

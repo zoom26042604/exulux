@@ -16,6 +16,7 @@ const numbers = {
       <dl>${row("EnergyShield", "Energy Shield")}${row("Life", "Life")}${row("Mana", "Mana")}${row("Spirit", "Spirit")}
         ${row("Armour", "Armour")}${row("Evasion", "Evasion")}${row("CritChance", "Critical hit chance", "%")}</dl>
       <dl class="resists">${resist("FireResist", "Fire")}${resist("ColdResist", "Cold")}${resist("LightningResist", "Lightning")}${resist("ChaosResist", "Chaos")}</dl>
+      ${counted()}
       ${s.notes.length ? `<details class="limits"><summary>What these numbers leave out (${s.notes.length})</summary><ul>${s.notes.map(n => `<li>${esc(n)}</li>`).join("")}</ul></details>` : ""}`;
   },
 };

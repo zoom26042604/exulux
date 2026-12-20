@@ -44,6 +44,11 @@ const span = (low, high, what) => {
 const effects = (low, high) => `<span class="effect">${span(low.dps, high.dps, "damage")} ${span(low.ehp, high.ehp, "survival")}</span>`;
 const effect = (dps, ehp) => `<span class="effect">${gain(dps, "damage")} ${gain(ehp, "survival")}${
   !gain(dps, "") && !gain(ehp, "") ? "<small>No gain that Path of Building can measure</small>" : ""}</span>`;
+// What the numbers assume about the fight, with a way to change it
+const counted = () => {
+  const when = (app.me.conditions ?? []).map(c => app.over.conditions[c]?.toLowerCase()).filter(Boolean);
+  return `<p class="hint wide">Counted against ${esc((app.over.enemies?.[app.me.enemy] ?? "bosses").toLowerCase())}${when.length ? `, when ${esc(when.join(", "))}` : ""}. <a href="#settings">Change</a></p>`;
+};
 const options = (list, chosen) => list.map(([v, label]) => `<option value="${esc(v)}"${v === chosen ? " selected" : ""}>${esc(label)}</option>`).join("");
 
 // Part calculated in the background: the rest of the page shows without waiting for it

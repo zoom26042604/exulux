@@ -2,6 +2,16 @@
 
 Versions follow [SemVer](https://semver.org): something new raises the middle number, a fix or new game data raises the last one. They do not follow the versions of the game.
 
+## 1.4.0 (2026-12-20)
+
+- The numbers are counted against a boss of the campaign or maps, which scales with your level, instead of a pinnacle boss of level 82. Settings lets you choose normal monsters, bosses or pinnacle bosses, and every page with numbers says what they assume.
+- Jewel sockets are named after the notable next to them, with a link that opens the tree on them. A jewel socket in the passives of an act, and on the tree, says which jewel to put in it, with its modifiers and a trade search.
+- Each passive and ascendancy point of the campaign shows what it brings in damage and survival.
+- The Passives page explains weapon set points.
+- Skill gems in the build of each act are no higher than the uncut gems that can drop by then. The Gems page says how far they go, where that uncut gem drops, and what 20% quality adds to your main skill.
+- The Gear page saves a loot filter named Exulux: the bases and runes to aim for stand out act by act, by area level, in front of the filter you use now.
+- Each item to aim for has a link to the official trade site, searching its kind of item with most of its modifiers, from the bottom of their range.
+
 ## 1.3.0 (2026-12-20)
 
 - Your build, act by act. Choose an act on the Campaign, Passives, Gems or Gear page, and all of them show what to have by the end of it.

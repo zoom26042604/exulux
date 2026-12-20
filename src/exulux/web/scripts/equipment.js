@@ -15,7 +15,19 @@ const equipment = {
 
   // Jewel sockets taken on the tree. PoB names their slot after the passive: "Jewel 15484"
   jewels: () => [...state.alloc.keys()].filter(id => T.nodes[id]?.[2] === "Socket").sort((a, b) => a - b).map(id => `Jewel ${id}`),
-  label: slot => { const n = equipment.jewels().indexOf(slot); return n < 0 ? slot : `Jewel ${n + 1}`; },
+  label: slot => { const n = equipment.jewels().indexOf(slot); return n >= 0 ? `Jewel ${n + 1}` : equipment.near(slot) ? `Jewel socket near ${equipment.near(slot)}` : slot; },
+  // The closest notable or keystone, to find a jewel socket on the tree the way players name it
+  near(slot) {
+    const n = slot.startsWith("Jewel ") && T.nodes[slot.slice(6)];
+    if (!n) return null;
+    let best = null, far = Infinity;
+    for (const m of Object.values(T.nodes)) {
+      if (m[5] || (m[2] !== "Notable" && m[2] !== "Keystone")) continue;
+      const d = (m[0] - n[0]) ** 2 + (m[1] - n[1]) ** 2;
+      if (d < far) { far = d; best = m[3]; }
+    }
+    return best;
+  },
   jewelRow(html) {
     const all = this.jewels();
     return all.length ? `<h3>Jewels</h3><div class="jewels">${all.map(html).join("")}</div>` : "";

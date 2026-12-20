@@ -20,11 +20,11 @@ from ..builds.share_code import decode_pob_code
 from ..league import League, active_league
 from ..pob import PobEngine
 from ..pob.tree import TreeIndex
-from ..sheet import extract
+from ..sheet import extract, trade
 from ..sheet.art import GameArt
 from ..sheet.assets import add_pictures, gem_cards, write_art, write_assets
 from . import character as char
-from . import game_log, release, screenshot, skill_panel
+from . import game_log, lootfilter, release, screenshot, skill_panel
 from .advisor import Advisor
 from .campaign import Campaign
 from .store import Store
@@ -145,8 +145,8 @@ class App:
                            "late": self.league.pob_may_be_late},
                 "characters": characters, "current": current,
                 "classes": sorted({c for c, _ in self.tree.ascendancies.values()}),
-                "conditions": char.CONDITIONS, "version": version("exulux"),
-                "drops": {k: v for k, v in self.campaign.drops.items() if k in ("supportSockets", "supportTier")},
+                "conditions": char.CONDITIONS, "enemies": char.ENEMIES, "version": version("exulux"),
+                "drops": {k: v for k, v in self.campaign.drops.items() if k in ("supportSockets", "supportTier", "jewels")},
                 "acts": [{k: a[k] for k in ("act", "levels", "focus")} for a in self.campaign.acts]}
 
     @_in_engine
@@ -163,7 +163,7 @@ class App:
                     "art": write_art(data["ascendancy"] or "", data["class"], self.assets, self.icons)}
         return self._remember(state, "character", compute) | {
             "id": id, "plan": bool(state.get("plan")), "name": state["name"], "level": state["level"], "penalty": state["penalty"], "focus": state["focus"],
-            "conditions": state["conditions"], "points": char.points(state, self.campaign),
+            "conditions": state["conditions"], "enemy": state.get("enemy", char.ENEMY), "points": char.points(state, self.campaign),
             "quests": state["quests"], "rewards": self.campaign.rewards, "skills": self._skill_names(state),
             "attributes": self._attributes(state), "follow": state.get("guide"), "target": self._target(state),
             "ascendancy": state["build"]["ascendancy"],
@@ -299,6 +299,52 @@ class App:
         """The build to follow: itself for a planned build, or the target of a character."""
         return state if state.get("plan") else self.store.state(t["plan"]) if (t := self._target(state)) else None
 
+    def loot_filter(self, id: int, base: str | None) -> dict:
+        """Saves a loot filter that highlights the gear to aim for, act by act, in front of the chosen filter."""
+        if not self._plan(self.store.state(id)):
+            raise ValueError("Choose a build to follow first, on the Builds page.")
+        stages, low = [], 1
+        for a in self.campaign.acts:
+            g = self.goal(id, a["act"])
+            stages.append(self._looked_for(g, f"act {a['act']}", a["levels"][0], a["levels"][1]))
+            low = a["levels"][1] + 1
+        g = self.goal(id, 0)
+        stages.append(self._looked_for(g, "after the campaign", low, None))
+        path = lootfilter.write(g["name"], stages, base or None)
+        return {"path": str(path), "count": sum(len(s["bases"]) + len(s["runes"]) for s in stages)}
+
+    def _quality_gain(self) -> dict | None:
+        """What 20% quality on the main skill brings, measured by PoB on the build just loaded."""
+        put = self.engine.run('''return function(q)
+          local g = build.skillsTab.socketGroupList[build.mainSocketGroup]
+          for _, gem in ipairs(g and g.gemList or {}) do
+            if gem.gemData and not gem.gemData.grantedEffect.support then
+              local old = gem.quality or 0
+              gem.quality = q
+              build.skillsTab:ProcessSocketGroup(g)
+              return gem.gemData.name, old
+            end
+          end
+        end''')
+        before = self.engine.stats(["CombinedDPS"]).get("CombinedDPS") or 0
+        found = put(20)
+        if not found or not before:
+            return None
+        name, old = found
+        self.engine.recalc()
+        after = self.engine.stats(["CombinedDPS"]).get("CombinedDPS") or 0
+        put(old)
+        self.engine.recalc()
+        return {"skill": name, "from": old, "gain": after / before - 1} if old < 20 else None
+
+    @staticmethod
+    def _looked_for(g: dict, label: str, low: int, high: int | None) -> dict:
+        items = g["stage"]["items"]
+        runes = [r for i in items for r in (i.get("sockets") or {}).get("runes", []) if r != "None"]
+        return {"label": label, "from": low, "to": high, "runes": runes,
+                # flasks drop all the time: the filter would ring for each of them
+                "bases": [i["base"] for i in items if i.get("base") and not i["slot"].startswith("Flask")]}
+
     @_in_engine
     def goal(self, id: int, act: int = 0) -> dict | None:
         """What the build should look like at the end of an act, or when complete (0): gear, gems, passives and numbers."""
@@ -317,10 +363,17 @@ class App:
                       "tier": self.campaign.allows("supportTier", reach)} if act and self.campaign.drops else None
             data = extract.loaded(self.engine, char.to_build(state, self.campaign), self._load(state))
             own = self.engine.stats(["Str", "ReqStr", "Dex", "ReqDex", "Int", "ReqInt"])
+            quality = self._quality_gain()
+            found = trade.links(self.engine, self.league.name)
+            for i in data["items"]:
+                i["trade"] = found.get(i["slot"])
             needs = {k: [own.get(k) or 0, own.get(f"Req{k}") or 0] for k in ("Str", "Dex", "Int")}
             add_pictures(data, self.icons, self.pictures)
             names = {g["name"] for s in data["skills"] for g in s}
+            gem_level = max((g["level"] or 0 for s in data["skills"] for g in s[:1]), default=0)
             return {"needs": needs, "name": plan["name"], "act": act, "level": state["level"], "penalty": state["penalty"], "stage": data,
+                    "quality": quality, "gemLevel": {"level": gem_level, "from": self.campaign.found_from("skillTier", gem_level)
+                                 if any(v >= gem_level for _, v in self.campaign.drops.get("skillTier", [])) else None} if gem_level else None,
                     "skills": [n | {"from": self._used_from(s), "key": "Persistent" not in (self.gem_bank.get(("skill", n["name"]), {}).get("tags") or "")}
                                for s, n in zip(state["build"]["skills"], self._skill_names(state))],
                     "limits": limits, "keys": self.campaign.allows("skillBar", 1) if self.campaign.drops.get("skillBar") else None,
@@ -342,6 +395,7 @@ class App:
         build["passives"] = [p for p in build["passives"] if p["id"] in taken]
         build["skills"] = [s | {"additional_text": None} for s in self._skills_at(plan, act)]  # the level of a gem follows the character's
         reach = self.campaign.reach(act)
+        state["gemCap"] = self.campaign.allows("skillTier", reach)
         self._load(plan)
         items = []
         for i in self._slots(plan):
@@ -417,7 +471,7 @@ class App:
         trials = {self.tree.by_string_id[p["id"]] for p in plan["build"]["passives"]
                   if p["id"] in self.tree.by_string_id and p["id"].startswith("Ascendancy")}
         climb = self.advisor.route(trials, len(trials), char.FOCUS[plan["focus"]]) if trials else []
-        shown = lambda step: {k: step[k] for k in ("id", "name", "type", "stats")} | {
+        shown = lambda step: {k: step.get(k) for k in ("id", "name", "type", "stats", "dps", "ehp")} | {
             "icon": self.icons.get(step.get("icon")), "cost": len(step["path"]), "path": [n["id"] for n in step["path"]]}
         out, spent, low, climbed, trial, had = [], 0, 0, 0, 0, {}
         for a in self.campaign.acts:
@@ -729,6 +783,8 @@ class App:
                     state["penalty"] = v
                 elif key == "focus" and v in char.FOCUS:
                     state["focus"] = v
+                elif key == "enemy" and v in char.ENEMIES:
+                    state["enemy"] = v
                 elif key == "conditions" and isinstance(v, list) and set(v) <= set(char.CONDITIONS):
                     state["conditions"] = sorted(v)
                 elif key == "ascendancy" and (v == "" or self.tree.ascendancies.get(v, (None,))[0] == state["class"]):
@@ -738,7 +794,7 @@ class App:
                 else:
                     raise ValueError(f"This value is not valid: {key}.")
         words = {"name": "Renamed", "level": f"Level {values.get('level')}", "penalty": "Resistance penalty", "focus": "Priority",
-                 "conditions": "Combat conditions", "ascendancy": "Ascendancy", "guide": "Target changed"}
+                 "conditions": "Combat conditions", "enemy": "Enemy", "ascendancy": "Ascendancy", "guide": "Target changed"}
         self._change(id, ", ".join(words.get(k, k) for k in values), edit)
 
     @_in_engine

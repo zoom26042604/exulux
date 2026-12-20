@@ -1,5 +1,7 @@
 """The application from end to end, with PoB, a trial league and the web server."""
+import base64
 import dataclasses
+import gzip
 import json
 import re
 import threading
@@ -304,7 +306,7 @@ def test_advice_counts_the_part_of_the_skill_that_pays(app):
 
 def test_overgrown_plants_hit_harder(app):
     id = app.create("Plants", "Druid")
-    app.update(id, {"level": 40})
+    app.update(id, {"level": 40, "enemy": "Pinnacle"})  # against weaker enemies, more damage also means stronger ailments
     app.skills(id, [{"name": "Thrashing Vines", "supports": []}])
     dry = app.character(id)["stage"]["stats"]["CombinedDPS"]
     app.update(id, {"conditions": ["PlantsOvergrown"]})
@@ -368,6 +370,10 @@ def test_the_build_by_act_is_a_goal_even_without_any_gear(tmp_path):
         taken = [{n["id"] for n in g["stage"]["nodes"]} for g in (first, third, done)]
         assert taken[0] < taken[1] <= taken[2]
         assert first["stage"]["stats"]["Life"] < third["stage"]["stats"]["Life"]
+        found = [i for i in done["stage"]["items"] if i.get("trade")]
+        assert found and all(i["trade"].startswith("https://www.pathofexile.com/trade2/search/poe2/") for i in found)
+        query = json.loads(gzip.decompress(base64.urlsafe_b64decode(found[0]["trade"].rsplit("/", 1)[1])))
+        assert query.get("name") or query["filters"]["type_filters"]["filters"]["category"]["option"] and query["stats"][0]["filters"]
         with pytest.raises(ValueError):
             app.goal(me, 9)
         assert app.goal(app.create("Bob", "Druid")) is None
@@ -414,6 +420,21 @@ def test_each_act_only_asks_for_what_can_drop_by_then(tmp_path):
         app.close()
 
 
+def test_skill_gems_of_an_act_are_no_higher_than_the_uncut_gems_that_drop(tmp_path):
+    league = active_league()
+    log = tmp_path / "Client.txt"
+    log.write_text("", encoding="utf-8")
+    app = App(tmp_path / "assets", Store(tmp_path / "c.db"), league, log)
+    try:
+        target = app.create("Goal", text=(SAMPLE / "early.build").read_text(encoding="utf-8"), plan=True)
+        first = app.goal(target, 1)
+        cap = app.campaign.allows("skillTier", app.campaign.reach(1))
+        levels = [s[0]["level"] for s in first["stage"]["skills"]]
+        assert levels and max(levels) <= cap and first["gemLevel"]["level"] <= cap
+    finally:
+        app.close()
+
+
 def test_a_league_without_drop_levels_sets_no_limit():
     campaign = Campaign([])
     assert campaign.allows("supportSockets", 1) >= 5 and campaign.found_from("supportTier", 5) == 1
@@ -426,3 +447,15 @@ def test_an_item_written_as_text_keeps_the_line_of_its_base(app, id):
     items = {i["slot"]: i for i in app.character(id)["stage"]["items"]}
     assert items["Ring 1"]["implicits"] == ["+25% to Cold Resistance"]
     assert items["Helmet"]["defences"]["Evasion"]["value"] > 0
+
+
+def test_the_enemy_changes_the_numbers(app):
+    """A pinnacle boss resists more than a boss of the campaign."""
+    id = app.create("Enemy", "Druid")
+    app.update(id, {"level": 40})
+    app.skills(id, [{"name": "Thrashing Vines", "supports": []}])
+    boss = app.character(id)["stage"]["stats"]["CombinedDPS"]
+    app.update(id, {"enemy": "Pinnacle"})
+    assert app.character(id)["enemy"] == "Pinnacle"
+    assert app.character(id)["stage"]["stats"]["CombinedDPS"] < boss
+

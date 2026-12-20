@@ -49,7 +49,7 @@ const goal = {
     return `<table class="goal-stats"><thead><tr><th scope="col">Important numbers</th><th scope="col">Aim for</th>${app.me.plan ? "" : "<th scope=\"col\">You have</th>"}</tr></thead><tbody>${[["Life", "Life"], ["EnergyShield", "Energy Shield"],
       ["FireResist", "Fire resistance", "%"], ["ColdResist", "Cold resistance", "%"], ["LightningResist", "Lightning resistance", "%"], ["ChaosResist", "Chaos resistance", "%"],
       ["Armour", "Armour"], ["Evasion", "Evasion"], ["TotalEHP", "Effective hit pool"], ["CombinedDPS", "Damage per second"]].map(row).join("")}</tbody></table>
-      ${g.act ? `<p class="hint wide">Resistances count a campaign penalty of ${g.penalty}%. Only the one of act 5 was checked in game.</p>` : ""}`;
+      ${g.act ? `<p class="hint wide">Resistances count a campaign penalty of ${g.penalty}%. Only the one of act 5 was checked in game.</p>` : ""}${counted()}`;
   },
 
   piece(i) {
@@ -59,6 +59,8 @@ const goal = {
       ${equipment.defences(i, true)}${i.implicits.length > (i.runeLines ?? 0) ? `<ul class="goal-fixed">${i.implicits.slice(i.runeLines ?? 0).map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
       ${i.mods.length ? `<ul class="goal-mods">${i.mods.map(m => `<li class="mod">${esc(this.range(m))}</li>`).join("")}</ul>` : ""}
       ${runes.length ? `<p class="runes">${[...new Set(runes)].map(r => `${i.sockets.art?.[r] ? `<img src="${ASSETS}/items/${esc(i.sockets.art[r])}" alt="">` : ""}${esc(r)}${runes.filter(x => x === r).length > 1 ? " ×2" : ""}`).join(" ")}</p>` : ""}
+      ${i.trade ? `<p><a class="link" href="${esc(i.trade)}" target="_blank" rel="noopener">Search the trade site</a></p>` : ""}
+      ${i.slot.startsWith("Jewel ") ? `<p>${act("goal-socket", "Show the socket on the tree", +i.slot.slice(6), "link")}</p>` : ""}
       ${app.me.plan ? "" : `<p class="worn">${mine ? `You wear <b class="${mine.rarity}">${esc(itemName(mine))}</b>` : "You wear nothing here yet."} ${act("goal-found", mine ? "Replace it" : "Add what I found", i.slot, "link")}</p>`}</div></li>`;
   },
 
@@ -76,9 +78,32 @@ const goal = {
     if (!this.follows()) { $("goal-gear").innerHTML = `<p class="wide">Aim for a build, and this page shows the gear to have at the end of each act, even before you own anything.</p><p><a class="button" href="#builds">Choose a build</a></p>`; return; }
     try {
       const g = await this.load();
-      if (g && $("goal-gear")) { box.innerHTML = `${finder.head()}${this.tabs()}<div id="goal-gear">${this.gear(g)}</div>`; finder.slots(); }
+      if (g && $("goal-gear")) {
+        box.innerHTML = `${finder.head()}${this.tabs()}<div id="goal-gear">${this.gear(g)}</div>${finder.slot ? "" : `<section class="loot" id="loot"></section>`}`; finder.slots();
+        if (!finder.slot) fill("loot", "filters", list => this.loot(list));
+      }
     } catch (e) { if ($("goal-gear")) $("goal-gear").innerHTML = `<p class="down">${esc(e.message)}</p>`; }
   },
+
+  // The jewel the build puts in a socket of the tree, at the end of an act
+  jewel(id, act, card = false) {
+    const g = this.data.get(act);
+    if (!g) return `<p class="hint">Reading the jewel for this socket</p>`;
+    const i = g.stage.items.find(x => x.slot === `Jewel ${id}`);
+    if (!i) {
+      const from = app.over.drops?.jewels?.[0]?.[0];
+      return `<p class="hint">${from ? `Jewels drop from level ${from} areas. Take the socket now, and put a jewel in it when you find one.` : "The build puts no jewel here yet."}</p>`;
+    }
+    return `<div class="jewel-in"><p>Put in it: <b class="${i.rarity}">${esc(i.rarity === "UNIQUE" ? itemName(i) : `${i.base}, rare`)}</b></p>
+      ${i.mods.length ? `<ul class="goal-mods">${i.mods.map(m => `<li class="mod">${esc(this.range(m))}</li>`).join("")}</ul>` : ""}
+      <p class="hint">Two of these modifiers already make it good.${card ? "" : " The gain above counts this jewel."}${i.trade ? ` <a class="link" href="${esc(i.trade)}" target="_blank" rel="noopener">Search the trade site</a>` : ""}</p></div>`;
+  },
+
+  // Loot filter of the whole build, saved in the game's folder
+  loot: list => `<h3>Loot filter</h3><p class="wide">Exulux can save a filter named Exulux that makes the bases and runes of this page stand out, act by act, then keeps the filter you use now for everything else. In game: Options, Game, Item Filter, then choose Exulux.</p>
+    <form data-form="loot" class="fields"><label>Then keep <select name="base">${options([...list.map(f => [f.id, f.name]), ["", "Nothing else: the game shows the rest as usual"]], list[0]?.id ?? "")}</select></label>
+    <p><button class="button">Save the loot filter</button></p></form>
+    <p class="hint wide">Filters chosen on the website are only here once the game has downloaded them. Save again after you change your build or your filter.</p>`,
 
   // --- Gems page ---
   gemRows(g) {
@@ -97,6 +122,12 @@ const goal = {
     const orb = this.ORBS[l.sockets], at = app.over.drops.supportSockets?.find(([, n]) => n === l.sockets)?.[0];
     return `<p class="wide">Supports go up to level ${l.tier} in this act. ${orb ? `${l.others < l.sockets ? "Your main skill" : "Each skill"} can have ${l.sockets} of them with a ${orb} Jeweller's Orb, which drops from level ${at} areas. ${l.others < l.sockets ? `Count on ${l.others} for the others.` : ""}`
       : `Every skill has ${l.sockets} support sockets, and nothing adds a third one yet.`}</p>`;
+  },
+  // How far skill gems go by then, and what quality is worth on the main skill
+  growth(g) {
+    const l = g.gemLevel, q = g.quality, pct = Math.round((q?.gain ?? 0) * 100);
+    return `${l ? `<p class="wide">Skill gems go up to level ${l.level}${g.act ? " in this act" : ""}: an Uncut Skill Gem of level ${l.level} ${l.from ? `drops from level ${l.from} areas` : "comes from maps"}. Use it on your main skill first.</p>` : ""}${
+      q && pct >= 1 ? `<p class="wide">20% quality on ${esc(q.skill)} adds ${pct}% damage. Each Gemcutter's Prism gives it quality.</p>` : ""}`;
   },
   // Skills you press need a key of the skill bar. Persistent ones are switched on in the skill panel
   keys(g) {
@@ -118,7 +149,7 @@ const goal = {
       const g = await this.load();
       if (!g || !$("goal-gems")) return;
       const same = JSON.stringify(g.skills.map(s => [s.name, s.supports])) === JSON.stringify(app.me.skills.map(s => [s.name, s.supports]));
-      box.innerHTML = `${head()}${this.limits(g.limits)}${this.keys(g)}${this.lacks(g)}<ul class="road-gems goal-gems">${this.gemRows(g)}</ul>${app.me.plan || same ? "" : `<p class="row">${act("goal-gems", "I have all of these")}<small>This replaces the gems of your character.</small></p>`}`;
+      box.innerHTML = `${head()}${this.limits(g.limits)}${this.growth(g)}${this.keys(g)}${this.lacks(g)}<ul class="road-gems goal-gems">${this.gemRows(g)}</ul>${app.me.plan || same ? "" : `<p class="row">${act("goal-gems", "I have all of these")}<small>This replaces the gems of your character.</small></p>`}`;
     } catch (e) { box.innerHTML = `${head()}<p class="down">${esc(e.message)}</p>`; }
   },
 };
@@ -134,3 +165,21 @@ actions["goal-act"] = async act => {
 };
 actions["goal-found"] = slot => look(() => { finder.slot = slot; finder.mode = "paste"; finder.view = "list"; finder.slots(); });
 actions["goal-gems"] = () => change("skills", { skills: goal.data.get(goal.act).skills }, "These gems are now on your character");
+
+// Opens the passive tree on a jewel socket
+actions["goal-socket"] = async id => {
+  location.hash = "#passives";
+  for (let i = 0; i < 50 && !$("tree-view"); i++) await new Promise(r => setTimeout(r, 100));
+  if ($("tree-view")) tree.goTo(id);
+};
+
+actions.loot = async (v, form) => {
+  document.body.setAttribute("aria-busy", "true");
+  say("Saving the loot filter: Exulux prepares the gear of every act");
+  try {
+    const done = await send("loot-filter", { base: new FormData(form).get("base") });
+    say(`Saved ${done.path}. Choose Exulux in the game's options.`);
+  } catch (e) { say(e.message, true); }
+  finally { document.body.removeAttribute("aria-busy"); }
+};
+

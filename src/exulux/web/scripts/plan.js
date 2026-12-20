@@ -37,7 +37,8 @@ const plan = {
       ${later.length ? `<h3>${now.length ? "Then" : "Take next"}</h3><p>${now.length ? "Keep this order as you earn points."
         : free ? `The first step needs ${later[0].total} points and you have ${free}. ${act("take", "Start its path", { nodes: later[0].path.slice(0, free).map(n => n.sid) }, "link")}`
         : "You have no point to spend. Keep this order as you earn some."}</p>${now.length ? "" : order}
-        <ol class="plan-steps">${later.map(s => this.step(s, `<p class="hint">${plural(s.total - free, "more point")} needed</p>`)).join("")}</ol>` : ""}`;
+        <ol class="plan-steps">${later.map(s => this.step(s, `<p class="hint">${plural(s.total - free, "more point")} needed</p>`)).join("")}</ol>` : ""}
+      <p class="hint wide">Weapon set points come from the Books of Specialisation, up to 24 in the campaign. They are passive points like the others; on the tree, one of them can also go to a different passive in each weapon set. That only helps a build that switches weapons, so Exulux spends them as normal points.</p>`;
   },
 
   html() {
@@ -72,7 +73,7 @@ const plan = {
   part() {
     if (!this.road) return `<h2>${this.act ? `Act ${this.act}` : "The complete build"}</h2><p class="loading">Spreading the build over the acts</p>`;
     const got = s => s.path.every(i => state.alloc.has(i)) ? "<p class=\"up\">You have it</p>" : "";
-    const list = steps => `<ol class="plan-steps">${steps.map((s, i) => this.step({ ...s, n: i + 1, now: true }, got(s))).join("")}</ol>`;
+    const list = steps => `<ol class="plan-steps">${steps.map((s, i) => this.step({ ...s, n: i + 1, now: true }, got(s) + (s.type === "Socket" ? goal.jewel(s.id, this.act) : ""))).join("")}</ol>`;
     const name = esc(this.road.name);
     if (!this.act) return `<h2>The complete build</h2><p>Every passive of ${name} is marked on the tree. Choose an act to see them in order.</p>`;
     const b = this.parts().at(-1).build, count = b.passives.reduce((n, s) => n + s.cost, 0);
@@ -85,6 +86,11 @@ const plan = {
     try { if (!act) await goal.load(); this.road = await read("road"); } catch (e) { return say(e.message, true); }
     if (asked !== app.me || !$("plan")) return;
     this.draw(); tree.home(true);
+    // the jewels to put in the sockets of this act come with the gear of the act
+    if (act && this.parts().at(-1)?.build.passives.some(s => s.type === "Socket") && !goal.data.has(act)) {
+      try { await goal.load(); } catch { return; }
+      if (asked === app.me && this.act === act && $("plan")) this.draw();
+    }
   },
 
   // Gives the steps to the tree, which numbers and colours them
