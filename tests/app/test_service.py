@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from exulux.app.campaign import Campaign
 from exulux.app.server import make_server
 from exulux.app.service import App
 from exulux.app.store import Store
@@ -349,3 +350,79 @@ def test_weakest_modifier_is_the_one_to_reforge(app):
     assert mark()["line"] == "+12 to maximum Mana"
     app.equip(id, "Ring 1", "Rarity: RARE\nBand\nSapphire Ring\n{fractured}+40 to maximum Life\n+12 to maximum Mana\n+20% to Fire Resistance")
     assert not mark()  # an item is reforged only once
+
+
+def test_the_build_by_act_is_a_goal_even_without_any_gear(tmp_path):
+    """Gear, passives and ascendancy of a target, cut down to what a character can have at the end of an act."""
+    league = active_league()
+    log = tmp_path / "Client.txt"
+    log.write_text("", encoding="utf-8")
+    app = App(tmp_path / "assets", Store(tmp_path / "c.db"), league, log)
+    try:
+        target = app.create("Goal", text=(SAMPLE / "early.build").read_text(encoding="utf-8"), plan=True)
+        me = app.create("Ada", "Druid", guide={"plan": target})
+        assert not app.character(me)["stage"]["items"]
+        first, third, done = app.goal(me, 1), app.goal(me, 3), app.goal(me)
+        assert first["level"] == 15 and first["level"] < third["level"] <= done["level"]
+        assert first["stage"]["items"] and all(i["level"] <= 15 for i in first["stage"]["items"])
+        taken = [{n["id"] for n in g["stage"]["nodes"]} for g in (first, third, done)]
+        assert taken[0] < taken[1] <= taken[2]
+        assert first["stage"]["stats"]["Life"] < third["stage"]["stats"]["Life"]
+        with pytest.raises(ValueError):
+            app.goal(me, 9)
+        assert app.goal(app.create("Bob", "Druid")) is None
+
+        # Nothing chosen yet: the target says which ascendancy to show, and its first passive chooses it
+        route = app.route(me)
+        chosen = app.character(target)["stage"]["ascendancy"]
+        assert app.character(me)["stage"]["ascendancy"] is None and app.character(me)["target"]["ascendancy"] == chosen
+        if route["ascendancy"]:
+            app.take(me, nodes=[n["sid"] for n in route["ascendancy"][0]["path"]])
+            assert app.character(me)["stage"]["ascendancy"] == chosen
+    finally:
+        app.close()
+
+
+def test_each_act_only_asks_for_what_can_drop_by_then(tmp_path):
+    """Support sockets and levels, skills, Spirit and runes follow the area levels of the league."""
+    league = active_league()
+    log = tmp_path / "Client.txt"
+    log.write_text("", encoding="utf-8")
+    app = App(tmp_path / "assets", Store(tmp_path / "c.db"), league, log)
+    try:
+        plan = app.create("Plan", "Ranger", plan=True)
+        app.update(plan, {"level": 65})
+        app.skills(plan, [
+            {"name": "Ice Shot", "level": None, "supports": ["Rapid Attacks II", "Elemental Armament II", "Freeze", "Cold Attunement"]},
+            {"name": "Snipe", "level": None, "supports": ["Concentrated Area", "Cold Attunement", "Window of Opportunity II"]},
+            {"name": "Herald of Ice", "level": None, "supports": []}, {"name": "Wind Dancer", "level": None, "supports": []}])
+        acts = {n: {s["name"]: s["supports"] for s in app.goal(plan, n)["skills"]} for n in (1, 2, 4, 5)}
+        assert "Ice Shot" not in acts[1]  # a tier 5 skill only drops in the last area of the act
+        assert acts[1]["Snipe"] == ["Concentrated Area", "Cold Attunement"]  # two sockets
+        assert "Wind Dancer" not in acts[2]  # the Spirit of act 1 pays for one persistent skill
+        assert acts[2]["Ice Shot"] == ["Rapid Attacks I", "Elemental Armament II", "Freeze"]  # third socket, and the version that drops
+        assert len(acts[2]["Snipe"]) == 2  # the main skill gets the first orb
+        assert len(acts[4]["Ice Shot"]) == 4 and acts[4]["Snipe"][-1] == "Window of Opportunity I"
+        assert acts[5]["Snipe"][-1] == "Window of Opportunity II"
+        skills = {s["name"]: s for s in app.goal(plan, 2)["skills"]}
+        assert skills["Ice Shot"]["from"] >= 14 and skills["Ice Shot"]["key"] and not skills["Herald of Ice"]["key"]
+        assert app.goal(plan, 2)["keys"] == 7
+        offered = {s["name"] for s in app.supports(plan, app.character(plan)["skills"], 0)}
+        assert "Rapid Attacks I" in offered or "Heavy Projectiles I" in offered
+        assert not offered & {"Poison I", "Bleed I", "Pin II"}  # retired in 1.0
+    finally:
+        app.close()
+
+
+def test_a_league_without_drop_levels_sets_no_limit():
+    campaign = Campaign([])
+    assert campaign.allows("supportSockets", 1) >= 5 and campaign.found_from("supportTier", 5) == 1
+
+
+def test_an_item_written_as_text_keeps_the_line_of_its_base(app, id):
+    """A ring gets its resistance and an armour shows its defences, even when only the modifiers were written."""
+    app.equip(id, "Ring 1", "Rarity: RARE\nTest Loop\nSapphire Ring\nItem Level: 40\n+30 to maximum Life")
+    app.equip(id, "Helmet", "Rarity: RARE\nTest Cap\nFelt Cap\nItem Level: 40\n+30 to maximum Life")
+    items = {i["slot"]: i for i in app.character(id)["stage"]["items"]}
+    assert items["Ring 1"]["implicits"] == ["+25% to Cold Resistance"]
+    assert items["Helmet"]["defences"]["Evasion"]["value"] > 0

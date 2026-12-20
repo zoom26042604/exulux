@@ -41,7 +41,7 @@ const bench = {
   changed() { return JSON.stringify(this.clean()) !== JSON.stringify(app.me.skills); },
   picksSkill() { return typeof this.target !== "number" || this.triggered; },
 
-  html: () => `<section id="gem-shot" class="gem-shot">${shots.gems()}</section><section id="bench" class="bench"><h2 class="away">Gems</h2><div id="rail" class="rail"></div><div id="stage" class="stage"></div>
+  html: () => `<section id="gem-shot" class="gem-shot">${shots.gems()}</section><section id="goal-gems"></section><section id="bench" class="bench"><h2 class="away">Gems</h2><div id="rail" class="rail"></div><div id="stage" class="stage"></div>
     <div id="vault" class="vault"></div></section>`,
 
   rail() {
@@ -68,8 +68,14 @@ const bench = {
       <div class="about"><h3 class="${told ? attribute(g) : ""}">${esc(told ?? "Empty socket")}</h3>
         ${on && this.target !== "skill" ? `<p>${esc(g?.text ?? "")}</p>${misfit.has(on) ? `<p class="down">This does nothing for ${esc(s.name)}.</p>` : ""}<p class="row">${act("bench-empty", "Take it out", undefined, "link")}</p>`
           : this.target === "skill" ? `<p>${esc(g?.text ?? "")}</p><p class="row"><label>Level <input type="number" min="1" max="40" id="bench-level" value="${s.level ?? ""}" placeholder="${this.result?.now?.level ?? "auto"}"></label>${act("bench-drop", "Remove this skill", undefined, "link")}</p>`
-          : "<p>Pick a support, or drag one here.</p>"}</div>
+          : `<p>Pick a support, or drag one here.${this.orb(this.target)}</p>`}</div>
       <div id="bench-numbers" aria-live="polite">${this.numbers()}</div>`;
+  },
+
+  // What opens a socket after the first two
+  orb(i) {
+    const step = app.over.drops.supportSockets?.find(([, n]) => n === i + 1);
+    return step && goal.ORBS[i + 1] ? ` This socket needs a ${goal.ORBS[i + 1]} Jeweller's Orb, which drops from level ${step[0]} areas.` : "";
   },
 
   numbers() {
@@ -126,7 +132,8 @@ const bench = {
       : (this.list ?? []).map(r => ({ ...r, g: bank.byName.get(r.name) })).filter(r => r.g && (this.lineage || !r.g.lineage));
     const text = g => `${g.name} ${g.tags} ${g.text}`.toLowerCase();
     const all = ranked.filter(({ g }) => (!this.cut || attribute(g) === this.cut) && words.every(w => text(g).includes(w)));
-    const later = x => (x.g.from ?? 0) > app.me.level;
+    const later = x => (x.g.from ?? 0) > app.me.level || skill && !x.g.tier;
+    if (!skill) all.sort((a, b) => later(a) - later(b)); // what cannot drop yet comes last, still most useful first
     return skill ? all.sort((a, b) => later(a) - later(b) || a.g.name.localeCompare(b.g.name)) : all;
   },
 
@@ -135,9 +142,10 @@ const bench = {
     if (!list) return;
     const skill = this.picksSkill(), all = this.found(), shown = this.SHOWN + this.more, here = this.draft[this.skill]?.supports ?? [];
     list.innerHTML = all.slice(0, shown).map(({ g, dps, ehp, clash }) => {
-      const note = skill ? g.from > app.me.level ? `<small>level ${g.from}</small>` : "" : clash ? `<small>replaces ${esc(clash)}</small>`
+      const note = skill && !g.tier ? "<small>not from an uncut gem</small>" : skill ? g.from > app.me.level ? `<small>level ${g.from}</small>` : "" : clash ? `<small>replaces ${esc(clash)}</small>`
         : Math.abs(dps) >= .0005 ? `<span class="${dps > 0 ? "up" : "down"}">${percent(dps)}</span>` : Math.abs(ehp) >= .0005 ? `<span class="${ehp > 0 ? "up" : "down"}">${percent(ehp)} life</span>` : "<small>not measured</small>";
-      return `<li><button draggable="true" data-act="bench-put" data-v="${value(g.name)}" data-gem="${esc(g.name)}" data-hover${g.lineage ? " class=\"lineage\"" : ""} aria-pressed="${!skill && here.includes(g.name)}">${gemPicture(g.name)}<b>${esc(g.name)}</b>${note}</button></li>`;
+      const later = !skill && g.from > app.me.level ? `<small>from level ${g.from}</small>` : "";
+      return `<li><button draggable="true" data-act="bench-put" data-v="${value(g.name)}" data-gem="${esc(g.name)}" data-hover${g.lineage ? " class=\"lineage\"" : ""} aria-pressed="${!skill && here.includes(g.name)}">${gemPicture(g.name)}<b>${esc(g.name)}</b>${note}${later}</button></li>`;
     }).join("") || (this.list || skill ? "<li class=\"none\">No gem matches.</li>" : "<li class=\"none loading\">Trying every support on your skill</li>");
     $("vault-more").innerHTML = all.length > shown ? act("vault-more", `Show more (${all.length - shown} left)`, undefined, "link") : "";
     if ($("vault-hint")) $("vault-hint").textContent = this.list ? `${this.list.length} supports work with it. The gain is compared with this socket empty.` : "";
@@ -211,7 +219,7 @@ views.gems = {
   async show() {
     try { await bank.load(); } catch (e) { return say(e.message, true); }
     if (!$("bench")) return;
-    bench.open(); bench.ask();
+    goal.showGems(); bench.open(); bench.ask();
   },
   start() {
     const root = $("bench");

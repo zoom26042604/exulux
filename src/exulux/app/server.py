@@ -13,9 +13,9 @@ from ..paths import WEB
 from .service import App
 
 # Assembly order. main.js starts the application.
-SCRIPTS = ["core", "details", "numbers", "equipment", "skills", "tree", "api", "now", "bench", "character", "plan", "runes", "item", "bank", "screenshot", "campaign", "builds",
+SCRIPTS = ["core", "details", "numbers", "equipment", "skills", "tree", "api", "now", "bench", "character", "plan", "runes", "item", "bank", "goal", "screenshot", "campaign", "builds",
            "characters", "guide", "settings", "update", "main"]
-STYLES = ["tokens", "base", "header", "tabs", "numbers", "equipment", "skills", "tree", "details", "app", "bench", "bank", "road"]
+STYLES = ["tokens", "base", "header", "tabs", "numbers", "equipment", "skills", "tree", "details", "app", "bench", "bank", "road", "goal"]
 MAX_BODY = 20_000_000
 mimetypes.add_type("image/webp", ".webp")
 mimetypes.add_type("font/woff2", ".woff2")
@@ -29,6 +29,7 @@ GET = {
     "gear": lambda app, id: app.gear(id),
     "live": lambda app, id: app.live(id),
     "bank": lambda app, id: app.bank(),
+    "goal": lambda app, id, act=0: app.goal(id, act),
     "road": lambda app, id: app.road(id),
     "release": lambda app, id: app.newer(),
 }
@@ -124,7 +125,8 @@ class Handler(BaseHTTPRequestHandler):
         id = int(query["id"][0]) if re.fullmatch(r"\d+", query.get("id", [""])[0]) else 0
         if path.startswith("/api/"):
             action = GET.get(path[5:])
-            return self._api(lambda: action(self.app, id)) if action else self._json(404, {"error": "Unknown request."})
+            more = [int(query["act"][0])] if re.fullmatch(r"\d", query.get("act", [""])[0]) and path == "/api/goal" else []
+            return self._api(lambda: action(self.app, id, *more)) if action else self._json(404, {"error": "Unknown request."})
         if path == "/":
             return self._file(WEB, "index.html")
         if path in ("/app.js", "/app.css"):

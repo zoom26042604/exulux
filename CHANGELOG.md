@@ -2,6 +2,19 @@
 
 Versions follow [SemVer](https://semver.org): something new raises the middle number, a fix or new game data raises the last one. They do not follow the versions of the game.
 
+## 1.3.0 (2026-12-20)
+
+- Your build, act by act. Choose an act on the Campaign, Passives, Gems or Gear page, and all of them show what to have by the end of it.
+- The Gear page opens on the gear to aim for, even when you own nothing yet: for each slot, a base you can wear by then, the modifiers to look for with their range, the runes, and the important numbers next to yours. The Character page stays what you wear now.
+- The Gems page lists the skills and supports of the act, and what you still miss.
+- The Passives page numbers the passives of the act on the tree, keeps the ones of earlier acts marked, and adds the ascendancy passives after each trial.
+- The ascendancy tree is no longer empty for a character who has not ascended. It shows the one of your target build, or any other of your class, and taking its first passive chooses it.
+- Each act only asks for what can drop by then: two supports per skill in act 1, a third for your main skill in act 2, a fourth in act 4, supports of the level that drops, skills and Spirit you can have, and lesser runes first. A support that comes later is replaced by its lesser version until then.
+- The Gems page says which Jeweller's Orb opens a socket and where it starts to drop. Supports and skills you cannot find yet come last, and the supports retired in 1.0 are no longer offered.
+- Each gem of an act shows the level it needs, and the Gems page warns when an act has more skills to press than the 7 keys of the skill bar. Persistent skills need no key.
+- Rings, amulets, belts and weapons keep the line of their base (the resistance of a Sapphire Ring, the charm slots of a belt) when an item is written as text, so the numbers count it. Items show their Armour, Evasion and Energy Shield: the gear to aim for gives the total from the lowest to the highest rolls, next to the fixed value of the base.
+- A quiver is no longer lost when the bow comes after it in a build.
+
 ## 1.2.0 (2026-12-20)
 
 - Combos count. A skill with several hits (Boneshatter's strike then its shockwave, Snipe's arrow then its explosion) shows each of them on the Gems page. The strongest counts for all advice, and you can choose another.

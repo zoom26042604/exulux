@@ -11,8 +11,28 @@
   "https://poe2atlas.wiki/rewards/act-1-to-6-rewards-guide/"
  ],
  "checked": "2026-12-20",
+ "drops": {
+  "about": "What an area level allows, as [area level, value]. supportSockets: 2 without an orb, then Lesser, Greater and Perfect Jeweller's Orbs. skillTier: best new skill an uncut gem gives. itemSockets is our own choice for a character that finds its gear, not a rule of the game.",
+  "sources": [
+   "https://outputlag.com/guides/path-of-exile-2-1-0-support-gems/",
+   "https://raiddex.com/en/path-of-exile-2/guides/skill-gems",
+   "https://raiddex.com/en/path-of-exile-2/guides/leveling-guide",
+   "https://raiddex.com/en/path-of-exile-2/items/lesser-jewellers-orb",
+   "https://raiddex.com/en/path-of-exile-2/items/ruby",
+   "https://wikily.gg/path-of-exile-2/currency/greater-desert-rune"
+  ],
+  "supportSockets": [[1, 2], [25, 3], [45, 4], [65, 5]],
+  "supportTier": [[1, 1], [16, 2], [33, 3], [45, 4], [55, 5]],
+  "skillTier": [[1, 1], [7, 3], [11, 4], [15, 5], [23, 7], [27, 8], [32, 9], [42, 11], [53, 13], [59, 14]],
+  "charmSlots": [[1, 1], [21, 2], [30, 3]],
+  "itemSockets": [[1, 1], [16, 4]],
+  "jewels": [[20, 1]],
+  "runeTier": [[5, 1], [31, 2], [52, 3], [65, 4]],
+  "skillBar": [[1, 7]],
+  "skillBarAbout": "Keys for skills you press, counted in game by the player. Persistent skills (Spirit) are switched on in the skill panel and take no key."
+ },
  "acts": [
-  {"act": 1, "levels": [1, 15], "town": "Clearfell Encampment",
+  {"act": 1, "levels": [1, 15], "penalty": -10, "town": "Clearfell Encampment",
    "focus": [
     {"what": "Boots with movement speed", "why": "It is the modifier that saves the most time. They roll 10% from level 1. Look again at levels 16, 33 and 46, when a better tier unlocks."},
     {"what": "Support gems as soon as they drop", "why": "The Devourer, Areagne and Ervig each give an uncut one. Socket them into your main skill first."},
@@ -38,7 +58,7 @@
     {"area": "Ogham Manor", "do": "Kill Candlemass on the way.", "reward": "candlemass", "optional": true},
     {"area": "Ogham Manor", "do": "Beat Count Geonor."}
    ]},
-  {"act": 2, "levels": [16, 32], "town": "The Ardura Caravan",
+  {"act": 2, "levels": [16, 32], "penalty": -20, "trial": 2, "town": "The Ardura Caravan",
    "focus": [
     {"what": "Fire resistance before the Mawdun Mine", "why": "Rudja deals fire damage. A Ruby Charm helps too."},
     {"what": "Your first ascension", "why": "Balbala drops the Djinn Barya that opens the Trial of the Sekhemas. Its first floor gives 2 ascendancy points."},
@@ -66,7 +86,7 @@
     {"area": "The Spires of Deshar", "do": "Beat Tor Gul, the Defiler. He deals physical, fire and poison damage."},
     {"area": "Dreadnought", "do": "Beat Jamanra, the Abomination."}
    ]},
-  {"act": 3, "levels": [33, 45], "town": "Ziggurat Encampment",
+  {"act": 3, "levels": [33, 45], "penalty": -30, "trial": 2, "town": "Ziggurat Encampment",
    "focus": [
     {"what": "A better life flask", "why": "The one from the start heals too little by now. Change it whenever your level allows."},
     {"what": "Your second ascension", "why": "Xyclucian drops the ultimatum that opens the Trial of Chaos, in the same zone. It gives ascendancy points 3 and 4."},
@@ -92,7 +112,7 @@
     {"area": "Aggorat", "do": "Find the Sacrificial Heart and use it at the altar. Keep the dagger in your bag.", "reward": "sacrificial-heart", "optional": true},
     {"area": "The Black Chambers", "do": "Beat Doryani."}
    ]},
-  {"act": 4, "levels": [46, 53], "town": "Kingsmarch",
+  {"act": 4, "levels": [46, 53], "penalty": -40, "town": "Kingsmarch",
    "focus": [
     {"what": "Islands in any order", "why": "Each island you finish makes the others a level harder. Start with the rewards you want most."},
     {"what": "Resistances from the tattoos", "why": "The three tests give 5% resistance or 5 attribute points each. Take the resistance until you reach 75%."},
@@ -119,7 +139,7 @@
     {"area": "Ngakanu", "do": "Cross the village."},
     {"area": "Heart of the Tribe", "do": "Beat Tavakai."}
    ]},
-  {"act": 5, "levels": [54, 60], "town": "The Hideaway",
+  {"act": 5, "levels": [54, 60], "penalty": -50, "town": "The Hideaway",
    "focus": [
     {"what": "The Cisterns on your first visit", "why": "The story never brings you back there, and the vial gives 5% life."},
     {"what": "The third spirit skull", "why": "The Blighted Crypt is easy to miss. It gives 40 Spirit, the largest of the three."},
@@ -145,7 +165,7 @@
     {"area": "Noble Terraces", "do": "Beat Magnus, Gavel of the Saviour."},
     {"area": "Square of the Saviour", "do": "Beat Lumerius."}
    ]},
-  {"act": 6, "levels": [61, 65], "town": "All That Remains",
+  {"act": 6, "levels": [61, 65], "penalty": -60, "town": "All That Remains",
    "focus": [
     {"what": "All elemental resistances at 75%", "why": "The Beast uses every element, and so will the maps that follow."},
     {"what": "Your last passive points", "why": "Oriana and Doryani give the last four. Her book can take half a minute to drop: wait for it."},

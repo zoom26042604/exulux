@@ -1,6 +1,6 @@
 // Panel over the passive tree: what to take now, what comes next, and why. The same steps are numbered on the tree.
 const plan = {
-  data: null, who: null, act: null, // act: passives of one act of the campaign, shown instead of the route
+  data: null, who: null, act: null, road: null, // act: part of the build shown instead of the route (0: all of it). road: passives of every act
   open: true,
   FOCUS: { damage: "mostly damage", balanced: "damage and survival equally", survival: "mostly survival" },
 
@@ -41,13 +41,13 @@ const plan = {
   },
 
   html() {
-    if (this.act) return `<h2>Act ${this.act.act}</h2><p>The passives ${esc(this.act.name)} takes in this act, in order.</p><p>${act("plan-now", "Back to what to take now", undefined, "link")}</p>
-      <ol class="plan-steps">${this.act.steps.map((s, i) => this.step({ ...s, n: i + 1, now: true })).join("")}</ol>`;
+    const tabs = goal.follows() ? goal.tabs("Now") : "";
+    if (this.act !== null) return tabs + this.part();
     const d = this.data, t = d?.target;
-    if (!d) return "<h2>What to take</h2><p class=\"loading\">Calculating every path</p>";
+    if (!d) return tabs + "<h2>What to take</h2><p class=\"loading\">Calculating every path</p>";
     const list = nodes => nodes.map(n => act("tree-go", esc(n.name), n.id, "link")).join(", ");
     const mine = stage().nodes.filter(n => ["Notable", "Keystone"].includes(T.nodes[n.id]?.[2])).sort((a, b) => a.name.localeCompare(b.name));
-    return `<h2>What to take</h2><p>${t ? `Aiming for <b>${esc(t.name)}</b>. You have ${d.progress.have} of its ${d.progress.all} passives.`
+    return `${tabs}<h2>What to take</h2><p>${t ? `Aiming for <b>${esc(t.name)}</b>. You have ${d.progress.have} of its ${d.progress.all} passives.`
       : `The notables near you that bring the most. Read each one first: Path of Building does not weigh every drawback. For a full route, <a href="#builds">aim for a build</a>.`}</p>
       ${this.route()}
       ${this.trials()}
@@ -67,9 +67,37 @@ const plan = {
       ${this.data.target ? "" : `<p class="hint">Only what Path of Building can measure counts here. Read the others on the tree before you choose.</p>`}`;
   },
 
+  // One part of the build: the passives of an act, or everything in order
+  parts() { return (this.road?.acts ?? []).filter(a => a.build && (!this.act || a.act <= this.act)); },
+  part() {
+    if (!this.road) return `<h2>${this.act ? `Act ${this.act}` : "The complete build"}</h2><p class="loading">Spreading the build over the acts</p>`;
+    const got = s => s.path.every(i => state.alloc.has(i)) ? "<p class=\"up\">You have it</p>" : "";
+    const list = steps => `<ol class="plan-steps">${steps.map((s, i) => this.step({ ...s, n: i + 1, now: true }, got(s))).join("")}</ol>`;
+    const name = esc(this.road.name);
+    if (!this.act) return `<h2>The complete build</h2><p>Every passive of ${name} is marked on the tree. Choose an act to see them in order.</p>`;
+    const b = this.parts().at(-1).build, count = b.passives.reduce((n, s) => n + s.cost, 0);
+    return `<h2>Act ${this.act}</h2><p>${name} takes ${plural(count, "passive point")} in this act. The numbers are on the tree, and the acts before are marked too.</p>
+      ${b.ascendancy.length ? `<h3>Ascendancy, after the trial</h3>${list(b.ascendancy)}` : ""}<h3>Passives, in this order</h3>${b.passives.length ? list(b.passives) : "<p>Nothing new to take here.</p>"}`;
+  },
+  async showAct(act) {
+    this.act = act; this.draw();
+    const asked = app.me;
+    try { if (!act) await goal.load(); this.road = await read("road"); } catch (e) { return say(e.message, true); }
+    if (asked !== app.me || !$("plan")) return;
+    this.draw(); tree.home(true);
+  },
+
   // Gives the steps to the tree, which numbers and colours them
   mark() {
-    if (this.act) return tree.steps(this.act.steps.map((s, i) => ({ n: i + 1, now: true, ids: s.path })));
+    if (this.act === 0) { // everything, without numbers
+      const ids = (app.me.plan ? stage().nodes : goal.data.get(0)?.stage.nodes ?? []).map(n => n.id);
+      return tree.steps(ids.map(id => ({ now: true, ids: [id] })));
+    }
+    if (this.act) {
+      const all = this.parts(), last = all.at(-1)?.build, steps = all.slice(0, -1).flatMap(a => [...a.build.passives, ...a.build.ascendancy]).map(s => ({ now: false, ids: s.path }));
+      if (last) for (const list of [last.passives, last.ascendancy]) list.forEach((s, i) => steps.push({ n: i + 1, now: true, ids: s.path }));
+      return tree.steps(steps);
+    }
     if (!this.data) return tree.steps([]);
     const { now, later } = this.split(), ids = s => s.path.map(n => n.id);
     tree.steps([...[...now, ...later].map(s => ({ n: s.n, now: s.now, ids: ids(s) })), ...this.data.ascendancy.map((s, i) => ({ n: i + 1, now: true, ids: ids(s) }))]);
@@ -87,7 +115,13 @@ const plan = {
   },
 
   async load(keep) {
-    if (this.who !== app.me.id) { this.who = app.me.id; this.data = this.act = null; }
+    if (this.who !== app.me.id) { this.who = app.me.id; this.data = this.act = this.road = null; }
+    goal.reset();
+    this.act = goal.picked && goal.follows() ? goal.act : null;
+    if (this.act !== null) {
+      this.road = null;
+      return this.showAct(this.act);
+    }
     const first = !this.data || !keep, asked = app.me;
     this.draw(); // the last route stays while the new one is calculated
     $("plan").setAttribute("aria-busy", "true");
@@ -95,7 +129,7 @@ const plan = {
       const data = await read("route");
       if (asked !== app.me || !$("plan")) return;
       this.data = data; this.draw();
-      if (first) this.act ? tree.over(this.act.steps.flatMap(s => s.path)) : tree.home();
+      if (first && this.act === null) tree.home();
     } catch (e) { say(e.message, true); }
     finally { $("plan")?.removeAttribute("aria-busy"); }
   },
@@ -108,8 +142,8 @@ const plan = {
   },
 };
 actions["tree-show"] = ids => tree.over(ids);
+actions["tree-which"] = name => tree.look(name);
 actions["tree-go"] = id => tree.goTo(id);
-actions["plan-now"] = () => { plan.act = null; plan.draw(); tree.home(true); };
 
 views.passives = {
   html: tree.html,

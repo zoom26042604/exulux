@@ -1,0 +1,136 @@
+// The build to follow, as it should be at the end of each act. One act is chosen for the whole application:
+// the Campaign, Passives, Gems and Gear pages all show the same one.
+const goal = {
+  // act: number, 0 for the complete build, null until we know. picked: the player chose it, so every page follows
+  act: null, picked: false, who: null, data: new Map(),
+
+  follows: () => app.me.plan || app.me.target,
+  words: act => act ? `by the end of act ${act}` : "in the complete build",
+  // The act of the character's level. Past the campaign: the complete build
+  mine: () => app.over.acts.find(a => app.me.level <= a.levels[1])?.act ?? 0,
+
+  reset() {
+    const key = `${app.me.id} ${app.me.target?.key ?? ""}`;
+    if (this.who !== key) { this.who = key; this.act = null; this.picked = false; this.data.clear(); }
+    if (app.me.plan) this.data.clear(); // a planned build can have changed since
+  },
+  async load() {
+    this.reset();
+    this.act ??= this.mine();
+    if (!this.follows()) return null;
+    const act = this.act, who = this.who;
+    if (!this.data.has(act)) {
+      const found = await request(`goal?id=${app.me.id}&act=${act}`);
+      if (who !== this.who) return null;
+      Object.assign(B.gems, found.gems);
+      this.data.set(act, found);
+    }
+    return act === this.act ? this.data.get(act) : null;
+  },
+
+  tabs(now) { // now: label of a first choice that is not an act
+    if (!app.over.acts.length) return "";
+    const tab = (v, label, note) => `<button data-act="goal-act" data-v="${value(v)}" aria-pressed="${v === (now && plan.act === null ? "now" : this.act)}"><b>${label}</b>${note ? `<small>${note}</small>` : ""}</button>`;
+    return `<div class="act-tabs goal-tabs" role="group" aria-label="Part of the build">${now ? tab("now", now) : ""}${app.over.acts.map(a => tab(a.act, `Act ${a.act}`, `Level ${a.levels[1]}`)).join("")}${
+      tab(0, "Final", this.level() ? `Level ${this.level()}` : "")}</div>`;
+  },
+  level: () => app.me.plan ? app.me.level : app.me.target?.level,
+
+  // --- Gear page: the gear to aim for, next to what the character wears ---
+  item: slot => goal.data.get(goal.act)?.stage.items.find(i => i.slot === slot),
+  own: slot => app.me.plan ? null : equipment.find(slot),
+  range: m => m.affixes?.length === 1 ? ranged(m.affixes[0].range) : m.line,
+
+  stats(g) {
+    const row = ([key, label, unit = ""]) => {
+      const want = g.stage.stats[key] ?? 0, have = app.me.stage.stats[key] ?? 0;
+      return want || have ? `<tr><th scope="row">${label}</th><td>${fmt(want)}${unit}</td>${app.me.plan ? "" : `<td class="${have >= want ? "up" : "down"}">${fmt(have)}${unit}</td>`}</tr>` : "";
+    };
+    return `<table class="goal-stats"><thead><tr><th scope="col">Important numbers</th><th scope="col">Aim for</th>${app.me.plan ? "" : "<th scope=\"col\">You have</th>"}</tr></thead><tbody>${[["Life", "Life"], ["EnergyShield", "Energy Shield"],
+      ["FireResist", "Fire resistance", "%"], ["ColdResist", "Cold resistance", "%"], ["LightningResist", "Lightning resistance", "%"], ["ChaosResist", "Chaos resistance", "%"],
+      ["Armour", "Armour"], ["Evasion", "Evasion"], ["TotalEHP", "Effective hit pool"], ["CombinedDPS", "Damage per second"]].map(row).join("")}</tbody></table>
+      ${g.act ? `<p class="hint wide">Resistances count a campaign penalty of ${g.penalty}%. Only the one of act 5 was checked in game.</p>` : ""}`;
+  },
+
+  piece(i) {
+    const mine = this.own(i.slot), label = equipment.label(i.slot), runes = i.sockets?.runes.filter(r => r !== "None") ?? [];
+    return `<li><button class="pic" data-act="find-slot" data-v="${value(i.slot)}" aria-label="${esc(label)}, only this slot">${i.art ? `<img src="${ASSETS}/items/${esc(i.art)}" alt="">` : ""}</button>
+      <div><h3>${esc(label)}</h3><p class="base"><b class="${i.rarity}">${esc(i.rarity === "UNIQUE" ? itemName(i) : i.base)}</b>${i.level > 1 ? `<small>level ${i.level}</small>` : ""}</p>
+      ${equipment.defences(i, true)}${i.implicits.length > (i.runeLines ?? 0) ? `<ul class="goal-fixed">${i.implicits.slice(i.runeLines ?? 0).map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
+      ${i.mods.length ? `<ul class="goal-mods">${i.mods.map(m => `<li class="mod">${esc(this.range(m))}</li>`).join("")}</ul>` : ""}
+      ${runes.length ? `<p class="runes">${[...new Set(runes)].map(r => `${i.sockets.art?.[r] ? `<img src="${ASSETS}/items/${esc(i.sockets.art[r])}" alt="">` : ""}${esc(r)}${runes.filter(x => x === r).length > 1 ? " ×2" : ""}`).join(" ")}</p>` : ""}
+      ${app.me.plan ? "" : `<p class="worn">${mine ? `You wear <b class="${mine.rarity}">${esc(itemName(mine))}</b>` : "You wear nothing here yet."} ${act("goal-found", mine ? "Replace it" : "Add what I found", i.slot, "link")}</p>`}</div></li>`;
+  },
+
+  gear(g) {
+    const order = [...equipment.SLOTS.map(s => s[1]), ...g.stage.items.map(i => i.slot).filter(s => s.startsWith("Jewel "))];
+    const all = order.map(s => g.stage.items.find(i => i.slot === s)).filter(Boolean), some = finder.slot ? all.filter(i => i.slot === finder.slot) : all;
+    const focus = app.over.acts.find(a => a.act === g.act)?.focus ?? [];
+    return `${finder.slot ? "" : `<div class="goal-top"><div>${this.stats(g)}</div>${focus.length ? `<div><h3>Focus on this first</h3><dl class="focus">${focus.map(f => `<dt>${esc(f.what)}</dt><dd>${esc(f.why)}</dd>`).join("")}</dl></div>` : ""}</div>`}
+      ${some.length ? `<ul class="goal-gear">${some.map(i => this.piece(i)).join("")}</ul>` : `<p>${esc(g.name)} has nothing in this slot by then.</p>`}
+      <p class="hint wide">These items are examples to aim for, not exact drops. Look for these modifiers on your finds: an item with two or three of them is already good. The ranges are those of the tier to aim for at level ${g.level}.</p>`;
+  },
+
+  async showGear(box) {
+    box.innerHTML = `${finder.head()}${this.follows() ? this.tabs() : ""}<div id="goal-gear"><p class="loading">Preparing the gear of this act</p></div>`;
+    if (!this.follows()) { $("goal-gear").innerHTML = `<p class="wide">Aim for a build, and this page shows the gear to have at the end of each act, even before you own anything.</p><p><a class="button" href="#builds">Choose a build</a></p>`; return; }
+    try {
+      const g = await this.load();
+      if (g && $("goal-gear")) { box.innerHTML = `${finder.head()}${this.tabs()}<div id="goal-gear">${this.gear(g)}</div>`; finder.slots(); }
+    } catch (e) { if ($("goal-gear")) $("goal-gear").innerHTML = `<p class="down">${esc(e.message)}</p>`; }
+  },
+
+  // --- Gems page ---
+  gemRows(g) {
+    const have = new Map(app.me.skills.map(s => [s.name, s]));
+    return g.skills.map(s => {
+      const mine = have.get(s.name), missing = s.supports.filter(x => !mine?.supports.includes(x));
+      const note = (s.from > 1 ? `<small>from level ${s.from}${s.key ? "" : ", no key needed"}</small>` : s.key ? "" : "<small>no key needed</small>") + (app.me.plan ? "" : !mine ? "<small class=\"down\">to get</small>" : missing.length ? `<small class="down">${plural(missing.length, "support")} to add</small>` : "<small class=\"up\">ready</small>");
+      return `<li><button data-gem="${esc(s.name)}">${gemPicture(s.name)}<span><b>${esc(s.name)}</b>${note}</span></button>
+        ${s.supports.length ? `<p class="with">${s.supports.map(x => `<button data-gem="${esc(x)}" aria-label="${esc(x)}"${!app.me.plan && missing.includes(x) ? " class=\"missing\"" : ""}>${gemPicture(x)}</button>`).join("")}</p>` : ""}</li>`;
+    }).join("");
+  },
+  // What can be found by then. The orb names follow the number of sockets
+  ORBS: { 3: "Lesser", 4: "Greater", 5: "Perfect" },
+  limits(l) {
+    if (!l) return "";
+    const orb = this.ORBS[l.sockets], at = app.over.drops.supportSockets?.find(([, n]) => n === l.sockets)?.[0];
+    return `<p class="wide">Supports go up to level ${l.tier} in this act. ${orb ? `${l.others < l.sockets ? "Your main skill" : "Each skill"} can have ${l.sockets} of them with a ${orb} Jeweller's Orb, which drops from level ${at} areas. ${l.others < l.sockets ? `Count on ${l.others} for the others.` : ""}`
+      : `Every skill has ${l.sockets} support sockets, and nothing adds a third one yet.`}</p>`;
+  },
+  // Skills you press need a key of the skill bar. Persistent ones are switched on in the skill panel
+  keys(g) {
+    const n = g.skills.filter(s => s.key).length;
+    return g.keys && n > g.keys ? `<p class="down">${n} skills to press, for ${g.keys} keys: keep the first ${g.keys} on your bar.</p>` : "";
+  },
+  lacks(g) {
+    const list = [["Str", "Strength"], ["Dex", "Dexterity"], ["Int", "Intelligence"]].map(([k, n]) => [n, (g.needs[k]?.[1] ?? 0) - (g.needs[k]?.[0] ?? 0)]).filter(([, n]) => n > 0);
+    return list.length ? `<p class="down">You will need ${list.map(([name, n]) => `${fmt(n)} more ${name}`).join(" and ")} for all of these. Look for it on a ring or an amulet, or leave the last gem for later.</p>` : "";
+  },
+  async showGems() {
+    const box = $("goal-gems");
+    if (!box) return;
+    if (!this.follows()) { box.innerHTML = ""; return; }
+    const head = () => `<h2>Gems to have ${this.words(this.act)}</h2>${this.tabs()}`;
+    this.reset(); this.act ??= this.mine();
+    if (!this.data.has(this.act)) box.innerHTML = `${head()}<p class="loading">Reading the gems of this act</p>`;
+    try {
+      const g = await this.load();
+      if (!g || !$("goal-gems")) return;
+      const same = JSON.stringify(g.skills.map(s => [s.name, s.supports])) === JSON.stringify(app.me.skills.map(s => [s.name, s.supports]));
+      box.innerHTML = `${head()}${this.limits(g.limits)}${this.keys(g)}${this.lacks(g)}<ul class="road-gems goal-gems">${this.gemRows(g)}</ul>${app.me.plan || same ? "" : `<p class="row">${act("goal-gems", "I have all of these")}<small>This replaces the gems of your character.</small></p>`}`;
+    } catch (e) { box.innerHTML = `${head()}<p class="down">${esc(e.message)}</p>`; }
+  },
+};
+actions["goal-act"] = async act => {
+  if (act === "now") { goal.picked = false; plan.act = null; await plan.load(); }
+  else {
+    goal.act = act; goal.picked = true;
+    if (app.view === "passives") await plan.showAct(act);
+    if (app.view === "gems") await goal.showGems();
+    if (app.view === "gear") await goal.showGear($("finder-panel"));
+  }
+  document.querySelector(`[data-act="goal-act"][data-v='${JSON.stringify(act)}']`)?.focus({ preventScroll: true });
+};
+actions["goal-found"] = slot => look(() => { finder.slot = slot; finder.mode = "paste"; finder.view = "list"; finder.slots(); });
+actions["goal-gems"] = () => change("skills", { skills: goal.data.get(goal.act).skills }, "These gems are now on your character");

@@ -39,6 +39,37 @@ local function withTiers(item)
   end
   return r
 end
+-- Armour, Evasion and Energy Shield of the item, as shown in game. The base value is fixed; the total also counts the
+-- quality and the modifiers, so it is given again with every modifier at the bottom and at the top of its range.
+local function defences(item)
+  local d, out = item.armourData or {}, {}
+  local rolls, tiers = poe2_rolls(item), poe2_tiers(item, item.explicitModLines or {})
+  local function at(side)
+    local ok, made = pcall(function()
+      local copy = new("Item"):Item(item:BuildRaw())
+      for i, l in ipairs(copy.explicitModLines) do
+        local r, t = rolls[i], tiers[i] and tiers[i].mods
+        if t and #t == 1 and t[1].range and t[1].range:find("%(") then
+          -- the range of the tier the page shows
+          l.line, l.range = itemLib.applyRange(t[1].range, side == "min" and 0 or 1), nil
+        elseif r and r.known then
+          local values = {}
+          for n, x in ipairs(r.rolls) do values[n] = x[side] or x.value end
+          l.line, l.range = poe2_set_rolls(r.line, values), nil
+        end
+      end
+      return new("Item"):Item(copy:BuildRaw())
+    end)
+    return ok and made.armourData or d
+  end
+  local low, high, base = at("min"), at("max"), item.base and item.base.armour or {}
+  for _, k in ipairs({ "Armour", "Evasion", "EnergyShield" }) do
+    if (d[k] or 0) > 0 then
+      out[k] = { value = d[k], base = base[k], low = low[k], high = high[k] }
+    end
+  end
+  return next(out) and out or nil
+end
 for slotName, slot in pairs(build.itemsTab.slots) do
   local item = build.itemsTab.items[slot.selItemId]
   if item and (not slot.nodeId or build.spec.allocNodes[slot.nodeId]) then
@@ -46,7 +77,8 @@ for slotName, slot in pairs(build.itemsTab.slots) do
     for _, l in ipairs(lines(item.implicitModLines)) do fixed[#fixed + 1] = l end
     out.items[#out.items + 1] = { slot = slotName, name = item.title or item.name, base = item.baseName,
       rarity = item.rarity, level = item.requirements and item.requirements.level,
-      implicits = fixed, mods = withTiers(item), sockets = poe2_sockets(item) }
+      implicits = fixed, mods = withTiers(item), sockets = poe2_sockets(item), defences = defences(item),
+      runeLines = #lines(item.runeModLines) }
   end
 end
 

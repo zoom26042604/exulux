@@ -64,11 +64,18 @@ const equipment = {
   sockets: it => !it.sockets?.count ? "" : `<ul class="sockets" aria-label="Sockets">${it.sockets.runes.map(n => n === "None" ? "<li><i></i><span>Empty socket</span></li>"
     : `<li><i>${it.sockets.art?.[n] ? `<img src="${ASSETS}/items/${esc(it.sockets.art[n])}" alt="">` : ""}</i><span>${esc(n)}</span></li>`).join("")}</ul>`,
 
+  // Armour, Evasion and Energy Shield, as on the item in game. With range, the total from the lowest to the highest rolls.
+  defences: (it, range) => !it.defences ? "" : `<p class="defences">${[["Armour", "Armour"], ["Evasion", "Evasion Rating"], ["EnergyShield", "Energy Shield"]]
+    .filter(([k]) => it.defences[k]).map(([k, label]) => {
+      const d = it.defences[k], spread = range && d.low != null && d.high != null && Math.round(d.low) !== Math.round(d.high);
+      return `<span>${label}: <b>${spread ? `${fmt(d.low)} to ${fmt(d.high)}` : fmt(d.value)}</b>${range && d.base && (spread || Math.round(d.base) !== Math.round(d.value)) ? ` <small>(${fmt(d.base)} on the base)</small>` : ""}</span>`;
+    }).join("")}</p>`,
+
   sheet(it) {
     const frame = ["left", "middle", "right"].map(s => `--${s}:url(${ASSETS}/slots/${it.rarity}-${s}.png)`).join(";");
     return `<h3 class="card-title ${it.rarity}" style="${frame}">${esc(itemName(it))}${it.base && itemName(it) !== it.base ? `<span>${esc(it.base)}</span>` : ""}</h3>
       <div class="card-body">${it.level ? `<p class="req">Requires level ${it.level}</p>` : ""}
-      ${it.missing ? "<p>Path of Building does not have this item yet, so its modifiers are unknown here.</p>" : ""}
+      ${this.defences(it)}${it.missing ? "<p>Path of Building does not have this item yet, so its modifiers are unknown here.</p>" : ""}
       ${it.implicits.length ? `<ul class="plain">${it.implicits.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}${this.mods(it)}${this.sockets(it)}</div>`;
   },
 

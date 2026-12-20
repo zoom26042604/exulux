@@ -35,13 +35,14 @@ const road = {
     if (!b) return `<h3>Your build</h3><p>Aim for a build, and this column will tell you which passives, gems and items to get in each act.</p><p><a class="button" href="#builds">Choose a build</a></p>`;
     const taken = p => !this.data.own && p.path.every(n => state.alloc.has(n));
     return `<h3>${this.data.own ? "This build" : esc(this.data.name)} in act ${a.act}</h3>
-      ${b.gems.length ? `<h4>New skills</h4><ul class="road-gems">${b.gems.map(g => `<li><button data-gem="${esc(g.name)}">${gemPicture(g.name)}<span><b>${esc(g.name)}</b><small>from level ${g.level}</small></span></button>
-        ${g.supports.length ? `<p class="with">${g.supports.map(x => `<button data-gem="${esc(x)}" aria-label="${esc(x)}">${gemPicture(x)}</button>`).join("")}</p>` : ""}</li>`).join("")}</ul>` : ""}
+      ${b.gems.length ? `<h4>Gems to get</h4><ul class="road-gems">${b.gems.map(g => `<li><button data-gem="${esc(g.name)}">${gemPicture(g.name)}<span><b>${esc(g.name)}</b><small>${g.new ? `new, from level ${g.level}` : "add these supports"}</small></span></button>
+        ${g.supports.length ? `<p class="with">${g.supports.map(x => `<button data-gem="${esc(x)}" aria-label="${esc(x)}">${gemPicture(x)}</button>`).join("")}</p>` : ""}</li>`).join("")}</ul>` : ""}${b.gone.length ? `<p>You no longer need ${b.gone.map(esc).join(" and ")}.</p>` : ""}
       <h4>Passives, in this order</h4>${b.passives.length ? `<ol class="road-passives">${b.passives.map(p => `<li><button class="step" data-node="${p.id}">${p.icon ? `<img src="${icon(p.icon)}" alt="" width="64" height="64">` : "<i></i>"}
         <span><b>${esc(p.name)}</b><small>${plural(p.cost, "point")}${taken(p) ? ", <span class=\"up\">taken</span>" : ""}</small></span></button></li>`).join("")}</ol>
         <p>${act("road-tree", "Show them on the tree", a.act, "link")}</p>` : "<p>This build has no more passives to take here.</p>"}
-      ${b.items.length ? `<h4>Its gear you can wear by then</h4><ul class="road-items">${b.items.map(i => `<li>${i.art ? `<img src="${ASSETS}/items/${esc(i.art)}" alt="">` : "<i></i>"}
-        <span><b class="${i.rarity}">${esc(itemName(i))}</b><small>${esc(i.slot)}${i.level > 1 ? `, level ${i.level}` : ""}</small></span></li>`).join("")}</ul>` : ""}`;
+      ${b.ascendancy.length ? `<h4>Ascendancy, after the trial</h4><ol class="road-passives">${b.ascendancy.map(p => `<li><button class="step" data-node="${p.id}">${p.icon ? `<img src="${icon(p.icon)}" alt="" width="64" height="64">` : "<i></i>"}
+        <span><b>${esc(p.name)}</b><small>${plural(p.cost, "point")}${taken(p) ? ", <span class=\"up\">taken</span>" : ""}</small></span></button></li>`).join("")}</ol>` : ""}
+      <h4>Gear and gems</h4><p class="row"><a class="button" href="#gear">Gear to have by the end of act ${a.act}</a><a class="link" href="#gems">All the gems</a></p>`;
   },
 
   // Rewards no step mentions
@@ -72,18 +73,16 @@ views.campaign = {
     try {
       const [data] = await Promise.all([read("road"), bank.load()]);
       if (road.who !== app.me?.id) return;
-      road.data = data; road.act ??= data.acts.length ? road.nowIn() : null;
+      road.data = data; goal.reset(); road.act = data.acts.length ? goal.act || road.nowIn() : null;
       const focus = document.activeElement?.id;
       road.draw();
       if (focus) $(focus)?.focus({ preventScroll: true });
     } catch (e) { say(e.message, true); }
   },
 };
-actions["road-act"] = n => { road.act = n; road.draw(); document.querySelector(`[data-act="road-act"][data-v="${n}"]`)?.focus({ preventScroll: true }); };
+actions["road-act"] = n => { road.act = goal.act = n; goal.picked = true; road.draw(); document.querySelector(`[data-act="road-act"][data-v="${n}"]`)?.focus({ preventScroll: true }); };
 actions["road-tree"] = act => {
-  if (plan.who !== app.me.id) plan.data = null;
-  plan.who = app.me.id;
-  plan.act = { act, name: road.data.name, steps: road.data.acts.find(a => a.act === act).build.passives };
+  goal.act = act; goal.picked = true;
   location.hash = "passives";
 };
 document.addEventListener("change", async e => {

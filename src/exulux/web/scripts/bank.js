@@ -1,7 +1,7 @@
 // Item bank of the Gear page: every unique and base, sorted by what they bring, and the forge where a rare is made by hand.
 const ranged = line => line.replace(/\((-?[\d.]+)-(-?[\d.]+)\)/g, "($1 to $2)");
 const finder = {
-  slot: null, mode: "look", words: "", wearable: true, more: 0, SHOWN: 48, gains: null, turn: 0, view: "list",
+  slot: null, mode: "goal", words: "", wearable: true, more: 0, SHOWN: 48, gains: null, turn: 0, view: "list",
   forge: null, // { base, mods: [id], level, words, answer }
   KINDS: { "Weapon 1": ["Bow", "Crossbow", "Claw", "Dagger", "Spear", "Flail", "Wand", "Sceptre", "Staff", "Talisman", "One Hand Axe", "One Hand Mace",
     "One Hand Sword", "Two Hand Axe", "Two Hand Mace", "Two Hand Sword", "Fishing Rod"],
@@ -21,17 +21,22 @@ const finder = {
     return b ? `<div class="text-card"><h3>${esc(b.name)}</h3><p class="sub">${esc([b.type, b.level && `level ${b.level}`, ...needs].filter(Boolean).join(", "))}</p><ul>${this.facts(b).map(l => `<li>${esc(l)}</li>`).join("")}</ul></div>` : "";
   },
 
-  html: () => `<section id="finder" class="finder"><div class="bag"><h2>My gear</h2><div class="gear" id="finder-slots"></div><div id="finder-jewels"></div><p id="finder-all"></p></div>
+  html: () => `<section id="finder" class="finder"><div class="bag"><h2 id="finder-title">My gear</h2><div class="gear" id="finder-slots"></div><div id="finder-jewels"></div><p id="finder-all"></p></div>
     <div id="finder-panel"></div></section>`,
 
+  // The bag shows the gear to aim for while we look at it, and what the character wears otherwise
+  aiming: () => finder.mode === "goal" && finder.view === "list" && goal.data.has(goal.act),
+  shown: slot => finder.aiming() ? goal.item(slot) : equipment.find(slot),
+
   slots() {
+    $("finder-title").textContent = this.aiming() ? goal.act ? `Goal, act ${goal.act}` : "Goal" : "My gear";
     $("finder-slots").innerHTML = equipment.SLOTS.map(([area, slot, sign]) => {
-      const it = equipment.find(slot), symbol = sign ? `<img class="sign" src="${ASSETS}/slots/${sign}.png" alt="">` : "";
+      const it = this.shown(slot), symbol = sign ? `<img class="sign" src="${ASSETS}/slots/${sign}.png" alt="">` : "";
       return `<button class="slot ${it ? it.rarity : "empty"} ${area}" style="grid-area:${area}" data-act="find-slot" data-v="${value(slot)}" aria-pressed="${this.slot === slot}" aria-label="${esc(`${slot}: ${it ? itemName(it) : "empty"}`)}">${
         it?.art ? `<img src="${ASSETS}/items/${esc(it.art)}" alt="">` : symbol}</button>`;
     }).join("");
     $("finder-jewels").innerHTML = equipment.jewelRow(s => {
-      const it = equipment.find(s);
+      const it = this.shown(s);
       return `<button class="slot ${it ? it.rarity : "empty"}" data-act="find-slot" data-v="${value(s)}" aria-pressed="${this.slot === s}" aria-label="${esc(`${equipment.label(s)}: ${it ? itemName(it) : "empty"}`)}">${
         it?.art ? `<img src="${ASSETS}/items/${esc(it.art)}" alt="">` : ""}</button>`;
     });
@@ -40,9 +45,9 @@ const finder = {
 
   head() {
     const place = this.slot ? ` for ${equipment.label(this.slot).toLowerCase()}` : "";
-    return `<div class="finder-head"><div class="modes" role="group" aria-label="What to look for">${[["look", "What to look for"], ["uniques", "Uniques"], ["bases", "Make a rare"], ["paste", "Paste or screenshot"]].map(([id, label]) =>
+    return `<div class="finder-head"><div class="modes" role="group" aria-label="What to look for">${[["goal", "Gear to aim for"], ["look", "Upgrade what I wear"], ["uniques", "Uniques"], ["bases", "Make a rare"], ["paste", "Paste or screenshot"]].map(([id, label]) =>
       `<button data-act="find-mode" data-v="${value(id)}" aria-pressed="${this.mode === id}">${label}</button>`).join("")}</div>
-      ${this.mode === "paste" ? "" : this.mode === "look" ? `<p class="wide">${this.slot ? "" : "Slots where a good find helps you most, first. "}A good find has the two best prefixes and two best suffixes you can roll at level ${app.me.level}, on the base you wear.</p><p class="hint wide">A modifier rolls inside the range in brackets, so each gain goes from its lowest roll to its highest. T1 is the best tier. Open a modifier to see its other tiers.</p>` : `<p class="row"><input type="search" id="find-words" placeholder="${this.mode === "uniques" ? "Name or modifier" : "Name of a base"}" aria-label="Find an item" value="${esc(this.words)}" autocomplete="off">
+      ${this.mode === "paste" || this.mode === "goal" ? "" : this.mode === "look" ? `<p class="wide">${this.slot ? "" : "Slots where a good find helps you most, first. "}A good find has the two best prefixes and two best suffixes you can roll at level ${app.me.level}, on the base you wear.</p><p class="hint wide">A modifier rolls inside the range in brackets, so each gain goes from its lowest roll to its highest. T1 is the best tier. Open a modifier to see its other tiers.</p>` : `<p class="row"><input type="search" id="find-words" placeholder="${this.mode === "uniques" ? "Name or modifier" : "Name of a base"}" aria-label="Find an item" value="${esc(this.words)}" autocomplete="off">
         <label class="tick"><input type="checkbox" id="find-wearable"${this.wearable ? " checked" : ""}> Only what level ${app.me.level} can wear</label></p>
         <p class="hint">${this.mode === "uniques" ? this.slot ? `Every unique${place}, with average rolls. The most useful to you first.` : "Every unique Path of Building knows." : `Pick a base${place}. You choose its modifiers next.`}</p>`}</div>`;
   },
@@ -52,6 +57,7 @@ const finder = {
     if (!box) return;
     if (this.view === "item") box.innerHTML = `<p>${act("find-back", "Back to the list", undefined, "link")}</p><div id="item-result" aria-live="polite">${items.result() || "<p class=\"loading\">Calculating</p>"}</div>`;
     else if (this.view === "forge") this.showForge();
+    else if (this.mode === "goal") { this.slots(); goal.showGear(box); }
     else if (this.mode === "look") this.look(box);
     else if (this.mode === "paste") box.innerHTML = `${this.head()}${items.form()}<div id="item-result" aria-live="polite">${items.result()}</div>`;
     else { box.innerHTML = `${this.head()}<ul class="finds" id="find-list"></ul><p id="find-more"></p>`; this.list(); }
@@ -152,8 +158,8 @@ const wornKinds = new Set(["Jewel", ...equipment.SLOTS.flatMap(([, s]) => finder
 
 const look = change => { change(); finder.more = 0; details.hide(true); return finder.rank(); };
 const top = () => $("finder").scrollIntoView({ block: "start" });
-actions["find-slot"] = slot => look(() => { finder.slot = slot; finder.view = "list"; if (finder.mode === "paste") finder.mode = "look"; finder.slots(); });
-actions["find-mode"] = mode => look(() => { finder.mode = mode; finder.view = "list"; finder.words = ""; });
+actions["find-slot"] = slot => look(() => { finder.slot = slot; finder.view = "list"; finder.slots(); });
+actions["find-mode"] = mode => look(() => { finder.mode = mode; finder.view = "list"; finder.words = ""; finder.slots(); });
 actions["find-details"] = () => { equipment.chosen = finder.slot; location.hash = "character"; };
 actions["find-more"] = () => { finder.more += 96; finder.list(); };
 actions["find-back"] = () => look(() => { finder.view = "list"; finder.forge = null; items.text = ""; items.found = null; });

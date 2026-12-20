@@ -109,7 +109,7 @@ return function(slotName, text, uniqueName)
     if not found then return "unique not found: " .. uniqueName end
     item = new("Item"):Item(found.raw)
   else
-    item = new("Item"):Item(text)
+    item = new("Item"):Item(poe2_whole(text))
     if not item.base then return "unknown base: " .. (text:match("\n([^\n]+)\n") or text) end
   end
   if not (text and text:find("\nQuality: ")) then item:NormaliseQuality() end -- known quality: keep it
@@ -328,7 +328,8 @@ def load_into_engine(eng: PobEngine, b: BuildFile, tree: TreeIndex, level: int |
             warnings += [f"Gem unknown to PoB, ignored: {g['id']}"
                          for g in _active_gems(skill, level) if not known_gem(g["id"])]
     equip = eng.run(_EQUIP_LUA)
-    for entry in b.items:
+    # The other hand only accepts what goes with the weapon, so weapons come first
+    for entry in sorted(b.items, key=lambda e: not e["inventory_id"].startswith("Weapon")):
         if not _active(entry, level):
             continue
         slot = slot_of(entry, tree)

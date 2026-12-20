@@ -37,7 +37,7 @@ actions.reroll = async (_, form) => {
 };
 
 state.nodeActions = id => {
-  if (app.view !== "passives" || T.nodes[id][5] && T.nodes[id][5] !== stage().ascendancy) return "";
+  if (app.view !== "passives" || T.nodes[id][5] && stage().ascendancy && T.nodes[id][5] !== stage().ascendancy) return "";
   const choice = app.me.attributes[id];
   if (!state.alloc.has(id)) return `<p class="row">${act("take", "Take it, with the path to it", { node: id })}</p>`;
   return `${choice ? `<p class="row">${["Strength", "Dexterity", "Intelligence"].map(a => act("attribute", a, { node: id, attribute: a }, a === choice ? "link chosen" : "link")).join("")}</p>` : ""}

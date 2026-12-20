@@ -15,7 +15,7 @@ from threading import Lock
 from typing import Any
 
 from ..builds.build_file import BuildFile
-from ..builds.importer import SLOT_MAP, estimate_level, load_into_engine
+from ..builds.importer import SLOT_MAP, estimate_level, load_into_engine, slot_of
 from ..builds.share_code import decode_pob_code
 from ..league import League, active_league
 from ..pob import PobEngine
@@ -77,6 +77,10 @@ class App:
         self.gem_ids = {(g["name"], g["support"]): g["id"] for g in gems}
         self.gem_names = {g["id"]: g["name"] for g in gems}
         self.gem_bank = {("support" if g["support"] else "skill", g["name"]): g for g in reversed(self.workshop.gems())}
+        self.support_ids = {name: i for i, name in self.gem_names.items() if ("support", name) in self.gem_bank}
+        for (kind, _), g in self.gem_bank.items():
+            if kind == "support" and g.get("tier"):
+                g["from"] = self.campaign.found_from("supportTier", g["tier"])
         self.item_bank = self.workshop.items()
         self.areas = {(a["act"], a["name"]): a for a in self.workshop.areas()}
         self.links, self.starts = self.advisor.links()
@@ -92,7 +96,8 @@ class App:
             plan = self.store.state(aim) if aim else None
         except LookupError:  # build deleted since then
             plan = None
-        return plan and {"plan": aim, "name": plan["name"], "level": plan["level"], "key": self._key(plan)}
+        return plan and {"plan": aim, "name": plan["name"], "level": plan["level"], "key": self._key(plan),
+                         "ascendancy": self.tree.ascendancies.get(plan["build"]["ascendancy"], (None, None))[1]}
 
     # --- loading into PoB ------------------------------------------------
     def _key(self, state: dict) -> str:
@@ -116,15 +121,18 @@ class App:
         return copy.deepcopy(self._memo[key])
 
     # --- reading ----------------------------------------------------------
+    def _picture(self, ascendancy: str | None, class_name: str) -> str | None:
+        look = ascendancy or class_name
+        if look not in self._art:
+            self._art[look] = write_art(ascendancy or "", class_name, self.assets, self.icons)
+        return self._art[look]
+
     def _summary(self, id: int) -> dict:
         s = self.store.state(id)
         target = self._target(s)
         ascendancy = self.tree.ascendancies.get(s["build"]["ascendancy"], (None, None))[1]
-        look = ascendancy or s["class"]
-        if look not in self._art:
-            self._art[look] = write_art(ascendancy or "", s["class"], self.assets, self.icons)
         return {"id": id, "name": s["name"], "plan": bool(s.get("plan")), "level": s["level"], "class": s["class"], "ascendancy": ascendancy,
-                "art": self._art[look], "aim": target and target["name"],
+                "art": self._picture(ascendancy, s["class"]), "aim": target and target["name"],
                 "last": self.store.history(id, 1)[0]["at"]}
 
     @_in_engine
@@ -137,7 +145,9 @@ class App:
                            "late": self.league.pob_may_be_late},
                 "characters": characters, "current": current,
                 "classes": sorted({c for c, _ in self.tree.ascendancies.values()}),
-                "conditions": char.CONDITIONS, "version": version("exulux")}
+                "conditions": char.CONDITIONS, "version": version("exulux"),
+                "drops": {k: v for k, v in self.campaign.drops.items() if k in ("supportSockets", "supportTier")},
+                "acts": [{k: a[k] for k in ("act", "levels", "focus")} for a in self.campaign.acts]}
 
     @_in_engine
     def character(self, id: int) -> dict:
@@ -157,7 +167,7 @@ class App:
             "quests": state["quests"], "rewards": self.campaign.rewards, "skills": self._skill_names(state),
             "attributes": self._attributes(state), "follow": state.get("guide"), "target": self._target(state),
             "ascendancy": state["build"]["ascendancy"],
-            "ascendancies": sorted(([i, a] for i, (c, a) in self.tree.ascendancies.items() if c == state["class"]), key=lambda x: x[1]),
+            "ascendancies": sorted(([i, a, self._picture(a, c)] for i, (c, a) in self.tree.ascendancies.items() if c == state["class"]), key=lambda x: x[1]),
             "history": self.store.history(id)}
 
     def _attributes(self, state: dict) -> dict[int, str]:
@@ -201,6 +211,9 @@ class App:
         out = {"target": target, "route": [], "extra": [], "ascendancy": [], "progress": None, "attribute": self._attribute(state)}
         taken = {p["id"] for p in state["build"]["passives"] if p["id"] in self.tree.by_string_id}
         wanted: set[int] = set()
+        if target and not state["build"]["ascendancy"]:  # not chosen yet: the one of the target build
+            state = copy.deepcopy(state)
+            state["build"]["ascendancy"] = self.store.state(target["plan"])["build"]["ascendancy"]
         self._load(state)
         if target:
             build = char.to_build(self.store.state(target["plan"]), self.campaign)
@@ -245,9 +258,15 @@ class App:
     def _gem_advice(self, state: dict, target: BuildFile) -> list[dict]:
         """Gem differences with the target build, and what they change for the skill concerned."""
         have = {s["id"]: i for i, s in enumerate(state["build"]["skills"])}
-        out = []
-        for skill in target.skills:
-            index, wanted = have.get(skill["id"]), _support_ids(skill)
+        out, level = [], state["level"]
+        # What can be found at this level: the main skill has the best support sockets, the others follow an act later
+        before = max((a["levels"][1] for a in self.campaign.acts if a["levels"][1] < level), default=1)
+        current = [s for s in target.skills if level <= s.get("level_interval", [1, 100])[1]]
+        current.sort(key=lambda s: s.get("level_interval", [1, 100])[1] >= 100)
+        main = next((s for s in current if self._used_from(s) <= level), None)
+        for skill in current:
+            best = self.campaign.allows("supportSockets", level if skill is main or level > 65 else before)
+            index, wanted = have.get(skill["id"]), self._fit(skill, level, best)
             owned = _support_ids(state["build"]["skills"][index]) if index is not None else []
             add = [x for x in wanted if x not in owned]
             if index is not None and not add:
@@ -258,7 +277,7 @@ class App:
                 after["build"]["skills"][index]["support_skills"] = wanted
                 change = self._own_dps(after, index) / before - 1
             out.append({"skill": self._gem(skill["id"]), "new": index is None, "add": [self._gem(x) for x in add],
-                        "remove": [self._gem(x) for x in owned if x not in wanted], "from": skill.get("level_interval", [1])[0],
+                        "remove": [self._gem(x) for x in owned if x not in wanted], "from": self._used_from(skill),
                         "dps": change, "supports": [self._gem(x) for x in wanted]})
         names = {n for e in out for n in (e["skill"], *e["add"], *e["remove"])}
         cards = gem_cards(self.engine, names, self.icons, self.pictures)
@@ -268,13 +287,119 @@ class App:
     def road(self, id: int) -> dict:
         """The campaign act by act: where to go, what to take, and what the build needs at each act."""
         state = self.store.state(id)
-        plan = state if state.get("plan") else self.store.state(t["plan"]) if (t := self._target(state)) else None
+        plan = self._plan(state)
         acts = [a | {"steps": [s | {k: v for k in ("level", "bosses") if (v := self.areas.get((a["act"], s["area"]), {}).get(k))}
                                for s in a["steps"]]} for a in self.campaign.acts]
         if plan and acts:
             for act, needs in zip(acts, self._remember(plan, "road", lambda: self._needs(plan))):
                 act["build"] = needs
         return {"acts": acts, "done": self.store.get(f"road:{id}", []), "name": plan and plan["name"], "own": bool(state.get("plan"))}
+
+    def _plan(self, state: dict) -> dict | None:
+        """The build to follow: itself for a planned build, or the target of a character."""
+        return state if state.get("plan") else self.store.state(t["plan"]) if (t := self._target(state)) else None
+
+    @_in_engine
+    def goal(self, id: int, act: int = 0) -> dict | None:
+        """What the build should look like at the end of an act, or when complete (0): gear, gems, passives and numbers."""
+        plan = self._plan(self.store.state(id))
+        if not plan:
+            return None
+        if act and act not in {a["act"] for a in self.campaign.acts}:
+            raise ValueError("This act does not exist.")
+
+        def compute() -> dict:
+            state = self._at_act(plan, act) if act else copy.deepcopy(plan)
+            if not act:
+                state["build"]["skills"] = [s for s in state["build"]["skills"] if self._in_use(s, state["level"])]
+            reach, before = self.campaign.reach(act), self.campaign.reach(act - 1)
+            limits = {"sockets": self.campaign.allows("supportSockets", reach), "others": self.campaign.allows("supportSockets", before),
+                      "tier": self.campaign.allows("supportTier", reach)} if act and self.campaign.drops else None
+            data = extract.loaded(self.engine, char.to_build(state, self.campaign), self._load(state))
+            own = self.engine.stats(["Str", "ReqStr", "Dex", "ReqDex", "Int", "ReqInt"])
+            needs = {k: [own.get(k) or 0, own.get(f"Req{k}") or 0] for k in ("Str", "Dex", "Int")}
+            add_pictures(data, self.icons, self.pictures)
+            names = {g["name"] for s in data["skills"] for g in s}
+            return {"needs": needs, "name": plan["name"], "act": act, "level": state["level"], "penalty": state["penalty"], "stage": data,
+                    "skills": [n | {"from": self._used_from(s), "key": "Persistent" not in (self.gem_bank.get(("skill", n["name"]), {}).get("tags") or "")}
+                               for s, n in zip(state["build"]["skills"], self._skill_names(state))],
+                    "limits": limits, "keys": self.campaign.allows("skillBar", 1) if self.campaign.drops.get("skillBar") else None,
+                    "gems": gem_cards(self.engine, names, self.icons, self.pictures)}
+        return self._remember(plan, f"goal {act}", compute)
+
+    def _slots(self, state: dict) -> list[dict]:
+        return [{"slot": s, "entry": e} for e in state["build"]["inventory_slots"] if (s := slot_of(e, self.tree)) and self._is_slot(s)]
+
+    def _at_act(self, plan: dict, act: int) -> dict:
+        """A planned build, cut down to what a character has at the end of an act."""
+        acts, needs = self.campaign.acts, self._remember(plan, "road", lambda: self._needs(plan))
+        past = [(a, n) for a, n in zip(acts, needs) if a["act"] <= act]
+        level = min(past[-1][0]["levels"][1], plan["level"])
+        taken = {self.sid[i] for _, n in past for p in n["passives"] + n["ascendancy"] for i in p["path"]}
+        state = copy.deepcopy(plan) | {"level": level, "penalty": max(past[-1][0].get("penalty", 0), plan["penalty"])}
+        state["quests"] = {r: v for r, v in plan["quests"].items() if self.campaign.by_id.get(r, {}).get("act", 0) <= act}
+        build = state["build"]
+        build["passives"] = [p for p in build["passives"] if p["id"] in taken]
+        build["skills"] = [s | {"additional_text": None} for s in self._skills_at(plan, act)]  # the level of a gem follows the character's
+        reach = self.campaign.reach(act)
+        self._load(plan)
+        items = []
+        for i in self._slots(plan):
+            if char.is_jewel(i["slot"]) and i["entry"]["node"] not in taken:
+                continue
+            if char.is_jewel(i["slot"]) and not self.campaign.allows("jewels", reach):
+                continue
+            if i["slot"].startswith("Charm ") and int(i["slot"][6:]) > self.campaign.allows("charmSlots", reach):
+                continue
+            if raw := self.advisor.earlier(i["slot"], level, self.campaign.allows("itemSockets", reach), self.campaign.allows("runeTier", reach)):
+                items.append({k: v for k, v in i["entry"].items() if k in ("inventory_id", "slot_x", "node")} | {"raw": raw})
+        build["inventory_slots"] = items
+        return state
+
+    def _used_from(self, entry: dict) -> int:
+        """Level from which a skill of a build is used."""
+        gem = self.gem_bank.get(("skill", self._gem(entry["id"])), {})
+        return max(entry.get("level_interval", [1])[0], gem.get("from") or 1, self.campaign.found_from("skillTier", gem.get("tier") or 1))
+
+    def _fit(self, entry: dict, reach: int, sockets: int) -> list[str]:
+        """Supports a skill can have by then: those that drop, or the lesser version of the same one, in the order of the build."""
+        tier, out = self.campaign.allows("supportTier", reach), []
+        for id in _support_ids(entry):
+            gem = self.gem_bank.get(("support", self._gem(id)))
+            if gem and gem.get("lineage") and self.campaign.acts and reach < self.campaign.acts[-1]["levels"][1]:
+                continue  # they only drop in maps
+            if gem and (gem.get("tier") or 0) > tier:
+                stem = re.sub(r" [IVX]+$", "", gem["name"])
+                lesser = [g for (kind, name), g in self.gem_bank.items()
+                          if kind == "support" and 0 < (g.get("tier") or 0) <= tier and re.sub(r" [IVX]+$", "", name) == stem]
+                if not lesser:
+                    continue
+                id = self.support_ids[max(lesser, key=lambda g: g["tier"])["name"]]
+            if id not in out:
+                out.append(id)
+        return out[:sockets]
+
+    def _skills_at(self, plan: dict, act: int) -> list[dict]:
+        """Skills of a build at the end of an act. The skills that only help for a time come first: they carry the character until then.
+        The main skill gets the rare third or fourth support socket first, and the others an act later."""
+        reach, before = self.campaign.reach(act), self.campaign.reach(act - 1)
+        top = min(reach + 1, plan["level"])
+        used = [s for s in plan["build"]["skills"] if self._used_from(s) <= max(reach, 1) and top <= s.get("level_interval", [1, 100])[1]]
+        used.sort(key=lambda s: s.get("level_interval", [1, 100])[1] >= plan["level"])
+        # Persistent skills share the Spirit of the rewards, plus what the gear of the complete build must add for all of them
+        cost = lambda s: self.gem_bank.get(("skill", self._gem(s["id"])), {}).get("spirit") or 0
+        last = self.campaign.acts[-1]["act"]
+        left = self.campaign.spirit(act) + max(0, sum(map(cost, plan["build"]["skills"])) - self.campaign.spirit(last)) if self.campaign.spirit(last) else 10 ** 6
+        kept = []
+        for s in used:
+            if cost(s) <= left or not cost(s):
+                left -= cost(s)
+                kept.append(s)
+        used = kept
+        return [s | {"support_skills": self._fit(s, reach, self.campaign.allows("supportSockets", before if n else reach))} for n, s in enumerate(used)]
+
+    def _in_use(self, entry: dict, level: int) -> bool:
+        return self._used_from(entry) <= level <= entry.get("level_interval", [1, 100])[1]
 
     def _needs(self, plan: dict) -> list[dict]:
         """Passives, gems and items of a build, spread over the acts that allow them."""
@@ -289,22 +414,32 @@ class App:
         points = {a["act"]: a["levels"][1] - 1 + sum(r.get("points", 0) for r in self.campaign.rewards if r["act"] <= a["act"])
                   for a in self.campaign.acts}
         steps = self.advisor.route(set(ids), min(len(ids), points[last]), char.FOCUS[plan["focus"]])
-        out, spent, low = [], 0, 0
+        trials = {self.tree.by_string_id[p["id"]] for p in plan["build"]["passives"]
+                  if p["id"] in self.tree.by_string_id and p["id"].startswith("Ascendancy")}
+        climb = self.advisor.route(trials, len(trials), char.FOCUS[plan["focus"]]) if trials else []
+        shown = lambda step: {k: step[k] for k in ("id", "name", "type", "stats")} | {
+            "icon": self.icons.get(step.get("icon")), "cost": len(step["path"]), "path": [n["id"] for n in step["path"]]}
+        out, spent, low, climbed, trial, had = [], 0, 0, 0, 0, {}
         for a in self.campaign.acts:
             top, passives = a["levels"][1], []
             while steps and spent + len(steps[0]["path"]) <= points[a["act"]]:
                 step = steps.pop(0)
                 spent += len(step["path"])
-                passives.append({k: step[k] for k in ("id", "name", "type", "stats")} | {
-                    "icon": self.icons.get(step.get("icon")), "cost": len(step["path"]), "path": [n["id"] for n in step["path"]]})
-            gems = []
-            for entry, s in zip(plan["build"]["skills"], self._skill_names(plan)):
-                start = max(entry.get("level_interval", [1])[0], self.gem_bank.get(("skill", s["name"]), {}).get("from") or 1)
-                if low < start <= top:
-                    gems.append({"name": s["name"], "level": start, "supports": s["supports"]})
+                passives.append(shown(step))
+            ascendancy, trial = [], trial + a.get("trial", 0)
+            while climb and climbed + len(climb[0]["path"]) <= trial:
+                climbed += len(climb[0]["path"])
+                ascendancy.append(shown(climb.pop(0)))
+            gems, now = [], {}
+            for entry in self._skills_at(plan, a["act"]):
+                name, supports = self._gem(entry["id"]), [self._gem(x) for x in entry["support_skills"]]
+                now[name] = supports
+                if fresh := [x for x in supports if x not in had.get(name, [])] if name in had else supports or [None]:
+                    gems.append({"name": name, "level": self._used_from(entry), "supports": [x for x in fresh if x], "new": name not in had})
+            gone, had = sorted(had.keys() - now.keys()), now
             items = [{k: i.get(k) for k in ("slot", "name", "base", "rarity", "art", "level")} for i in stage["items"]
                      if low < max(i.get("level") or 1, 1) <= top]
-            out.append({"points": points[a["act"]], "passives": passives, "gems": sorted(gems, key=lambda g: g["level"]),
+            out.append({"points": points[a["act"]], "passives": passives, "ascendancy": ascendancy, "gems": sorted(gems, key=lambda g: (not g["new"], g["level"])), "gone": gone,
                         "items": sorted(items, key=lambda i: i["level"] or 0)})
             low = top
         return out
@@ -623,6 +758,9 @@ class App:
         state = self.store.state(id)
         attribute = self._attribute(state)
         if nodes is None:
+            internal = next((a for a in self.tree.ascendancies if self.sid.get(node, "").startswith(f"Ascendancy{a}")), None)
+            first = internal and not state["build"]["ascendancy"]  # its first passive also chooses it
+            self._load(state | {"build": state["build"] | {"ascendancy": internal}} if first else state)
             nodes = self.advisor.path(node)
         if not nodes or any(n not in self.tree.by_string_id for n in nodes):
             raise ValueError("This passive is already taken or cannot be reached.")

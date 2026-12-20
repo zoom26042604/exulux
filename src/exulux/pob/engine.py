@@ -16,6 +16,21 @@ from ..paths import POB_DIR, POB_SRC
 
 SHIM_DIR = Path(__file__).resolve().parent / "lua"
 
+# Path of Building only gives an item the line of its base (the resistance of a ring, the charm slots of a belt) when it is
+# made in its own window. An item written as text without it gets it here, at the middle of its range.
+_WHOLE = r'''
+function poe2_whole(text)
+  if not text or text:find("\nImplicits: ") or text:find("%(implicit%)") then return text end
+  local ok, item = pcall(function() return new("Item"):Item(text) end)
+  if not ok or not item.base or item.rarity == "UNIQUE" or not item.base.implicit or #(item.implicitModLines or {}) > 0 then return text end
+  item.implicitModLines = {}
+  for line in (item.base.implicit .. "\n"):gmatch("([^\n]*)\n") do
+    if line ~= "" then table.insert(item.implicitModLines, { line = itemLib.applyRange(line, 0.5) }) end
+  end
+  return item:BuildRaw()
+end
+'''
+
 _BOOT = r'''
 -- PoB files start with a '#@' directive that the native loader ignores.
 local function readsrc(path)
@@ -59,6 +74,7 @@ class PobEngine:
             self.lua.execute('dofile("HeadlessWrapper.lua")')
         if self.lua.eval("__mainObject__.promptMsg"):
             raise RuntimeError(self.lua.eval("__mainObject__.promptMsg"))
+        self.lua.execute(_WHOLE)
         self.g = self.lua.globals()
         # The game gives plants a bonus while they are Overgrown. PoB reads its value but has no condition for it
         self.lua.execute('''data.skillStatMap["plant_skill_damage_+%_final_when_wet"] = {
