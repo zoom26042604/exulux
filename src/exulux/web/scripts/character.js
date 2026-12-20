@@ -22,6 +22,7 @@ const rollEditor = {
     return `<form data-form="reroll" class="rolls"><h3 class="${it.rarity}">Values of ${esc(itemName(it))}</h3>
       <p class="hint">${unique ? "A unique always has the same modifiers. Only these numbers change from one to another." : "To change the modifiers themselves, paste the new item on the Gear page."}${
         unknown ? " Path of Building does not know the ranges of some lines. Copy the item in game with Ctrl+Alt+C to add them." : ""}</p>
+      ${it.quality == null ? "" : `<label class="quality">Quality <span><input type="number" name="quality" min="0" max="30" step="1" value="${it.quality}"> %</span><small>Armourer's Scraps, Blacksmith's Whetstones, Arcanist's Etchers and Glassblower's Baubles bring it up to 20%. The game writes no quality line when it is 0.</small></label>`}
       <ul>${it.mods.map(field).join("")}</ul><p class="row"><button class="button">Save values</button>${act("edit-rolls", "Cancel", false, "link")}</p></form>`;
   },
 };
@@ -33,7 +34,8 @@ actions.reroll = async (_, form) => {
   const mods = equipment.find(equipment.chosen).mods;
   for (const [line, v] of Object.entries(values)) mods[line - 1].rolls.forEach((r, n) => { v[n] ??= r.value; });
   rollEditor.open = false;
-  await change("reroll", { slot: equipment.chosen, values }, "Values saved");
+  const quality = form.elements.quality ? Math.round(+form.elements.quality.value) : undefined;
+  await change("reroll", { slot: equipment.chosen, values, quality }, "Values saved");
 };
 
 state.nodeActions = id => {

@@ -97,7 +97,7 @@ const equipment = {
     const frame = ["left", "middle", "right"].map(s => `--${s}:url(${ASSETS}/slots/${it.rarity}-${s}.png)`).join(";");
     return `<h3 class="card-title ${it.rarity}" style="${frame}">${esc(itemName(it))}${it.base && itemName(it) !== it.base ? `<span>${esc(it.base)}</span>` : ""}</h3>
       <div class="card-body">${it.level ? `<p class="req">Requires level ${it.level}</p>` : ""}
-      ${this.weapon(it)}${this.defences(it)}${it.missing ? "<p>Path of Building does not have this item yet, so its modifiers are unknown here.</p>" : ""}
+      ${it.quality ? `<p class="weapon-lines"><span>Quality: <b class="MAGIC">+${it.quality}%</b></span></p>` : ""}${this.weapon(it)}${this.defences(it)}${it.missing ? "<p>Path of Building does not have this item yet, so its modifiers are unknown here.</p>" : ""}
       ${it.implicits.length ? `<ul class="plain">${it.implicits.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}${this.mods(it)}${this.sockets(it)}</div>`;
   },
 

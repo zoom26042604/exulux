@@ -29,6 +29,9 @@
   .weapon-lines { display: grid; color: var(--text-soft); }
   .weapon-lines b { font-weight: 400; color: var(--text); }
   .weapon-lines b.MAGIC { color: var(--magic); }
+  .rolls .quality { display: grid; gap: .25rem; margin-bottom: var(--gap-2); }
+  .rolls .quality input { width: 5rem; }
+  .rolls .quality small { color: var(--text-soft); }
   .weapon-lines .fire { color: var(--fire); } .weapon-lines .cold { color: var(--cold); } .weapon-lines .lightning { color: var(--lightning); } .weapon-lines .chaos { color: var(--chaos); }
   .goal-gear .runes { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .5rem; }
   .goal-gear .runes img { width: 1.5rem; height: 1.5rem; object-fit: contain; }

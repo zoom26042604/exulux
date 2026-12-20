@@ -191,8 +191,9 @@ local function reachable(item)
 end
 
 -- The same item with other values on its lines: { [line] = { numbers } }
-local function reroll(item, values)
+local function reroll(item, values, quality)
   local copy = new("Item"):Item(item:BuildRaw())
+  if quality then copy.quality = quality end
   for i, l in ipairs(copy.explicitModLines) do
     local shown = poe2_shown(l)
     l.line, l.range = values[i] and poe2_set_rolls(shown, values[i]) or shown, nil
@@ -483,11 +484,12 @@ function A.tree()
 end
 
 -- Changes the values of the worn item. A unique stays within its ranges. Returns its new text, or an error
-function A.reroll(slotName, values)
+function A.reroll(slotName, values, quality)
   values = json.decode(values)
   local slot = build.itemsTab.slots[slotName]
   local item = slot and build.itemsTab.items[slot.selItemId]
   if not item then return json.encode({ error = "This slot is empty." }) end
+  if quality and not (item.base and item.base.quality) then return json.encode({ error = "This item has no quality." }) end
   local wanted = {}
   for i, r in ipairs(poe2_rolls(item)) do
     local v = values[i] or {}
@@ -500,7 +502,7 @@ function A.reroll(slotName, values)
     end
     wanted[i] = v
   end
-  return json.encode({ raw = reroll(item, wanted) })
+  return json.encode({ raw = reroll(item, wanted, quality) })
 end
 
 local function worn(slotName)
@@ -611,10 +613,10 @@ class Advisor:
     def compare(self, text: str, weight: float) -> dict | None:
         return self._call("compare", game_text(text), weight)
 
-    def reroll(self, slot: str, values: dict[int, list[float]]) -> dict:
-        """Changes the values of the worn item: {"raw": text} or {"error": reason}."""
+    def reroll(self, slot: str, values: dict[int, list[float]], quality: int | None = None) -> dict:
+        """Changes the values (and the quality) of the worn item: {"raw": text} or {"error": reason}."""
         top = max(values, default=0)
-        return self._call("reroll", slot, json.dumps([values.get(i, []) for i in range(1, top + 1)]))
+        return self._call("reroll", slot, json.dumps([values.get(i, []) for i in range(1, top + 1)]), quality)
 
     def runes(self, slot: str, index: int, weight: float) -> list[dict] | None:
         """Runes that fit a socket (numbered from 1), most useful first. The gain is counted from an empty socket."""

@@ -51,7 +51,7 @@ POST = {
     "compare": lambda app, id, d: app.compare(id, d["text"]),
     "equip": lambda app, id, d: app.equip(id, d["slot"], d.get("text")),
     "unique": lambda app, id, d: app.unique(d["name"]),
-    "reroll": lambda app, id, d: app.reroll(id, d["slot"], d["values"]),
+    "reroll": lambda app, id, d: app.reroll(id, d["slot"], d["values"], d.get("quality")),
     "runes": lambda app, id, d: app.runes(id, d["slot"], d["index"]),
     "sockets": lambda app, id, d: app.sockets(id, d["slot"], d["runes"]),
     "skills": lambda app, id, d: app.skills(id, d["skills"]),

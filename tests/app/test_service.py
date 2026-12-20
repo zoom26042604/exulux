@@ -287,6 +287,13 @@ def test_items_copied_in_game_show_the_values_of_the_game(app):
     assert [(d["kind"], round(d["min"]), round(d["max"])) for d in w["damage"]] == [("Physical", 11, 15), ("Cold", 2, 5)]
     assert round(w["crit"], 2) == 5.6 and w["critUp"] and round(w["aps"], 2) == 1.2 and not w["apsUp"]
     assert app.compare(warrior, CIRCLET)["item"]["defences"]["EnergyShield"]["value"] == 19
+    assert items["Helmet"]["quality"] == 0
+    app.reroll(warrior, "Helmet", {}, 20)  # quality entered by hand: the game's 20%
+    helmet = next(i for i in app.character(warrior)["stage"]["items"] if i["slot"] == "Helmet")
+    assert helmet["quality"] == 20 and round(helmet["defences"]["EnergyShield"]["value"]) == 23
+    assert helmet["mods"][0]["line"] == "+10 to maximum Life"  # the modifiers stay as they were
+    with pytest.raises(ValueError):
+        app.reroll(warrior, "Helmet", {}, 99)
     app.delete(warrior)
 
 

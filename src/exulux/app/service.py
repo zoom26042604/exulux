@@ -35,6 +35,7 @@ from .workshop import Workshop
 ROUTE_POINTS = 12, 40  # shortest and longest suggested route
 ROUTE_AHEAD = 10  # points shown after the ones to spend now
 MEMORY = 40  # results kept in memory
+QUALITY = 30  # 20% with currency; corruption and some uniques go further
 PLAY = ("packs", "rares", "bosses", "danger")  # kinds of fight of "How to play", in the order shown
 SCENE_TAIL = 400_000  # bytes read again at the end of the log to find the current zone
 
@@ -900,13 +901,15 @@ class App:
             char.equip(state, slot, raw)
 
     @_in_engine
-    def reroll(self, id: int, slot: str, values: dict) -> None:
-        """Changes the values of the modifiers of a worn item, not the modifiers themselves."""
+    def reroll(self, id: int, slot: str, values: dict, quality: int | None = None) -> None:
+        """Changes the values of the modifiers of a worn item, not the modifiers themselves, and its quality."""
         numbers = {int(i): v for i, v in values.items()}
         if not self._is_slot(slot) or not all(isinstance(v, list) and all(type(n) in (int, float) for n in v) for v in numbers.values()):
             raise ValueError("These values cannot be read.")
+        if quality is not None and (type(quality) is not int or not 0 <= quality <= QUALITY):
+            raise ValueError(f"Quality goes from 0 to {QUALITY}%.")
         self._load(self.store.state(id))
-        found = self.advisor.reroll(slot, numbers)
+        found = self.advisor.reroll(slot, numbers, quality)
         if "error" in found:
             raise ValueError(found["error"])
         self._change(id, f"Changed values on {slot}", lambda s: self._equip(s, slot, found["raw"]))

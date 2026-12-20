@@ -96,6 +96,7 @@ for slotName, slot in pairs(build.itemsTab.slots) do
     out.items[#out.items + 1] = { slot = slotName, name = item.title or item.name, base = item.baseName,
       rarity = item.rarity, level = item.requirements and item.requirements.level,
       implicits = fixed, mods = withTiers(item), sockets = poe2_sockets(item), defences = poe2_defences(item), weapon = poe2_weapon(item),
+      quality = item.base and item.base.quality and (item.quality or 0) or nil,
       runeLines = #lines(item.runeModLines) }
   end
 end
