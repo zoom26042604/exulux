@@ -262,13 +262,14 @@ function poe2_choose_part(index, key)
 end
 '''
 
+# Paths are rebuilt once for all the choices: doing it for each one cost a tenth of a second per build
 _SET_ATTRIBUTE_LUA = r'''
 return function(nodeId, name)
   local spec = build.spec
   spec:SwitchAttributeNode(nodeId, spec:GetAttributeIndexForNodeId(nodeId, name))
-  spec:BuildAllDependsAndPaths()
 end
 '''
+_PATHS_LUA = "build.spec:BuildAllDependsAndPaths()"
 
 _ATTRIBUTES = {"Str": "Strength", "Dex": "Dexterity", "Int": "Intelligence"}
 
@@ -294,15 +295,17 @@ def _choose_attributes(eng: PobEngine, b: BuildFile, tree: TreeIndex) -> list[st
             set_attribute(node, b.attributes[sid])
         else:
             free.append(node)
-    eng.recalc()
+    eng.run(_PATHS_LUA)
 
     warnings = []
     if free:
+        eng.recalc()
         s = eng.stats()
         main = max(_ATTRIBUTES, key=lambda a: s.get(f"Req{a}", 0))
         count = {a: 0 for a in _ATTRIBUTES} | {main: len(free)}
         for node in free:
             set_attribute(node, _ATTRIBUTES[main])
+        eng.run(_PATHS_LUA)
         eng.recalc()
         for a in _ATTRIBUTES:
             while a != main and free and (missing := eng.stats().get(f"Req{a}", 0) - eng.stats().get(a, 0)) > 0:
@@ -310,9 +313,12 @@ def _choose_attributes(eng: PobEngine, b: BuildFile, tree: TreeIndex) -> list[st
                     set_attribute(free.pop(), _ATTRIBUTES[a])
                     count[a] += 1
                     count[main] -= 1
+                eng.run(_PATHS_LUA)
                 eng.recalc()
         split = ", ".join(f"{n} {a}" for a, n in count.items() if n)
         warnings.append(f"Attribute choices missing from the file, deduced from the requirements: {split}")
+    else:
+        eng.recalc()
     s = eng.stats()
     for a in _ATTRIBUTES:
         if s.get(a, 0) < s.get(f"Req{a}", 0):
@@ -351,8 +357,8 @@ def load_into_engine(eng: PobEngine, b: BuildFile, tree: TreeIndex, level: int |
         err = equip(slot, text, entry.get("unique_name"))
         if err:
             warnings.append(f"{slot}: {err}")
-    warnings += _choose_attributes(eng, b, tree)
-    if main := next((s for s in b.skills if _active(s, level)), None):
-        eng.run(PARTS_LUA + "return poe2_choose_part")(1, main.get("part"))
+    warnings += _choose_attributes(eng, b, tree)  # ends with a recalculation
+    if (main := next((s for s in b.skills if _active(s, level)), None)) and \
+            eng.run(PARTS_LUA + "return poe2_choose_part")(1, main.get("part")):
         eng.recalc()
     return warnings

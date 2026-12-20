@@ -2,6 +2,11 @@
 
 Versions follow [SemVer](https://semver.org): something new raises the middle number, a fix or new game data raises the last one. They do not follow the versions of the game.
 
+## 1.4.1 (2026-12-21)
+
+- Exulux uses about half the memory: around 470 MB instead of 900 MB after a few pages. Path of Building's leftovers are cleared before each build is loaded, and the game's textures are let go once their icons are written.
+- Pages already seen open at once after Exulux is closed and opened again: their results are kept on disk until the build, Exulux or Path of Building changes. Loading a build is also about 15% faster.
+
 ## 1.4.0 (2026-12-20)
 
 - The numbers are counted against a boss of the campaign or maps, which scales with your level, instead of a pinnacle boss of level 82. Settings lets you choose normal monsters, bosses or pinnacle bosses, and every page with numbers says what they assume.

@@ -94,3 +94,7 @@ vendor/, output/       downloaded or generated, never tracked
 - No league, tree or PoB version hard-coded.
 - The application changes nothing in the game.
 - Test builds are our own, never someone else's.
+
+## Results kept on disk
+
+`app/diskcache.py` keeps what PoB computed in `results.db`, next to the pictures (`%LOCALAPPDATA%/Exulux/cache/app` once installed, `output/app` from the sources). Its key holds the version of Exulux, the league, the PoB commit and the campaign data; from the sources, also the date of the code. Deleting the file is always safe.

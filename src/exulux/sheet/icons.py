@@ -20,6 +20,11 @@ def _read(path: Path) -> bytes:
         return zstandard.ZstdDecompressor().stream_reader(f).read()
 
 
+def release() -> None:
+    """Forgets the decompressed textures: the icons already written are files."""
+    _read.cache_clear()
+
+
 def _level_size(fmt: int, w: int, h: int) -> int:
     if fmt in _BLOCK_BYTES:
         return max(1, (w + 3) // 4) * max(1, (h + 3) // 4) * _BLOCK_BYTES[fmt]
