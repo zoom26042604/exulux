@@ -109,7 +109,7 @@ return function(slotName, text, uniqueName)
     if not found then return "unique not found: " .. uniqueName end
     item = new("Item"):Item(found.raw)
   else
-    item = new("Item"):Item(text)
+    item = new("Item"):Item(poe2_whole(text))
     if not item.base then return "unknown base: " .. (text:match("\n([^\n]+)\n") or text) end
   end
   if not (text and text:find("\nQuality: ")) then item:NormaliseQuality() end -- known quality: keep it

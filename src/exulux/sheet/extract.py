@@ -39,6 +39,14 @@ local function withTiers(item)
   end
   return r
 end
+-- Armour, Evasion and Energy Shield of the item itself, with its quality and modifiers, as shown in game
+local function defences(item)
+  local d, out = item.armourData or {}, {}
+  for _, k in ipairs({ "Armour", "Evasion", "EnergyShield" }) do
+    if (d[k] or 0) > 0 then out[k] = d[k] end
+  end
+  return next(out) and out or nil
+end
 for slotName, slot in pairs(build.itemsTab.slots) do
   local item = build.itemsTab.items[slot.selItemId]
   if item and (not slot.nodeId or build.spec.allocNodes[slot.nodeId]) then
@@ -46,7 +54,8 @@ for slotName, slot in pairs(build.itemsTab.slots) do
     for _, l in ipairs(lines(item.implicitModLines)) do fixed[#fixed + 1] = l end
     out.items[#out.items + 1] = { slot = slotName, name = item.title or item.name, base = item.baseName,
       rarity = item.rarity, level = item.requirements and item.requirements.level,
-      implicits = fixed, mods = withTiers(item), sockets = poe2_sockets(item) }
+      implicits = fixed, mods = withTiers(item), sockets = poe2_sockets(item), defences = defences(item),
+      runeLines = #lines(item.runeModLines) }
   end
 end
 

@@ -22,6 +22,9 @@
   .goal-gear .base b, .goal-gear .worn b { font-weight: 400; }
   .goal-gear .RARE { color: var(--rare); } .goal-gear .UNIQUE { color: var(--unique); } .goal-gear .MAGIC { color: var(--magic); }
   .goal-mods { color: var(--magic); margin: .25rem 0; }
+  .goal-fixed { color: var(--magic); margin: .25rem 0 .5rem; }
+  .defences { display: flex; flex-wrap: wrap; gap: 0 1rem; color: var(--text-soft); margin-top: .125rem; }
+  .defences b { color: var(--text); font-weight: 400; }
   .goal-gear .runes { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .5rem; }
   .goal-gear .runes img { width: 1.5rem; height: 1.5rem; object-fit: contain; }
   .goal-gear .worn { color: var(--text-soft); }

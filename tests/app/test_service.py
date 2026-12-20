@@ -417,3 +417,12 @@ def test_each_act_only_asks_for_what_can_drop_by_then(tmp_path):
 def test_a_league_without_drop_levels_sets_no_limit():
     campaign = Campaign([])
     assert campaign.allows("supportSockets", 1) >= 5 and campaign.found_from("supportTier", 5) == 1
+
+
+def test_an_item_written_as_text_keeps_the_line_of_its_base(app, id):
+    """A ring gets its resistance and an armour shows its defences, even when only the modifiers were written."""
+    app.equip(id, "Ring 1", "Rarity: RARE\nTest Loop\nSapphire Ring\nItem Level: 40\n+30 to maximum Life")
+    app.equip(id, "Helmet", "Rarity: RARE\nTest Cap\nFelt Cap\nItem Level: 40\n+30 to maximum Life")
+    items = {i["slot"]: i for i in app.character(id)["stage"]["items"]}
+    assert items["Ring 1"]["implicits"] == ["+25% to Cold Resistance"]
+    assert items["Helmet"]["defences"]["Evasion"] > 0

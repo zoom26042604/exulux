@@ -160,7 +160,7 @@ function W.forge(slotName, baseName, ids, itemLevel, weight)
   local function text(mods)
     local t = { "Rarity: RARE", "Forged Item", baseName, "Item Level: " .. itemLevel }
     for _, m in ipairs(mods) do for _, l in ipairs(m) do t[#t + 1] = itemLib.applyRange(l, 0.5) end end
-    return table.concat(t, "\n")
+    return poe2_whole(table.concat(t, "\n"))
   end
   local ok, item = pcall(function() return new("Item"):Item(text({})) end)
   if not ok or not item.base then return json.encode({ error = "Path of Building does not know this base." }) end

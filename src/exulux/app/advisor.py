@@ -354,7 +354,7 @@ function A.earlier(slotName, level, sockets, best)
   end
   local name = earlier(item.base, level)
   if not name then return end
-  if item.rarity ~= "RARE" then return json.encode({ raw = "Rarity: NORMAL\n" .. name }) end
+  if item.rarity ~= "RARE" then return json.encode({ raw = poe2_whole("Rarity: NORMAL\n" .. name .. "\nItem Level: " .. level) }) end
   local text = { "Rarity: RARE", item.title or "Goal", name, "Item Level: " .. level }
   local blank = new("Item"):Item(table.concat(text, "\n"))
   local series = {}
@@ -379,7 +379,7 @@ function A.earlier(slotName, level, sockets, best)
       text[#text + 1] = pick
     end
   end
-  local out = new("Item"):Item(table.concat(text, "\n"))
+  local out = new("Item"):Item(poe2_whole(table.concat(text, "\n")))
   local has = poe2_sockets(item)
   if has and has.count > 0 then out = poe2_with_runes(out, earlierRunes(out, has.runes, level, sockets, best)) end
   return json.encode({ raw = out:BuildRaw() })
