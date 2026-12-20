@@ -3,12 +3,14 @@ from __future__ import annotations
 
 import json
 
+from ..builds.importer import game_text
 from ..builds.rolls import ROLLS_LUA
 from ..builds.runes import RUNES_LUA
 from ..builds.tiers import TIERS_LUA
 from ..paths import POB_SRC
 from ..pob import PobEngine
 from ..pob.engine import _cwd
+from ..sheet.extract import ITEM_LUA
 
 # Needs ROLLS_LUA before it
 GAIN_LUA = r'''
@@ -37,7 +39,7 @@ local function uniqueText(item)
 end
 '''
 
-_LUA = TIERS_LUA + ROLLS_LUA + RUNES_LUA + GAIN_LUA + r'''
+_LUA = TIERS_LUA + ROLLS_LUA + RUNES_LUA + ITEM_LUA + GAIN_LUA + r'''
 local A = {}
 
 -- Shortest paths from the passives already taken, staying inside `allowed`
@@ -427,7 +429,8 @@ function A.compare(text, weight)
     slots[#slots + 1] = entry
   end
   return json.encode({ item = { name = item.title or item.name, base = item.baseName, rarity = item.rarity,
-    level = item.requirements and item.requirements.level, implicits = fixed, mods = mods, sockets = poe2_sockets(item) }, slots = slots })
+    level = item.requirements and item.requirements.level, implicits = fixed, mods = mods, sockets = poe2_sockets(item),
+    defences = poe2_defences(item), weapon = poe2_weapon(item) }, slots = slots })
 end
 
 -- Build open in PoB -> shape of a .build file, with the full text of the items
@@ -606,7 +609,7 @@ class Advisor:
         return found and found["raw"]
 
     def compare(self, text: str, weight: float) -> dict | None:
-        return self._call("compare", text.replace("\r\n", "\n"), weight)
+        return self._call("compare", game_text(text), weight)
 
     def reroll(self, slot: str, values: dict[int, list[float]]) -> dict:
         """Changes the values of the worn item: {"raw": text} or {"error": reason}."""

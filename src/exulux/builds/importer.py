@@ -125,13 +125,22 @@ end
 '''
 
 
+def game_text(text: str) -> str:
+    """The game leaves the quality line out when it is 0, where PoB would give the item 20% quality: say it is 0."""
+    text = text.replace("\r\n", "\n")
+    if not text.startswith("Item Class:") or re.search(r"^Quality:", text, re.M):
+        return text
+    head, sep, rest = text.partition("\n--------\n")
+    return f"{head}{sep}Quality: +0%\n{rest}" if sep else f"{text}\nQuality: +0%"
+
+
 def _item_text(entry: dict) -> str:
     """Item text for PoB: base, then numbered mods.
 
     Lines without a number (`Name: …`, `Quality: 11`, `Implicits: 1`) describe a real item.
     """
     if entry.get("raw"):  # text copied in game or coming from PoB, which PoB reads as is
-        return entry["raw"]
+        return game_text(entry["raw"])
     base, *lines = [l.strip() for l in entry["additional_text"].split("\n")]
     name, mods, count = entry.get("unique_name"), [], 0
     for l in lines:

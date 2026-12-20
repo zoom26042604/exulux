@@ -26,6 +26,10 @@
   .defences { display: flex; flex-wrap: wrap; gap: 0 1rem; color: var(--text-soft); margin-top: .125rem; }
   .defences b { color: var(--text); font-weight: 400; }
   .defences small { font-size: inherit; color: var(--text-soft); }
+  .weapon-lines { display: grid; color: var(--text-soft); }
+  .weapon-lines b { font-weight: 400; color: var(--text); }
+  .weapon-lines b.MAGIC { color: var(--magic); }
+  .weapon-lines .fire { color: var(--fire); } .weapon-lines .cold { color: var(--cold); } .weapon-lines .lightning { color: var(--lightning); } .weapon-lines .chaos { color: var(--chaos); }
   .goal-gear .runes { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .5rem; }
   .goal-gear .runes img { width: 1.5rem; height: 1.5rem; object-fit: contain; }
   .goal-gear .worn { color: var(--text-soft); }

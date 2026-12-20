@@ -4,6 +4,8 @@ Versions follow [SemVer](https://semver.org): something new raises the middle nu
 
 ## 1.5.0 (2026-12-21)
 
+- Items copied in game have the values of the game. The game writes no quality line when quality is 0, and Path of Building then gave them 20% quality: about a fifth too much armour, evasion, energy shield and weapon damage.
+- Weapons show their damage, critical hit chance and attacks per second, in blue when their modifiers change them, as in game. Magic items show their full name.
 - How to play: under the gems of each act, the order to press the skills against packs, rare monsters and bosses, and what to do when it goes wrong. A planned build writes it in a form; each act only shows the lines of the skills it has. Changing the text computes nothing again.
 
 ## 1.4.1 (2026-12-21)
