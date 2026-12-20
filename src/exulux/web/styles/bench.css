@@ -1,0 +1,100 @@
+/* Gems: the skill in the middle, its sockets around it, drawn with the frames of the passive tree */
+@layer components {
+  .bench { display: grid; grid-template-columns: 14rem minmax(20rem, 25rem) minmax(0, 1fr); gap: var(--gap-4); align-items: start; }
+  .rail ul { display: grid; gap: .25rem; }
+  .rail button { display: flex; align-items: center; gap: .75rem; width: 100%; padding: .5rem; --gem: 2.75rem; }
+  .rail button > span { display: grid; gap: .375rem; min-width: 0; }
+  .rail b { font: 400 1.0625rem/1.15 var(--display); overflow-wrap: anywhere; }
+  .rail button:hover b { color: var(--gold-bright); }
+  .rail [aria-pressed="true"] { background: var(--ground-deep); }
+  .rail [aria-pressed="true"] b { color: var(--gold-bright); }
+  .pips { display: flex; gap: .25rem; }
+  .pips i { width: .625rem; height: .625rem; border-radius: 50%; background: currentColor; }
+  .pips .off { background: none; box-shadow: inset 0 0 0 1px var(--tree-idle-big); }
+  .pips .none { background: var(--text-soft); }
+  .plus { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; flex: none; border-radius: 50%; background: var(--panel-high); font: 1.5rem/1 var(--body); }
+
+  .stage { display: grid; gap: var(--gap-3); position: sticky; top: calc(var(--bar) + 1rem); }
+  .ring { position: relative; width: 100%; max-width: 25rem; margin: 0 auto; aspect-ratio: 1; background: radial-gradient(circle, var(--ground-deep) 30%, transparent 68%); }
+  .ring svg { position: absolute; inset: 0; }
+  .ring line { stroke: var(--tree-idle); stroke-width: .9; }
+  .ring line.on { stroke: var(--gold); stroke-width: 1.5; }
+  .ring button { position: absolute; display: grid; place-items: center; translate: -50% -50%; border-radius: 50%; background: var(--ground-deep); }
+  .ring button::after { content: ""; position: absolute; inset: -23%; background: center / contain no-repeat; pointer-events: none; }
+  .heart { left: 50%; top: 50%; width: 27%; aspect-ratio: 1; }
+  .heart::after { background-image: url(/assets/frames/keystone.webp) !important; }
+  .heart .gem-art { width: 100%; height: 100%; }
+  .socket { left: var(--at-x); top: var(--at-y); width: 15.5%; aspect-ratio: 1; }
+  .socket::after { background-image: url(/assets/frames/notable-off.webp) !important; }
+  .socket.full::after { background-image: url(/assets/frames/notable.webp) !important; }
+  .socket[aria-pressed="true"]::after, .socket.aimed::after { background-image: url(/assets/frames/notable-next.webp) !important; filter: brightness(1.5); }
+  .socket .gem-art { width: 96%; height: 96%; }
+  .socket .gem-cut { width: 55%; height: 55%; }
+  .socket.misfit .gem-art { filter: grayscale(1); opacity: .55; }
+  .ring button:hover::after { filter: brightness(1.35); }
+  .ring button:focus-visible { outline-offset: .9rem; }
+  .dragging .socket { box-shadow: 0 0 0 .5rem color-mix(in oklab, var(--gold) 22%, transparent); }
+  .dragging .aimed.heart, .dragging .rail .aimed { outline: 2px solid var(--gold-bright); }
+  .about { min-height: 5.5rem; display: grid; gap: .25rem; align-content: start; justify-items: center; text-align: center; line-height: 1.4; }
+  .about input { width: 5rem; min-height: 2.25rem; }
+  .empty-stage { min-height: 20rem; display: grid; align-content: center; justify-items: center; gap: .5rem; text-align: center; }
+  #bench-numbers { display: grid; gap: var(--gap-2); justify-items: center; }
+  .power { display: grid; justify-items: center; line-height: 1.2; }
+  .power b { font: 400 3rem/1 var(--display); color: var(--gold-bright); font-variant-numeric: tabular-nums; }
+  #bench-numbers ul { display: grid; gap: .125rem; }
+  #bench-numbers li { display: grid; grid-template-columns: 9rem 4.5rem 5.5rem; gap: .75rem; align-items: baseline; font-variant-numeric: tabular-nums; }
+  #bench-numbers li b { font-weight: 400; text-align: right; }
+
+  .vault { min-width: 0; min-height: 30rem; }
+  .vault-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap-1) var(--gap-3); }
+  .vault-head h3 { font-size: var(--xl); flex: 1 1 100%; }
+  .vault-head input { flex: 1 1 12rem; min-width: 0; }
+  .cuts { display: flex; gap: .25rem; --gem: 2.25rem; }
+  .cuts button { width: 2.5rem; height: 2.5rem; display: grid; place-items: center; opacity: .65; }
+  .cuts button:hover { opacity: 1; }
+  .cuts [aria-pressed="true"] { opacity: 1; background: var(--panel-high); }
+  .vault .hint { margin: .5rem 0 var(--gap-2); min-height: 2rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--gap-2); }
+  .tags { margin: .25rem 0; gap: 0 var(--gap-2); }
+  .vault[aria-busy] .gems { opacity: .55; transition: opacity .15s .2s; }
+  .gems { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.75rem, 1fr)); gap: var(--gap-1); }
+  .gems button { display: grid; justify-items: center; align-content: start; gap: .125rem; width: 100%; height: 100%; padding: .625rem .25rem .5rem; text-align: center; line-height: 1.2; --gem: 3.75rem; cursor: grab; }
+  .gems .gem-cut { margin: .8rem; }
+  .gems b { font-weight: 400; font-size: var(--s); overflow-wrap: anywhere; }
+  .gems span { font-variant-numeric: tabular-nums; }
+  .gems button:hover { background: var(--panel-high); }
+  .gems [aria-pressed="true"] { background: var(--ground-deep); }
+  .gems [aria-pressed="true"] b { color: var(--gold-bright); }
+  .gems .lineage b { color: var(--unique); }
+  .gems .none { grid-column: 1 / -1; padding: var(--gap-3) 0; }
+  #vault-more { margin-top: var(--gap-2); }
+
+  @media (max-width: 75rem) {
+    .bench { grid-template-columns: minmax(18rem, 22rem) minmax(0, 1fr); }
+    .rail { grid-column: 1 / -1; }
+    .rail ul { grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); }
+  }
+  @media (max-width: 48rem) {
+    .bench { grid-template-columns: minmax(0, 1fr); }
+    .stage { position: static; }
+    #bench-numbers ul { width: 100%; max-width: 21rem; }
+    #bench-numbers li { grid-template-columns: minmax(0, 1fr) auto auto; }
+    .rail ul { grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr)); }
+    .gems { grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr)); }
+  }
+}
+@layer components {
+  .gem-shot:empty { display: none; }
+  .gem-shot { display: grid; gap: var(--gap-2); }
+  .gem-shot h2, .gem-shot .shot { margin: 0; }
+  #shot-wait:empty { display: none; }
+  .read-skills { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); gap: var(--gap-4); margin-block: var(--gap-2); }
+  .read-skills > li { display: grid; gap: .5rem; align-content: start; }
+  .read-name { display: flex; align-items: center; gap: .75rem; --gem: 2.75rem; }
+  .read-name b { flex: 1; min-width: 0; font: 400 var(--l)/1.15 var(--display); }
+  .read-name input { width: 4.5rem; }
+  .read-skills ul { display: grid; gap: .375rem; }
+  .read-skills ul li { display: grid; grid-template-columns: 2.75rem 2.75rem minmax(0, 1fr); gap: .625rem; align-items: center; }
+  .read-skills ul img { width: 2.75rem; height: 2.75rem; }
+  .read-found { --gem: 2.75rem; min-height: 2.75rem; display: grid; place-items: center; }
+  .read-skills .unsure select { color: var(--gold-bright); }
+}

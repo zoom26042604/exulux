@@ -1,0 +1,108 @@
+// Panel over the passive tree: what to take now, what comes next, and why. The same steps are numbered on the tree.
+const plan = {
+  data: null, who: null, act: null, // act: passives of one act of the campaign, shown instead of the route
+  open: true,
+  FOCUS: { damage: "mostly damage", balanced: "damage and survival equally", survival: "mostly survival" },
+
+  // "3 Intelligence, 2 Spell Damage": what the path goes through before its goal
+  through(path) {
+    const names = new Map();
+    for (const n of path.slice(0, -1)) { const k = n.attribute ? this.data.attribute : n.name; names.set(k, (names.get(k) ?? 0) + 1); }
+    return [...names].map(([name, n]) => n > 1 ? `${n} ${name}` : name).join(", ");
+  },
+
+  // Splits the route: what the free points pay for, then the rest
+  split() {
+    let spent = 0;
+    const free = Math.max(0, app.me.points.free), steps = this.data.route.map((s, i) => {
+      spent += s.path.length;
+      return { ...s, n: i + 1, total: spent, now: spent <= free };
+    });
+    return { free, now: steps.filter(s => s.now), later: steps.filter(s => !s.now) };
+  },
+
+  step(s, action = "") {
+    const ids = s.path.map(n => n.id ?? n), through = s.path[0]?.name ? this.through(s.path) : "";
+    return `<li class="${s.now ? "paid" : ""}" data-ids="${value(ids)}"><button class="step" data-act="tree-show" data-v="${value(ids)}"><i class="num">${s.n ?? ""}</i>${s.icon ? `<img src="${icon(s.icon)}" alt="" width="64" height="64">` : ""}
+      <span><b>${esc(s.name)}</b><small>${plural(ids.length, "point")}${through ? `, through ${esc(through)}` : ""}</small></span></button>
+      <div>${s.stats.length ? `<p class="mod">${s.stats.map(esc).join("<br>")}</p>` : ""}${s.dps === undefined ? "" : effect(s.dps, s.ehp)}${action}</div></li>`;
+  },
+
+  route() {
+    const { free, now, later } = this.split(), name = this.data.target?.name, sids = list => list.flatMap(s => s.path.map(n => n.sid));
+    if (!now.length && !later.length) return name ? `<p>You have every passive of ${esc(name)}. Choose what comes next on the <a href="#builds">Builds page</a>.</p>` : "<p>No passive near you brings damage or survival that Path of Building can measure.</p>";
+    const order = `<p class="hint">Most gain per point first, for ${this.FOCUS[app.me.focus]}. <a href="#settings">Change</a></p>`;
+    return `${now.length ? `<h3>Take now</h3><p>${now.at(-1).total === free ? `This spends your ${plural(free, "point")}.` : `This spends ${now.at(-1).total} of your ${plural(free, "point")}.`}</p>${order}
+        <ol class="plan-steps">${now.map((s, i) => this.step(s, `<p>${act("take", i ? `Take 1 to ${s.n}` : "Take it", { nodes: sids(now.slice(0, i + 1)) }, i === now.length - 1 ? "button" : "link")}</p>`)).join("")}</ol>` : ""}
+      ${later.length ? `<h3>${now.length ? "Then" : "Take next"}</h3><p>${now.length ? "Keep this order as you earn points."
+        : free ? `The first step needs ${later[0].total} points and you have ${free}. ${act("take", "Start its path", { nodes: later[0].path.slice(0, free).map(n => n.sid) }, "link")}`
+        : "You have no point to spend. Keep this order as you earn some."}</p>${now.length ? "" : order}
+        <ol class="plan-steps">${later.map(s => this.step(s, `<p class="hint">${plural(s.total - free, "more point")} needed</p>`)).join("")}</ol>` : ""}`;
+  },
+
+  html() {
+    if (this.act) return `<h2>Act ${this.act.act}</h2><p>The passives ${esc(this.act.name)} takes in this act, in order.</p><p>${act("plan-now", "Back to what to take now", undefined, "link")}</p>
+      <ol class="plan-steps">${this.act.steps.map((s, i) => this.step({ ...s, n: i + 1, now: true })).join("")}</ol>`;
+    const d = this.data, t = d?.target;
+    if (!d) return "<h2>What to take</h2><p class=\"loading\">Calculating every path</p>";
+    const list = nodes => nodes.map(n => act("tree-go", esc(n.name), n.id, "link")).join(", ");
+    const mine = stage().nodes.filter(n => ["Notable", "Keystone"].includes(T.nodes[n.id]?.[2])).sort((a, b) => a.name.localeCompare(b.name));
+    return `<h2>What to take</h2><p>${t ? `Aiming for <b>${esc(t.name)}</b>. You have ${d.progress.have} of its ${d.progress.all} passives.`
+      : `The notables near you that bring the most. Read each one first: Path of Building does not weigh every drawback. For a full route, <a href="#builds">aim for a build</a>.`}</p>
+      ${this.route()}
+      ${d.ascendancy.length ? `<h3>Ascendancy</h3><p>In this order, after each trial.</p><ol class="plan-steps">${d.ascendancy.map((s, i) => this.step({ ...s, n: i + 1, now: true })).join("")}</ol>` : ""}
+      ${t && d.nearby.length ? `<details><summary>Strong passives near you, outside your build</summary><p class="hint">Read the full text before taking one: Path of Building does not weigh every drawback.</p><ol class="plan-steps">${
+        d.nearby.map(s => this.step(s, `<p>${act("take", "Take it", { nodes: s.path.map(n => n.sid) }, "link")}</p>`)).join("")}</ol></details>` : ""}
+      ${d.extra.length ? `<details><summary>${plural(d.extra.length, "passive")} you have that ${esc(t.name)} does not use</summary><p class="hint">Refund them when you need the points.</p><p class="names">${list(d.extra)}</p></details>` : ""}
+      ${mine.length ? `<details><summary>Key passives you have (${mine.length})</summary><p class="names">${list(mine)}</p></details>` : ""}`;
+  },
+
+  // Gives the steps to the tree, which numbers and colours them
+  mark() {
+    if (this.act) return tree.steps(this.act.steps.map((s, i) => ({ n: i + 1, now: true, ids: s.path })));
+    if (!this.data) return tree.steps([]);
+    const { now, later } = this.split(), ids = s => s.path.map(n => n.id);
+    tree.steps([...[...now, ...later].map(s => ({ n: s.n, now: s.now, ids: ids(s) })), ...this.data.ascendancy.map((s, i) => ({ n: i + 1, now: true, ids: ids(s) }))]);
+  },
+
+  draw() {
+    const box = $("plan");
+    if (!box) return;
+    const y = box.scrollTop, open = [...box.querySelectorAll("details")].map(d => d.open);
+    box.innerHTML = this.html(); box.hidden = !this.open;
+    box.querySelectorAll("details").forEach((d, i) => { d.open = !!open[i]; });
+    box.scrollTop = y;
+    $("t-plan").textContent = this.open ? "Hide the list" : "What to take"; $("t-plan").setAttribute("aria-expanded", this.open);
+    this.mark();
+  },
+
+  async load(keep) {
+    if (this.who !== app.me.id) { this.who = app.me.id; this.data = this.act = null; }
+    const first = !this.data || !keep, asked = app.me;
+    this.draw(); // the last route stays while the new one is calculated
+    $("plan").setAttribute("aria-busy", "true");
+    try {
+      const data = await read("route");
+      if (asked !== app.me || !$("plan")) return;
+      this.data = data; this.draw();
+      if (first) this.act ? tree.over(this.act.steps.flatMap(s => s.path)) : tree.home();
+    } catch (e) { say(e.message, true); }
+    finally { $("plan")?.removeAttribute("aria-busy"); }
+  },
+
+  start() {
+    const box = $("plan"), light = e => tree.light(JSON.parse(e.target.closest?.("[data-ids]")?.dataset.ids ?? "null"));
+    box.addEventListener("pointerover", light); box.addEventListener("focusin", light);
+    box.addEventListener("pointerleave", () => tree.light(null));
+    $("t-plan").onclick = () => { this.open = !this.open; this.draw(); };
+  },
+};
+actions["tree-show"] = ids => tree.over(ids);
+actions["tree-go"] = id => tree.goTo(id);
+actions["plan-now"] = () => { plan.act = null; plan.draw(); tree.home(true); };
+
+views.passives = {
+  html: tree.html,
+  show(keep) { tree.show(keep); return plan.load(keep); },
+  start() { tree.start(); plan.start(); },
+};

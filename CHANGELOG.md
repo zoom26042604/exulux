@@ -1,6 +1,21 @@
 # Changelog
 
-Versions follow [SemVer](https://semver.org): a new feature raises the middle number, a fix raises the last one.
+Versions follow [SemVer](https://semver.org): something new raises the middle number, a fix or new game data raises the last one. They do not follow the versions of the game.
+
+## 1.1.0 (2026-12-20)
+
+- Every passive of the tree shows its icon and frame, dimmed until you take it, as in the game.
+- You can go back a level from the top of the page.
+- New Gems page: a skill with its sockets around it, and every gem with its picture. Click or drag a support and see the damage change. Only supports that work are offered, most useful first.
+- The Gear page is now an item bank: every unique and base with its picture, tried on your character. Make your own rare by choosing its modifiers and their tiers.
+- The Campaign page is now a road, act by act: where to go, what to focus on, tips for the last boss, and the passives, gems and gear your build needs in each act.
+- Read your gems from a screenshot of the Skills panel: names, levels, and each support recognised by its icon. You check the result next to your own picture, and Exulux remembers what you correct. Items can be read from a screenshot too. Everything happens on your computer, and the game must be in English.
+- Supports show the same round icon as in the game.
+- Pages are in a new order. Gear opens on what to look for, and every page but the first starts higher.
+- The passive tree fills the window, or the whole screen. A list beside it says what to take now, what comes next and why, and the same steps are numbered on the tree. Characters without a build to aim for get suggestions too. Search lights every passive with a name or a stat.
+- “What to look for” shows the range and tier of each modifier, the gain from its lowest roll to its highest, and its other tiers.
+- Exulux tells you when a new version is out. One click downloads it, checks it, installs it and opens Exulux again. “Look for a new version” is in Settings.
+- Pictures come back by themselves after a network failure.
 
 ## 1.0.0 (2026-12-19)
 

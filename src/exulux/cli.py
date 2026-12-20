@@ -1,4 +1,4 @@
-"""Ligne de commande : `uv run exulux <commande>`."""
+"""Command line: `uv run exulux <command>`."""
 import argparse
 import datetime
 import time
@@ -23,7 +23,7 @@ def cmd_check(_: argparse.Namespace) -> None:
     eng = PobEngine()
     eng.g.newBuild()
     eng.recalc()
-    print(f"Moteur OK ({time.time() - t:.1f}s) — {len(eng.stats())} stats calculées sur un build vide")
+    print(f"Engine OK ({time.time() - t:.1f}s), {len(eng.stats())} stats calculated on an empty build")
 
 
 def cmd_stats(args: argparse.Namespace) -> None:
@@ -50,14 +50,14 @@ def cmd_app(_: argparse.Namespace) -> None:
 def cmd_play(args: argparse.Namespace) -> None:
     from .app.server import make_server
     from .app.service import App
-    print("Démarrage de Path of Building...")
+    print("Starting Path of Building...")
     app = App(OUTPUT / "app")
     try:
         server = make_server(app, args.port)
     except OSError:
-        raise RuntimeError(f"le port {args.port} est déjà pris. Exulux est peut-être déjà ouvert ; sinon : --port {args.port + 1}") from None
+        raise RuntimeError(f"port {args.port} is already in use. Exulux may already be open; if not: --port {args.port + 1}") from None
     url = f"http://127.0.0.1:{args.port}/"
-    print(f"Exulux : {url}  (Ctrl+C pour l'arrêter)")
+    print(f"Exulux: {url}  (Ctrl+C to stop it)")
     if not args.no_open:
         webbrowser.open(url)
     try:
@@ -76,7 +76,7 @@ def cmd_update(args: argparse.Namespace) -> None:
     try:
         commit, date = install_candidate(args.commit)
         if commit == league.pob_commit:
-            print(f"Path of Building n'a pas bougé depuis le {league.pob_date} ({commit[:7]}).")
+            print(f"Path of Building has not changed since {league.pob_date} ({commit[:7]}).")
             return
         print(f"PoB {league.pob_commit[:7]} ({league.pob_date}) -> {commit[:7]} ({date})")
         OUTPUT.mkdir(exist_ok=True)
@@ -90,29 +90,29 @@ def cmd_update(args: argparse.Namespace) -> None:
         for p in d.problems:
             print(f"  - {p}")
         for p in d.fixed:
-            print(f"  + réglé : {p}")
+            print(f"  + fixed: {p}")
         for k, (a, b) in d.stats.items():
-            print(f"  {k} : {a:,.0f} -> {b:,.0f}" + (f" ({(b - a) / abs(a):+.0%})" if a else ""))
-    count = {s: sum(d.status == s for d in diffs) for s in ("cassé", "modifié", "intact")}
-    print("\n" + ", ".join(f"{n} {s}{'s' if n > 1 else ''}" for s, n in count.items()))
+            print(f"  {k}: {a:,.0f} -> {b:,.0f}" + (f" ({(b - a) / abs(a):+.0%})" if a else ""))
+    count = {s: sum(d.status == s for d in diffs) for s in ("broken", "changed", "intact")}
+    print("\n" + ", ".join(f"{n} {s}" for s, n in count.items()))
     if args.accept:
         install(commit)
         edit(league.folder, pobCommit=commit, pobDate=date)
-        print("Version adoptée.")
+        print("Version adopted.")
     else:
-        print(f"Rien n'a été changé. Pour adopter : uv run exulux update --commit {commit} --accept")
+        print(f"Nothing was changed. To adopt it: uv run exulux update --commit {commit} --accept")
 
 
 def cmd_league_close(args: argparse.Namespace) -> None:
     from .league import active_league, edit
     league = active_league()
     edit(league.folder, end=args.end)
-    print(f"{league.name} est terminée. Crée la suivante avec `uv run exulux league new`.")
+    print(f"{league.name} is closed. Create the next one with `uv run exulux league new`.")
 
 
 def cmd_league_new(args: argparse.Namespace) -> None:
     from .league import create
-    print("Créée :", create(args.id, args.name, args.start, args.tree))
+    print("Created:", create(args.id, args.name, args.start, args.tree))
 
 
 def _date(text: str) -> str:
@@ -120,39 +120,39 @@ def _date(text: str) -> str:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(prog="exulux", description="Compagnon de builds pour Path of Exile 2")
+    ap = argparse.ArgumentParser(prog="exulux", description="Build companion for Path of Exile 2")
     sub = ap.add_subparsers(required=True)
-    s = sub.add_parser("setup", help="télécharge Path of Building (version fixée par la league)")
-    s.add_argument("--commit", help="autre commit de PoB à utiliser")
+    s = sub.add_parser("setup", help="download Path of Building (version set by the league)")
+    s.add_argument("--commit", help="other PoB commit to use")
     s.set_defaults(func=cmd_setup)
-    sub.add_parser("check", help="vérifie que le moteur PoB démarre").set_defaults(func=cmd_check)
-    s = sub.add_parser("stats", help="calcule les stats de fichiers .build (ou de dossiers)")
+    sub.add_parser("check", help="check that the PoB engine starts").set_defaults(func=cmd_check)
+    s = sub.add_parser("stats", help="calculate the stats of .build files (or folders)")
     s.add_argument("paths", nargs="+")
-    s.add_argument("--level", type=int, help="niveau du personnage (défaut : estimé d'après les passifs)")
+    s.add_argument("--level", type=int, help="character level (default: estimated from the passives)")
     s.set_defaults(func=cmd_stats)
-    s = sub.add_parser("app", help="ouvre l'application dans sa propre fenêtre")
+    s = sub.add_parser("app", help="open the application in its own window")
     s.set_defaults(func=cmd_app)
-    s = sub.add_parser("play", help="ouvre l'application dans le navigateur (pour la développer)")
+    s = sub.add_parser("play", help="open the application in the browser (to develop it)")
     s.add_argument("--port", type=int, default=8750)
-    s.add_argument("--no-open", action="store_true", help="n'ouvre pas le navigateur")
+    s.add_argument("--no-open", action="store_true", help="do not open the browser")
     s.set_defaults(func=cmd_play)
-    s = sub.add_parser("update", help="teste une autre version de PoB sur les builds, sans rien changer")
-    s.add_argument("--commit", help="commit de PoB, identifiant complet (défaut : le plus récent)")
-    s.add_argument("--accept", action="store_true", help="adopte cette version après le rapport")
+    s = sub.add_parser("update", help="try another version of PoB on the builds, without changing anything")
+    s.add_argument("--commit", help="PoB commit, full id (default: the latest)")
+    s.add_argument("--accept", action="store_true", help="adopt this version after the report")
     s.set_defaults(func=cmd_update)
-    s = sub.add_parser("league", help="termine une league ou en commence une")
+    s = sub.add_parser("league", help="close a league or start one")
     actions = s.add_subparsers(required=True)
-    s = actions.add_parser("close", help="termine la league en cours")
-    s.add_argument("--end", type=_date, default=datetime.date.today().isoformat(), help="date de fin, AAAA-MM-JJ")
+    s = actions.add_parser("close", help="close the current league")
+    s.add_argument("--end", type=_date, default=datetime.date.today().isoformat(), help="end date, YYYY-MM-DD")
     s.set_defaults(func=cmd_league_close)
-    s = actions.add_parser("new", help="crée le dossier de la league suivante")
-    s.add_argument("id", help="ex. 1.1")
-    s.add_argument("name", help="ex. \"Conquerors of Wraeclast\"")
-    s.add_argument("--start", type=_date, required=True, help="date de début, AAAA-MM-JJ")
-    s.add_argument("--tree", required=True, help="version de l'arbre dans PoB, ex. 1_1")
+    s = actions.add_parser("new", help="create the folder of the next league")
+    s.add_argument("id", help="e.g. 1.1")
+    s.add_argument("name", help="e.g. \"Conquerors of Wraeclast\"")
+    s.add_argument("--start", type=_date, required=True, help="start date, YYYY-MM-DD")
+    s.add_argument("--tree", required=True, help="tree version in PoB, e.g. 1_1")
     s.set_defaults(func=cmd_league_new)
     args = ap.parse_args()
     try:
         args.func(args)
-    except RuntimeError as e:  # erreurs prévues : le message suffit
-        raise SystemExit(f"Erreur : {e}") from None
+    except RuntimeError as e:  # expected errors: the message is enough
+        raise SystemExit(f"Error: {e}") from None

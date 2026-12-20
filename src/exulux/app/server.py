@@ -1,4 +1,4 @@
-"""Serveur web local de l'application. Il n'écoute que sur cet ordinateur."""
+"""Local web server of the application. It only listens on this computer."""
 from __future__ import annotations
 
 import json
@@ -12,26 +12,32 @@ from urllib.parse import parse_qs, quote, unquote, urlsplit
 from ..paths import WEB
 from .service import App
 
-# Ordre d'assemblage. main.js démarre l'application.
-SCRIPTS = ["core", "details", "numbers", "equipment", "skills", "tree", "api", "now", "character", "runes", "item", "campaign", "builds",
-           "characters", "guide", "settings", "main"]
-STYLES = ["tokens", "base", "header", "tabs", "numbers", "equipment", "skills", "tree", "details", "app"]
+# Assembly order. main.js starts the application.
+SCRIPTS = ["core", "details", "numbers", "equipment", "skills", "tree", "api", "now", "bench", "character", "plan", "runes", "item", "bank", "screenshot", "campaign", "builds",
+           "characters", "guide", "settings", "update", "main"]
+STYLES = ["tokens", "base", "header", "tabs", "numbers", "equipment", "skills", "tree", "details", "app", "bench", "bank", "road"]
 MAX_BODY = 20_000_000
 mimetypes.add_type("image/webp", ".webp")
 mimetypes.add_type("font/woff2", ".woff2")
-mimetypes.add_type("text/javascript", ".js")  # le registre de Windows peut dire autre chose
+mimetypes.add_type("text/javascript", ".js")  # the Windows registry may say otherwise
 
 GET = {
     "overview": lambda app, id: app.overview(),
     "character": lambda app, id: app.character(id),
     "advice": lambda app, id: app.advice(id),
+    "route": lambda app, id: app.route(id),
     "gear": lambda app, id: app.gear(id),
     "live": lambda app, id: app.live(id),
+    "bank": lambda app, id: app.bank(),
+    "road": lambda app, id: app.road(id),
     "release": lambda app, id: app.newer(),
 }
 POST = {
     "create": lambda app, id, d: {"id": app.create(
         d.get("name"), d.get("class", ""), d.get("text"), d.get("copy"), bool(d.get("plan")), d.get("guide"))},
+    "release": lambda app, id, d: app.newer(bool(d.get("now"))),
+    "update-start": lambda app, id, d: app.update_program(),
+    "update-cancel": lambda app, id, d: app.updater.cancel(),
     "select": lambda app, id, d: app.select(id),
     "delete": lambda app, id, d: app.delete(id),
     "update": lambda app, id, d: app.update(id, d),
@@ -46,6 +52,13 @@ POST = {
     "runes": lambda app, id, d: app.runes(id, d["slot"], d["index"]),
     "sockets": lambda app, id, d: app.sockets(id, d["slot"], d["runes"]),
     "skills": lambda app, id, d: app.skills(id, d["skills"]),
+    "bench": lambda app, id, d: app.bench(id, d["skills"], d["index"]),
+    "supports": lambda app, id, d: app.supports(id, d["skills"], d["index"], d.get("without", "")),
+    "uniques": lambda app, id, d: app.uniques(id, d["slot"]),
+    "forge": lambda app, id, d: app.forge(id, d.get("slot", ""), d["base"], d["mods"], d["level"]),
+    "screenshot": lambda app, id, d: app.screenshot(d["picture"], d["what"]),
+    "teach": lambda app, id, d: app.teach(d["icons"]),
+    "step": lambda app, id, d: app.step(id, d["step"], bool(d["done"])),
     "import": lambda app, id, d: app.import_build(id, d["text"]),
     "restore": lambda app, id, d: app.restore(id, d["entry"]),
     "add-backup": lambda app, id, d: app.add_backup(d["text"]),
@@ -55,7 +68,7 @@ POST = {
 
 
 def bundle() -> dict[str, str]:
-    """Script et style de l'application, assemblés dans l'ordre."""
+    """Script and style of the application, assembled in order."""
     read = lambda kind, names: "\n".join((WEB / kind / f"{n}.{'js' if kind == 'scripts' else 'css'}").read_text(encoding="utf-8") for n in names)
     return {"app.js": f"(() => {{\n{read('scripts', SCRIPTS)}\n}})();\n", "app.css": read("styles", STYLES)}
 
@@ -75,15 +88,18 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-cache")
         for k, v in headers.items():
             self.send_header(k.replace("_", "-"), v)
-        self.end_headers()
-        if self.command != "HEAD":
-            self.wfile.write(body)
+        try:
+            self.end_headers()
+            if self.command != "HEAD":
+                self.wfile.write(body)
+        except ConnectionError:  # the page moved on before the answer
+            self.close_connection = True
 
     def _json(self, status: int, data) -> None:
         self._send(status, json.dumps(data, ensure_ascii=False).encode(), "application/json; charset=utf-8")
 
     def _local(self) -> bool:
-        """Refuse les autres sites ouverts dans le navigateur : nom de domaine détourné ou requête venue d'ailleurs."""
+        """Refuses other sites open in the browser: hijacked domain name, or request coming from elsewhere."""
         port = self.server.server_address[1]
         allowed = {f"127.0.0.1:{port}", f"localhost:{port}"}
         origin = self.headers.get("Origin")
@@ -96,7 +112,7 @@ class Handler(BaseHTTPRequestHandler):
             self._json(404, {"error": str(e) if not isinstance(e, KeyError) else f"Missing value: {e}"})
         except ValueError as e:
             self._json(400, {"error": str(e)})
-        except Exception:  # erreur imprévue de PoB : l'outil continue, le détail est dans le terminal
+        except Exception:  # unexpected PoB error: the tool keeps going, details are in the terminal
             traceback.print_exc()
             self._json(500, {"error": "Path of Building could not calculate this. Nothing was changed."})
 
@@ -117,6 +133,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._download(lambda: self.app.export(id))
         if path == "/app/files/builds.json":
             return self._download(lambda: ("exulux-builds.json", self.app.backup()))
+        if found := re.fullmatch(r"/art/(skill|support|unique|base)/(.+)", path):
+            file = self.app.picture(*found.groups())
+            return self._file(self.app.assets, file.relative_to(self.app.assets).as_posix()) if file else self._json(404, {"error": "No picture."})
         if path.startswith("/assets/"):
             return self._file(self.app.assets, path[8:])
         self._json(404, {"error": "Unknown page."})

@@ -1,6 +1,8 @@
-"""Assemble l'application : état enregistré, calculs de PoB et journal du jeu."""
+"""Puts the application together: saved state, PoB calculations and game log."""
 from __future__ import annotations
 
+import base64
+import binascii
 import copy
 import hashlib
 import json
@@ -9,6 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from functools import wraps
 from importlib.metadata import version
 from pathlib import Path
+from threading import Lock
 from typing import Any
 
 from ..builds.build_file import BuildFile
@@ -21,18 +24,20 @@ from ..sheet import extract
 from ..sheet.art import GameArt
 from ..sheet.assets import add_pictures, gem_cards, write_art, write_assets
 from . import character as char
-from . import game_log, release
+from . import game_log, release, screenshot, skill_panel
 from .advisor import Advisor
 from .campaign import Campaign
 from .store import Store
+from .workshop import Workshop
 
-ROUTE_POINTS = 12  # longueur de l'itinéraire conseillé
-MEMORY = 40  # résultats gardés en mémoire
-SCENE_TAIL = 400_000  # octets relus en fin de journal pour retrouver la zone actuelle
+ROUTE_POINTS = 12, 40  # shortest and longest suggested route
+ROUTE_AHEAD = 10  # points shown after the ones to spend now
+MEMORY = 40  # results kept in memory
+SCENE_TAIL = 400_000  # bytes read again at the end of the log to find the current zone
 
 
 def _in_engine(f):
-    """PoB a un seul état global : tout ce qui y touche passe par le même fil d'exécution."""
+    """PoB has a single global state: everything that touches it goes through the same thread."""
     @wraps(f)
     def run(self, *args, **kwargs):
         return self._thread.submit(f, self, *args, **kwargs).result()
@@ -48,10 +53,17 @@ class App:
         self.league, self.store, self.assets = league or active_league(), store or Store(), assets
         self.campaign = Campaign.load(self.league)
         self._default_log, self._log_searched = log, log is not None
-        self._thread = ThreadPoolExecutor(1)
+        self._thread, self._pictures_lock = ThreadPoolExecutor(1), Lock()
         self._memo: dict[tuple, Any] = {}
+        self._wordings: screenshot.Wordings | None = None
+        self._prints: dict[str, list] = {}  # icons of supports, by file
+        self._shared: dict[str, set[str]] = {}  # supports that show the same icon, as tiers I and II do
         self._loaded: tuple[str, list[str]] | None = None
         self._art: dict[str, str | None] = {}
+        self.updater = release.Updater(assets.parent / "update")
+        before, now = self.store.get("version"), version("exulux")
+        self._updated = now if before and before != now else None  # said once, when the page opens
+        self.store.set("version", now)
         self._start()
 
     @_in_engine
@@ -60,27 +72,29 @@ class App:
         self.engine.run("newBuild()")
         self.icons = write_assets(self.assets, self.engine, self.tree)
         self.pictures = GameArt(self.assets / "items")
-        self.advisor = Advisor(self.engine)
+        self.advisor, self.workshop = Advisor(self.engine), Workshop(self.engine)
         gems = self.advisor.gems()
         self.gem_ids = {(g["name"], g["support"]): g["id"] for g in gems}
         self.gem_names = {g["id"]: g["name"] for g in gems}
-        self.unique_names = self.advisor.uniques()
+        self.gem_bank = {("support" if g["support"] else "skill", g["name"]): g for g in reversed(self.workshop.gems())}
+        self.item_bank = self.workshop.items()
+        self.areas = {(a["act"], a["name"]): a for a in self.workshop.areas()}
         self.links, self.starts = self.advisor.links()
         self.sid = {v: k for k, v in self.tree.by_string_id.items()}
 
     def close(self) -> None:
         self._thread.shutdown()
 
-    # --- build visé -------------------------------------------------------
+    # --- target build -----------------------------------------------------
     def _target(self, state: dict) -> dict | None:
         aim = (state.get("guide") or {}).get("plan")
         try:
             plan = self.store.state(aim) if aim else None
-        except LookupError:  # build supprimé depuis
+        except LookupError:  # build deleted since then
             plan = None
         return plan and {"plan": aim, "name": plan["name"], "level": plan["level"], "key": self._key(plan)}
 
-    # --- chargement dans PoB ---------------------------------------------
+    # --- loading into PoB ------------------------------------------------
     def _key(self, state: dict) -> str:
         return hashlib.md5(json.dumps(state, sort_keys=True).encode()).hexdigest()
 
@@ -92,7 +106,7 @@ class App:
         return self._loaded[1]
 
     def _remember(self, state: dict, what: str, compute) -> Any:
-        target = self._target(state)  # le conseil change aussi quand le build visé change
+        target = self._target(state)  # advice also changes when the target build changes
         key = (self._key(state), what, target and target["key"])
         if key not in self._memo:
             value = compute()
@@ -101,7 +115,7 @@ class App:
             self._memo[key] = value
         return copy.deepcopy(self._memo[key])
 
-    # --- lecture ----------------------------------------------------------
+    # --- reading ----------------------------------------------------------
     def _summary(self, id: int) -> dict:
         s = self.store.state(id)
         target = self._target(s)
@@ -123,12 +137,11 @@ class App:
                            "late": self.league.pob_may_be_late},
                 "characters": characters, "current": current,
                 "classes": sorted({c for c, _ in self.tree.ascendancies.values()}),
-                "gems": {"skills": sorted({n for n, s in self.gem_ids if not s}), "supports": sorted({n for n, s in self.gem_ids if s})},
-                "conditions": char.CONDITIONS, "uniques": self.unique_names, "version": version("exulux")}
+                "conditions": char.CONDITIONS, "version": version("exulux")}
 
     @_in_engine
     def character(self, id: int) -> dict:
-        """Tout ce que la fiche du personnage affiche."""
+        """Everything the character sheet shows."""
         state = self.store.state(id)
 
         def compute() -> dict:
@@ -146,7 +159,7 @@ class App:
             "history": self.store.history(id)}
 
     def _attributes(self, state: dict) -> dict[int, str]:
-        """Attribut choisi sur chaque passif d'attribut."""
+        """Attribute chosen on each attribute passive."""
         return {self.tree.by_string_id[p["id"]]: p["additional_text"].removeprefix("Allocate ") for p in state["build"]["passives"]
                 if p["id"] in self.tree.by_string_id and (p.get("additional_text") or "").startswith("Allocate ")}
 
@@ -163,37 +176,50 @@ class App:
 
     @_in_engine
     def advice(self, id: int) -> dict:
-        """Passifs et gemmes : quoi prendre maintenant."""
+        """Passives and gems: what to take now."""
         state = self.store.state(id)
-        return self._remember(state, "advice", lambda: self._advice(state))
+        target = self._target(state)
+        gems = self._remember(state, "gems", lambda: self._gem_advice(
+            state, char.to_build(self.store.state(target["plan"]), self.campaign))) if target else []
+        return self._remember(state, "route", lambda: self._route(state)) | {"gems": gems}
+
+    @_in_engine
+    def route(self, id: int) -> dict:
+        """Passives only, in the order to take them."""
+        state = self.store.state(id)
+        return self._remember(state, "route", lambda: self._route(state))
 
     def _named(self, sid: str) -> dict:
-        return {"sid": sid, "name": self.tree.nodes[str(self.tree.by_string_id[sid])]["name"]}
+        id = self.tree.by_string_id[sid]
+        return {"id": id, "sid": sid, "name": self.tree.nodes[str(id)]["name"]}
 
-    def _advice(self, state: dict) -> dict:
+    def _route(self, state: dict) -> dict:
         weight, target = char.FOCUS[state["focus"]], self._target(state)
-        out = {"target": target, "route": [], "gems": [], "extra": [], "ascendancy": [], "progress": None}
+        length = min(max(char.points(state, self.campaign)["free"] + ROUTE_AHEAD, ROUTE_POINTS[0]), ROUTE_POINTS[1])
+        out = {"target": target, "route": [], "extra": [], "ascendancy": [], "progress": None, "attribute": self._attribute(state)}
         taken = {p["id"] for p in state["build"]["passives"] if p["id"] in self.tree.by_string_id}
         wanted: set[int] = set()
+        self._load(state)
         if target:
             build = char.to_build(self.store.state(target["plan"]), self.campaign)
-            ids = [i for i in build.passives if i in self.tree.by_string_id]
-            main = [i for i in ids if not i.startswith("Ascendancy")]
+            ids = {i for i in build.passives if i in self.tree.by_string_id}
+            main = {i for i in ids if not i.startswith("Ascendancy")}
             wanted = {self.tree.by_string_id[i] for i in main}
-            out["progress"] = {"have": len(set(main) & taken), "all": len(set(main))}
-            out["extra"] = [self._named(i) for i in sorted(taken - set(main)) if not i.startswith("Ascendancy")]
-            out["ascendancy"] = [self._named(i) for i in ids if i.startswith("Ascendancy") and i not in taken]
-            out["gems"] = self._gem_advice(state, build)
-            self._load(state)
-            out["route"] = self.advisor.route(wanted, ROUTE_POINTS, weight)
-        self._load(state)
+            out["progress"] = {"have": len(main & taken), "all": len(main)}
+            out["extra"] = [self._named(i) for i in sorted(taken - main) if not i.startswith("Ascendancy")]
+            if main - taken:
+                out["route"] = self.advisor.route(wanted, length, weight)
+            if trials := {self.tree.by_string_id[i] for i in ids - main - taken}:
+                out["ascendancy"] = self.advisor.route(trials, len(trials), weight)
+        else:
+            out["route"] = self.advisor.route(set(), length, weight)
         out["nearby"] = self.advisor.nearby(wanted, weight)
-        for step in out["route"] + out["nearby"]:
+        for step in out["route"] + out["nearby"] + out["ascendancy"]:
             step["icon"] = self.icons.get(step.get("icon"))
         return out
 
     def _own_dps(self, state: dict, index: int) -> float:
-        """DPS de la compétence n° `index` du personnage, prise seule."""
+        """DPS of the character's skill number `index`, on its own."""
         self._loaded = None
         load_into_engine(self.engine, char.to_build(state, self.campaign), self.tree)
         self.engine.run(f"build.mainSocketGroup = {index + 1}")
@@ -201,7 +227,7 @@ class App:
         return self.engine.stats(["CombinedDPS"]).get("CombinedDPS", 0)
 
     def _gem_advice(self, state: dict, target: BuildFile) -> list[dict]:
-        """Différences de gemmes avec le build visé, et ce qu'elles changent pour la compétence concernée."""
+        """Gem differences with the target build, and what they change for the skill concerned."""
         have = {s["id"]: i for i, s in enumerate(state["build"]["skills"])}
         out = []
         for skill in target.skills:
@@ -223,6 +249,58 @@ class App:
         return [e | {"cards": {n: cards[n] for n in (e["skill"], *e["add"], *e["remove"]) if n in cards}} for e in out]
 
     @_in_engine
+    def road(self, id: int) -> dict:
+        """The campaign act by act: where to go, what to take, and what the build needs at each act."""
+        state = self.store.state(id)
+        plan = state if state.get("plan") else self.store.state(t["plan"]) if (t := self._target(state)) else None
+        acts = [a | {"steps": [s | {k: v for k in ("level", "bosses") if (v := self.areas.get((a["act"], s["area"]), {}).get(k))}
+                               for s in a["steps"]]} for a in self.campaign.acts]
+        if plan and acts:
+            for act, needs in zip(acts, self._remember(plan, "road", lambda: self._needs(plan))):
+                act["build"] = needs
+        return {"acts": acts, "done": self.store.get(f"road:{id}", []), "name": plan and plan["name"], "own": bool(state.get("plan"))}
+
+    def _needs(self, plan: dict) -> list[dict]:
+        """Passives, gems and items of a build, spread over the acts that allow them."""
+        ids = [self.tree.by_string_id[p["id"]] for p in plan["build"]["passives"]
+               if p["id"] in self.tree.by_string_id and not p["id"].startswith("Ascendancy")]
+        bare = copy.deepcopy(plan)
+        bare["build"]["passives"] = []
+        stage = extract.loaded(self.engine, char.to_build(plan, self.campaign), self._load(plan))
+        add_pictures(stage, self.icons, self.pictures)
+        self._load(bare)
+        last = self.campaign.acts[-1]["act"]
+        points = {a["act"]: a["levels"][1] - 1 + sum(r.get("points", 0) for r in self.campaign.rewards if r["act"] <= a["act"])
+                  for a in self.campaign.acts}
+        steps = self.advisor.route(set(ids), min(len(ids), points[last]), char.FOCUS[plan["focus"]])
+        out, spent, low = [], 0, 0
+        for a in self.campaign.acts:
+            top, passives = a["levels"][1], []
+            while steps and spent + len(steps[0]["path"]) <= points[a["act"]]:
+                step = steps.pop(0)
+                spent += len(step["path"])
+                passives.append({k: step[k] for k in ("id", "name", "type", "stats")} | {
+                    "icon": self.icons.get(step.get("icon")), "cost": len(step["path"]), "path": [n["id"] for n in step["path"]]})
+            gems = []
+            for entry, s in zip(plan["build"]["skills"], self._skill_names(plan)):
+                start = max(entry.get("level_interval", [1])[0], self.gem_bank.get(("skill", s["name"]), {}).get("from") or 1)
+                if low < start <= top:
+                    gems.append({"name": s["name"], "level": start, "supports": s["supports"]})
+            items = [{k: i.get(k) for k in ("slot", "name", "base", "rarity", "art", "level")} for i in stage["items"]
+                     if low < max(i.get("level") or 1, 1) <= top]
+            out.append({"points": points[a["act"]], "passives": passives, "gems": sorted(gems, key=lambda g: g["level"]),
+                        "items": sorted(items, key=lambda i: i["level"] or 0)})
+            low = top
+        return out
+
+    def step(self, id: int, step: str, done: bool) -> None:
+        """Ticks a step of the road. It changes no number, so it is not in the history."""
+        if step not in {s["id"] for a in self.campaign.acts for s in a["steps"]}:
+            raise ValueError("This step does not exist.")
+        self.store.state(id)
+        self.store.set(f"road:{id}", sorted(set(self.store.get(f"road:{id}", [])) - {step} | ({step} if done else set())))
+
+    @_in_engine
     def gear(self, id: int) -> list[dict]:
         state = self.store.state(id)
 
@@ -233,12 +311,14 @@ class App:
 
     @_in_engine
     def compare(self, id: int, text: str) -> dict:
-        state = self.store.state(id)
+        return self._compare(self.store.state(id), text)
+
+    def _compare(self, state: dict, text: str) -> dict:
         self._load(state)
         found = self.advisor.compare(text.strip(), char.FOCUS[state["focus"]])
         if not found:
             raise ValueError("Path of Building does not recognise this item. Hover it in game, press Ctrl+C and paste everything here.")
-        found["slots"] = [s for s in found["slots"] if s["slot"] in char.SLOTS]  # PoB a aussi des emplacements réservés à certaines classes
+        found["slots"] = [s for s in found["slots"] if s["slot"] in char.SLOTS]  # PoB also has slots reserved for some classes
         item = found["item"]
         kind = ("unique", item["name"].split(", ")[0]) if item["rarity"] == "UNIQUE" else ("base", item["base"])
         item["art"] = self.pictures.get(*kind)
@@ -247,14 +327,175 @@ class App:
 
     @_in_engine
     def unique(self, name: str) -> dict:
-        """Texte d'un unique connu de PoB, avec des valeurs moyennes."""
+        """Text of a unique known to PoB, with average values."""
         if not (text := self.advisor.unique(name)):
             raise ValueError(f"Path of Building does not have a unique called “{name}”. Copy yours in game instead.")
         return {"text": text}
 
-    # --- changements ------------------------------------------------------
+    # --- workshop: trying gems and items ------------------------------------
+    def bank(self) -> dict:
+        """Every gem, unique and base, for the pickers."""
+        return {"gems": [self.gem_bank[k] for k in sorted(self.gem_bank, key=lambda k: k[1])], **self.item_bank}
+
+    def picture(self, kind: str, name: str) -> Path | None:
+        """Picture of a gem or item. It is downloaded the first time someone looks at it."""
+        with self._pictures_lock:
+            gem = self.gem_bank.get((kind, name))
+            if not gem and kind not in ("unique", "base"):
+                return None
+            if kind == "skill":
+                file = self.icons.get(gem.get("icon"))
+                return file and self.assets / "icons" / file
+        file = self.pictures.get(kind, name)
+        if not file and kind == "unique":  # too recent for the source: the picture of its base
+            base = next((u["base"] for u in self.item_bank["uniques"] if u["name"] == name), None)
+            file = base and self.pictures.get("base", base)
+        return file and self.assets / "items" / file
+
+    def _draft(self, state: dict, skills: list[dict]) -> dict:
+        """The character with other gems: [{name, level, supports: [name]}]."""
+        draft = copy.deepcopy(state)
+        draft["build"]["skills"] = self._skill_list(skills)
+        return draft
+
+    def _measure(self, state: dict, index: int) -> dict | None:
+        """Damage, cost and useless supports of skill number `index` of a character."""
+        def compute():
+            self._load(state)
+            self._loaded = None  # the main skill of the engine changes
+            return self.workshop.skill(index + 1)
+        return self._remember(state, f"skill {index}", compute)
+
+    @_in_engine
+    def bench(self, id: int, skills: list[dict], index: int) -> dict:
+        """What a skill does with these gems, and what it does on the character today."""
+        state, draft = self.store.state(id), self._draft(self.store.state(id), skills)
+        if type(index) is not int or not 0 <= index < len(skills):
+            raise ValueError("Choose a skill first.")
+        old = [s["name"] for s in self._skill_names(state)]
+        name = skills[index]["name"]
+        return {"now": self._measure(draft, index), "before": self._measure(state, old.index(name)) if name in old else None}
+
+    @_in_engine
+    def supports(self, id: int, skills: list[dict], index: int, without: str = "") -> list[dict]:
+        """Supports that work with a skill, most useful first. `without`: the support whose place is being filled."""
+        state = self._draft(self.store.state(id), skills)
+
+        def compute():
+            self._load(state)
+            self._loaded = None
+            return self.workshop.supports(index + 1, without, char.FOCUS[state["focus"]])
+        if type(index) is not int or not 0 <= index < len(skills):
+            raise ValueError("Choose a skill first.")
+        return self._remember(state, f"supports {index} {without}", compute)
+
+    @_in_engine
+    def uniques(self, id: int, slot: str) -> list[dict]:
+        """Uniques that go in a slot, most useful first."""
+        state = self.store.state(id)
+        if slot not in char.SLOTS:
+            raise ValueError("This slot does not exist.")
+
+        def compute():
+            self._load(state)
+            return self.workshop.uniques(slot, char.FOCUS[state["focus"]])
+        return self._remember(state, f"uniques {slot}", compute)
+
+    @_in_engine
+    def forge(self, id: int, slot: str, base: str, mods: list[str], level: int) -> dict:
+        """A rare made of chosen modifiers, compared with the worn item, and what each other modifier would add."""
+        if not isinstance(mods, list) or not all(isinstance(m, str) for m in mods) or type(level) is not int or not 1 <= level <= 100:
+            raise ValueError("An item level goes from 1 to 100.")
+        state = self.store.state(id)
+        self._load(state)
+        found = self.workshop.forge(slot if slot in char.SLOTS else "", base, mods, level, char.FOCUS[state["focus"]])
+        if "error" in found:
+            raise ValueError(found["error"])
+        return found | {"found": self._compare(state, found["text"])}
+
+    def screenshot(self, picture: str, what: str) -> dict:
+        """Reads an item or gem names in a picture (base64). Nothing changes on the character."""
+        try:
+            data = base64.b64decode(picture, validate=True)
+        except (binascii.Error, TypeError):
+            raise ValueError("This picture cannot be read.") from None
+        names = lambda kind: {n for k, n in self.gem_bank if k == kind}
+        if what == "gems" and (rows := skill_panel.read(data, names("skill"))):
+            return {"skills": [self._read_skill(row) for row in rows]}
+        for invert in screenshot.TRIES:
+            lines = screenshot.read_text(data, invert)
+            if what == "gems":
+                if found := screenshot.read_gems(lines, names("skill"), names("support")):
+                    return {"skills": [s | {"level": None, "boosted": False, "cut": False, "supports": [
+                        {"seen": None, "options": [n], "sure": True} for n in s["supports"]]} for s in found]}
+                continue
+            if not self._wordings:
+                self._wordings = screenshot.Wordings(self._mod_lines())
+            if found := screenshot.read_item(lines, self.item_bank["uniques"], [b["name"] for b in self.item_bank["bases"]], self._wordings):
+                return found
+        raise ValueError("No skill name was found in this picture. The game must be in English, with the names visible." if what == "gems"
+                         else "No item was found in this picture. The game must be in English. Try again with only the item box in the picture.")
+
+    def _read_skill(self, row: dict) -> dict:
+        """A skill of the game's panel, with the most likely names for each support icon. `others`: the rest of the supports it takes."""
+        icons, supports, fitting = row.pop("icons"), [], self._fitting(row["name"])
+        mine = self._icons(fitting) if icons else {}
+        names = lambda file: sorted(self._shared[file] & set(fitting) or self._shared[file])
+        for icon in icons:
+            ranked = skill_panel.rank(icon, mine)[:6]
+            if not ranked or ranked[0][0] < skill_panel.LIKELY + .05:  # Path of Building may be wrong about what works with this skill
+                best = ranked[0][0] if ranked else 0
+                stranger = skill_panel.rank(icon, self._icons([n for k, n in self.gem_bank if k == "support"]))[0]
+                if stranger[0] > max(skill_panel.LIKELY, best + skill_panel.CLEAR):
+                    ranked = [stranger, *ranked[:5]]
+            first, second = ranked[0], ranked[1] if len(ranked) > 1 else (0, "")
+            sure = first[0] > skill_panel.LIKELY and first[0] - second[0] > skill_panel.CLEAR and len(names(first[1])) == 1
+            supports.append({"seen": skill_panel.as_text(icon), "options": [n for _, f in ranked for n in names(f)], "sure": sure})
+        return row | {"supports": supports, "others": fitting if icons else []}
+
+    def _icons(self, names: list[str]) -> dict[str, list]:
+        """Icons of these supports, ready to compare, by file. Downloaded the first time."""
+        with ThreadPoolExecutor(4) as pool:
+            files = dict(zip(names, pool.map(lambda n: self.pictures.get("icon", n), names)))
+        taught, out = self.store.get("taught-icons", {}), {}
+        for name, file in files.items():
+            if not file:
+                continue
+            if file not in self._prints:
+                self._prints[file] = skill_panel.prints_of(Path(file))
+            self._shared.setdefault(file, set()).add(name)
+            out.setdefault(file, list(self._prints[file])).extend(taught.get(name, []))
+        return out
+
+    @_in_engine
+    def _fitting(self, skill: str) -> list[str]:
+        """Supports that work with a skill on its own."""
+        state = char.new("Reading", "Witch")
+        state["build"]["skills"] = self._skill_list([{"name": skill}])
+
+        def compute():
+            self._load(state)
+            self._loaded = None
+            return self.workshop.fitting(1)
+        return self._remember(state, "fitting", compute)
+
+    def teach(self, icons: list[dict]) -> None:
+        """Remembers which support the player saw in a socket: [{"seen": picture, "name": support}]."""
+        taught = self.store.get("taught-icons", {})
+        for icon in icons:
+            if ("support", icon["name"]) not in self.gem_bank:
+                raise ValueError("Path of Building does not know this support.")
+            seen = screenshot.open_picture(base64.b64decode(icon["seen"])).convert("RGB")
+            taught[icon["name"]] = (taught.get(icon["name"], []) + [skill_panel.taught(seen)])[-3:]
+        self.store.set("taught-icons", taught)
+
+    @_in_engine
+    def _mod_lines(self) -> list[str]:
+        return self.workshop.lines()
+
+    # --- changes ----------------------------------------------------------
     def _change(self, id: int, what: str, edit) -> None:
-        """Applique `edit`, vérifie que PoB charge le résultat, puis l'enregistre."""
+        """Applies `edit`, checks that PoB can load the result, then saves it."""
         state = self.store.state(id)
         before = self._key(state)
         edit(state)
@@ -263,7 +504,7 @@ class App:
             self.store.save(id, state, what)
 
     def _attribute(self, state: dict) -> str:
-        """Attribut le plus demandé par l'équipement et les gemmes."""
+        """Attribute most needed by gear and gems."""
         self._load(state)
         s = self.engine.stats(["ReqStr", "ReqDex", "ReqInt"])
         most = max(("ReqInt", "ReqStr", "ReqDex"), key=lambda k: s.get(k, 0))
@@ -279,7 +520,7 @@ class App:
     @_in_engine
     def create(self, name: str, class_name: str = "", text: str | None = None, copy_of: int | None = None,
                plan: bool = False, guide: dict | None = None) -> int:
-        """Nouveau personnage ou build préparé : d'une classe, d'un build importé (code PoB ou fichier .build), ou d'une copie."""
+        """New character or planned build: from a class, an imported build (PoB code or .build file), or a copy."""
         name = self._name(name)
         if copy_of:
             state = self.store.state(copy_of) | {"name": name, "guide": None}
@@ -295,7 +536,7 @@ class App:
                 if not found["level"]:
                     self._loaded = None
                     state["level"] = estimate_level(self.engine, char.to_build(state, self.campaign), self.tree)
-        if plan and not copy_of:  # un build préparé suppose la campagne finie ; les choix restent à faire
+        if plan and not copy_of:  # a planned build assumes the campaign is finished; its choices remain to be made
             state["quests"] = {r["id"]: True for r in self.campaign.rewards if "options" not in r}
         state["plan"] = bool(plan)
         state["guide"] = self._follow(guide)
@@ -307,7 +548,7 @@ class App:
         return id
 
     def _follow(self, v: dict | None, id: int | None = None) -> dict | None:
-        """Vérifie ce qu'on veut viser."""
+        """Checks the build to aim for."""
         if v is None:
             return None
         if isinstance(v, dict) and type(v.get("plan")) is int:
@@ -326,7 +567,7 @@ class App:
 
     @_in_engine
     def update(self, id: int, values: dict) -> None:
-        """Réglages simples : nom, niveau, pénalité, priorité, situation de combat, build visé."""
+        """Simple settings: name, level, penalty, priority, combat situation, target build."""
         def edit(state):
             for key, v in values.items():
                 if key == "name":
@@ -360,7 +601,7 @@ class App:
 
     @_in_engine
     def take(self, id: int, nodes: list[str] | None = None, node: int | None = None) -> None:
-        """Prend un chemin conseillé, ou un passif et le plus court chemin qui y mène."""
+        """Takes a suggested path, or a passive and the shortest path to it."""
         state = self.store.state(id)
         attribute = self._attribute(state)
         if nodes is None:
@@ -375,7 +616,7 @@ class App:
 
     @_in_engine
     def refund(self, id: int, node: int) -> None:
-        """Rend un passif, et ceux qui ne tiennent plus à l'arbre sans lui."""
+        """Refunds a passive, and those no longer connected to the tree without it."""
         state = self.store.state(id)
         have = self._taken(state)
         if node not in have:
@@ -401,7 +642,7 @@ class App:
 
     @_in_engine
     def reroll(self, id: int, slot: str, values: dict) -> None:
-        """Change les valeurs des modificateurs d'un objet porté, sans changer les modificateurs."""
+        """Changes the values of the modifiers of a worn item, not the modifiers themselves."""
         numbers = {int(i): v for i, v in values.items()}
         if slot not in char.SLOTS or not all(isinstance(v, list) and all(type(n) in (int, float) for n in v) for v in numbers.values()):
             raise ValueError("These values cannot be read.")
@@ -413,7 +654,7 @@ class App:
 
     @_in_engine
     def runes(self, id: int, slot: str, index: int) -> list[dict]:
-        """Runes possibles dans une châsse d'un objet porté, avec leur effet et leur image."""
+        """Runes that fit a socket of a worn item, with their effect and picture."""
         state = self.store.state(id)
 
         def compute():
@@ -426,7 +667,7 @@ class App:
 
     @_in_engine
     def sockets(self, id: int, slot: str, runes: list[str]) -> None:
-        """Change le nombre de châsses d'un objet porté, et ce qu'elles contiennent ("None" : vide)."""
+        """Changes how many sockets a worn item has, and what they hold ("None": empty)."""
         if slot not in char.SLOTS or not isinstance(runes, list) or not all(isinstance(r, str) for r in runes):
             raise ValueError("These sockets cannot be read.")
         self._load(self.store.state(id))
@@ -435,37 +676,49 @@ class App:
             raise ValueError(found["error"])
         self._change(id, f"Changed runes on {slot}", lambda s: char.equip(s, slot, found["raw"]))
 
-    def newer(self) -> dict | None:
-        return release.newer(self.store)
+    def newer(self, now: bool = False) -> dict:
+        """The version to install, if there is one, and how its installation is going."""
+        found = release.newer(self.store, now) or {}
+        updated, self._updated = self._updated, None
+        return found | {"update": self.updater.state, "possible": "file" in found and self.updater.possible(), "updated": updated}
+
+    def update_program(self) -> None:
+        found = release.newer(self.store)
+        if not found or "file" not in found or not self.updater.possible():
+            raise ValueError("This version cannot be installed from here. Open its download page instead.")
+        self.updater.start(found["file"])
 
     @_in_engine
     def skills(self, id: int, skills: list[dict]) -> None:
-        """Remplace toutes les gemmes : [{name, level, supports: [nom]}]."""
+        """Replaces all gems: [{name, level, supports: [name]}]."""
+        found = self._skill_list(skills)
+        self._change(id, "Skill gems", lambda state: state["build"].update(skills=found))
+
+    def _skill_list(self, skills: list[dict]) -> list[dict]:
+        """Gems of the interface -> gems of a .build file."""
         def gem(name: str, support: bool) -> str:
             found = self.gem_ids.get((name, support))
-            if not found and support:  # une gemme « méta » (Cast on Critical) porte une compétence
+            if not found and support:  # a "meta" gem (Cast on Critical) holds a skill
                 found = self.gem_ids.get((name, False))
             if not found:
                 raise ValueError(f"Path of Building does not have a {'support' if support else 'skill'} gem called “{name}”.")
             return found
 
-        def edit(state):
-            out = []
-            for s in skills:
-                level = s.get("level")
-                if level is not None and not (type(level) is int and 1 <= level <= 40):
-                    raise ValueError("A gem level goes from 1 to 40.")
-                entry = {"id": gem(s["name"], False)}
-                if level:
-                    entry["additional_text"] = f"Level {level}"
-                if s.get("supports"):
-                    entry["support_skills"] = [gem(x, True) for x in dict.fromkeys(s["supports"])]
-                out.append(entry)
-            state["build"]["skills"] = out
-        self._change(id, "Skill gems", edit)
+        out = []
+        for s in skills:
+            level = s.get("level")
+            if level is not None and not (type(level) is int and 1 <= level <= 40):
+                raise ValueError("A gem level goes from 1 to 40.")
+            entry = {"id": gem(s["name"], False)}
+            if level:
+                entry["additional_text"] = f"Level {level}"
+            if s.get("supports"):
+                entry["support_skills"] = [gem(x, True) for x in dict.fromkeys(s["supports"])]
+            out.append(entry)
+        return out
 
     def _parse(self, text: str) -> dict:
-        """Lit un code d'export de PoB, ou le contenu d'un fichier .build (qui ne dit pas le niveau)."""
+        """Reads a PoB export code, or the content of a .build file (which does not give the level)."""
         text = text.strip()
         if text.startswith("{"):
             try:
@@ -477,7 +730,7 @@ class App:
                 raise ValueError("This .build file cannot be read.") from None
         try:
             xml = decode_pob_code(text)
-        except Exception:  # base64, zlib ou UTF-8 : le code est abîmé ou ce n'en est pas un
+        except Exception:  # base64, zlib or UTF-8: the code is damaged, or is not one
             raise ValueError("This is not a Path of Building code. In PoB: Import/Export Build, Generate, then Copy.") from None
         if "<PathOfBuilding2" not in xml:
             raise ValueError("This code is not from Path of Building for Path of Exile 2.")
@@ -496,7 +749,7 @@ class App:
 
     @_in_engine
     def import_build(self, id: int, text: str) -> None:
-        """Remplace passifs, gemmes et objets par ceux d'un build importé."""
+        """Replaces passives, gems and items with those of an imported build."""
         found = self._parse(text)
         self._change(id, "Imported a build", lambda s: self._fill(s, found))
 
@@ -510,7 +763,7 @@ class App:
         self._change(id, f"Went back to {at}", edit)
 
     def export(self, id: int) -> tuple[str, str]:
-        """Fichier .build du personnage, sans nos ajouts, pour le Build Planner du jeu."""
+        """.build file of the character, without our additions, for the game's Build Planner."""
         items, state = self.character(id)["stage"]["items"], self.store.state(id)
         build, worn = state["build"], {i["slot"]: i for i in items}
         for e in build["inventory_slots"]:
@@ -525,18 +778,18 @@ class App:
         return re.sub(r'[\\/:*?"<>|]+', "-", state["name"]) + ".build", json.dumps(build, ensure_ascii=False, indent=1)
 
     def backup(self) -> str:
-        """Tous les personnages et builds de la league, pour les garder ou les mettre sur un autre ordinateur."""
+        """All characters and builds of the league, to keep them or move them to another computer."""
         return json.dumps({"league": self.league.id, "builds": [
             {"id": c["id"], "state": self.store.state(c["id"])} for c in self.store.characters(self.league.id)]}, ensure_ascii=False, indent=1)
 
     @_in_engine
     def add_backup(self, text: str) -> None:
-        """Ajoute les builds d'une copie. Ceux qui sont déjà là ne changent pas."""
+        """Adds the builds of a copy. Those already here do not change."""
         try:
             builds = json.loads(text)["builds"]
             states = {b["id"]: char.new(self._name(b["state"]["name"]), b["state"]["class"]) | b["state"] for b in builds}
             for s in states.values():
-                self._load(s)  # rien n'est ajouté si un seul est illisible
+                self._load(s)  # nothing is added if a single one cannot be read
         except Exception:
             raise ValueError("This is not a copy of your builds, or it is damaged.") from None
         old = self.store.characters(self.league.id)
@@ -545,12 +798,12 @@ class App:
         for i, s in states.items():
             same = have.get(json.dumps(s | {"guide": None}, sort_keys=True))
             ids[i] = same or self.store.create(self.league.id, s, "Added from a copy")
-        for i, s in states.items():  # les builds visés ont pris un nouveau numéro
+        for i, s in states.items():  # target builds were given a new number
             if ids[i] not in have.values() and "plan" in (s.get("guide") or {}):
                 aim = ids.get(s["guide"]["plan"])
                 self.store.save(ids[i], s | {"guide": aim and {"plan": aim}}, "Added from a copy")
 
-    # --- journal du jeu ---------------------------------------------------
+    # --- game log ---------------------------------------------------------
     def _log_path(self) -> Path | None:
         if custom := self.store.get("log-path"):
             return Path(custom) if Path(custom).is_file() else None
@@ -559,7 +812,7 @@ class App:
         return self._default_log
 
     def _log(self) -> Path | None:
-        """Journal à lire, si le joueur a donné son accord."""
+        """Log to read, if the player agreed to it."""
         return self._log_path() if self.store.get("log-on", False) else None
 
     def set_log(self, on: bool, path: str | None = None) -> None:
@@ -574,11 +827,11 @@ class App:
             raise missing
         self.store.set("log-on", bool(on))
         if on:
-            for c in self.store.characters(self.league.id):  # on part de maintenant
+            for c in self.store.characters(self.league.id):  # we start from now
                 self.store.set(f"log:{c['id']}", log.stat().st_size)
 
     def live(self, id: int) -> dict:
-        """Zone actuelle, et changements lus dans le journal depuis la dernière réponse du joueur."""
+        """Current zone, and changes read in the log since the player's last answer."""
         log, state = self._log(), self.store.state(id)
         if not log:
             return {"on": False, "found": self._log_path() is not None}
@@ -590,7 +843,7 @@ class App:
         return {self.tree.by_string_id[p["id"]] for p in state["build"]["passives"] if p["id"] in self.tree.by_string_id}
 
     def _starts_of(self, state: dict) -> set[int]:
-        """Départs de l'arbre pour la classe et l'ascendance. Sans ascendance, toutes celles de la classe sont possibles."""
+        """Starts of the tree for the class and ascendancy. Without an ascendancy, all those of the class are possible."""
         chosen = self.tree.ascendancies.get(state["build"]["ascendancy"], (None, None))[1]
         own = [a for c, a in self.tree.ascendancies.values() if c == state["class"] and chosen in (None, a)]
         return {n for n, name in self.starts.items() if name == state["class"] or name in own}
@@ -611,7 +864,7 @@ class App:
 
     @_in_engine
     def apply_log(self, id: int, end: int, accept: bool, attributes: dict, rewards: list[str]) -> None:
-        """Applique (ou écarte) les changements montrés, lus jusqu'à la position `end`."""
+        """Applies (or dismisses) the changes shown, read up to position `end`."""
         log, state = self._log(), self.store.state(id)
         if not log:
             raise ValueError("The game log is not followed.")

@@ -1,4 +1,4 @@
-"""Numéro de version (--version), ou notes de cette version lues dans CHANGELOG.md. Échoue si elles manquent."""
+"""Version number (--version), or the notes of this version read from CHANGELOG.md. Fails if they are missing."""
 import re
 import sys
 import tomllib
@@ -12,5 +12,5 @@ else:
     text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     found = re.search(rf"^## {re.escape(version)} .*?\n(.+?)(?=^## |\Z)", text, re.DOTALL | re.MULTILINE)
     if not found:
-        sys.exit(f"CHANGELOG.md ne parle pas de la version {version}")
+        sys.exit(f"CHANGELOG.md has no section for version {version}")
     print(found[1].strip())

@@ -1,6 +1,6 @@
 [project]
 name = "exulux"
-version = "1.0.0"
+version = "1.1.0"
 description = "A build companion for Path of Exile 2, powered by Path of Building"
 requires-python = ">=3.12"
 readme = "README.md"
@@ -9,6 +9,13 @@ dependencies = [
     "lupa>=2.9",
     "pillow>=13.0.0",
     "pywebview>=6.2.1",
+    "winrt-runtime>=4.2.1 ; sys_platform == 'win32'",
+    "winrt-windows-foundation>=4!10.0.28000.3231 ; sys_platform == 'win32'",
+    "winrt-windows-foundation-collections>=4!10.0.28000.3231 ; sys_platform == 'win32'",
+    "winrt-windows-globalization>=4!10.0.28000.3231 ; sys_platform == 'win32'",
+    "winrt-windows-graphics-imaging>=4!10.0.28000.3231 ; sys_platform == 'win32'",
+    "winrt-windows-media-ocr>=4!10.0.28000.3231 ; sys_platform == 'win32'",
+    "winrt-windows-storage-streams>=4!10.0.28000.3231 ; sys_platform == 'win32'",
     "zstandard>=0.26.0",
 ]
 
@@ -28,10 +35,10 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-# faulthandler affiche à tort les exceptions internes de LuaJIT (code 0xe24c4a02)
+# faulthandler wrongly reports LuaJIT's internal exceptions (code 0xe24c4a02)
 addopts = "--import-mode=importlib -p no:faulthandler"
 
 [tool.ruff.lint]
-# erreurs certaines, pièges courants, syntaxe à jour et ordre des imports
+# certain errors, common pitfalls, up-to-date syntax and import order
 select = ["E4", "E7", "E9", "F", "B", "I", "UP"]
 ignore = ["E731", "E741", "B905"]

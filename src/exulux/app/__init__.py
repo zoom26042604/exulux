@@ -1,1 +1,1 @@
-"""Compagnon de jeu : suit un personnage et dit quoi faire ensuite (`uv run exulux play`)."""
+"""Game companion: follows a character and says what to do next (`uv run exulux play`)."""

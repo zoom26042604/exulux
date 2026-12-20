@@ -1,4 +1,4 @@
-"""Builds sur lesquels on essaie une autre version de PoB : ceux du joueur, et ceux des tests."""
+"""Builds used to try another version of PoB: the player's, and those of the tests."""
 import json
 import re
 import shutil

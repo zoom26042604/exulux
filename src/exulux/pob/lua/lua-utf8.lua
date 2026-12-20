@@ -1,6 +1,6 @@
--- Shim pur Lua de 'lua-utf8' pour faire tourner PoB en headless sous lupa.
--- PoB ne l'utilise que pour du formatage de nombres et l'édition de texte (UI) :
--- les fonctions string standard suffisent (les séparateurs de milliers sont ASCII).
+-- Pure Lua shim of 'lua-utf8' to run PoB headless under lupa.
+-- PoB only uses it to format numbers and edit text (UI):
+-- the standard string functions are enough (thousands separators are ASCII).
 local M = {}
 M.reverse = string.reverse
 M.gsub = string.gsub

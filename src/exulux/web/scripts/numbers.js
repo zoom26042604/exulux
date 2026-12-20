@@ -1,4 +1,4 @@
-// Chiffres du build, calculés par Path of Building.
+// Numbers of the build, calculated by Path of Building.
 const numbers = {
   head: () => `<div class="stage-head"><div><h2 id="stage-name"></h2></div>
     <div class="stage-file"><a class="button" id="build-file" download>Download for the game</a>

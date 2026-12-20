@@ -1,4 +1,4 @@
-// « Builds » : les builds préparés pour la classe ouverte, et de quoi en créer. Contient aussi le formulaire de création commun.
+// "Builds": the builds planned for the open class, and how to create some. Also holds the shared creation form.
 const plans = () => app.over.characters.filter(c => c.plan), heroes = () => app.over.characters.filter(c => !c.plan);
 const who = c => [c.ascendancy, c.class].filter(Boolean).join(" ");
 
@@ -8,8 +8,8 @@ const tile = c => {
     ${c.art ? `<img src="${ASSETS}/art/${esc(c.art)}" alt="" width="1100" height="1100" loading="lazy">` : ""}
     <span><b>${esc(c.name)}</b><span class="who">${esc(who(c))}, level ${c.level}</span>
     <small>${c.aim ? `Aiming for ${esc(c.aim)}` : c.plan ? `Last changed ${esc(c.last)}` : "Not aiming for a build yet"}</small></span></button>
-    ${c.plan && hero ? app.me.target?.plan === c.id ? `<p class="row"><span class="up">${esc(app.me.name)} aims for this</span>${act("aim", "Stop", null, "link")}</p>`
-      : act("aim", `Aim for this with ${esc(app.me.name)}`, { plan: c.id }, "link") : ""}</li>`;
+    ${c.plan ? `<p class="row">${act("road", "Act by act", c.id, "link")}${!hero ? "" : app.me.target?.plan === c.id ? `<span class="up">${esc(app.me.name)} aims for this</span>${act("aim", "Stop", null, "link")}`
+      : act("aim", `Aim for this with ${esc(app.me.name)}`, { plan: c.id }, "link")}</p>` : ""}</li>`;
 };
 
 const creation = plan => {
@@ -37,6 +37,7 @@ views.builds = {
   },
 };
 
+actions.road = async id => { if (app.me?.target?.plan !== id) await switchTo(id); location.hash = "campaign"; };
 actions.aim = guide => change("update", { guide }, guide ? "Target changed" : "Not aiming for a build any more");
 actions.open = async v => { await switchTo(v.id); location.hash = "now"; };
 actions.create = async (_, form) => {

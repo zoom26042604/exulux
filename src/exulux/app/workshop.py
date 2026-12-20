@@ -1,0 +1,263 @@
+"""Workshop: every gem, unique and base known to PoB, and what each would change for the character loaded in the engine."""
+from __future__ import annotations
+
+import json
+
+from ..builds.rolls import ROLLS_LUA
+from ..pob import PobEngine
+from .advisor import GAIN_LUA, call
+
+_LUA = ROLLS_LUA + GAIN_LUA + r'''
+local W = {}
+
+-- Gems a player can socket. `from`: level of the character that can use it.
+-- A skill gem of tier N needs at least an uncut gem of level N, and that level sets the requirement.
+function W.gems()
+  local out = arr()
+  for _, g in pairs(build.data.gems) do
+    local e = g.grantedEffect
+    if g.gameId and e and not e.hidden and not g.uniqueTriggered then
+      local first = not e.support and e.levels[math.max(g.Tier or 1, 1)]
+      out[#out + 1] = { name = g.name, support = e.support and true or false, icon = e.icon, text = e.description, tags = g.tagString,
+        str = g.reqStr, dex = g.reqDex, int = g.reqInt, tier = g.Tier, family = g.gemFamily, lineage = g.tags.lineage,
+        meta = (g.tagString or ""):find("Meta") and true or nil, from = first and first.levelRequirement or nil }
+    end
+  end
+  table.sort(out, function(a, b) return a.name < b.name end)
+  return json.encode(out)
+end
+
+local function supported(group, gem)
+  for _, skill in ipairs(group.displaySkillList or {}) do
+    if calcLib.canGrantedEffectSupportActiveSkill(gem.grantedEffect, skill) then return true end
+  end
+  return false
+end
+
+-- Makes skill number `index` the main one, so that the damage is its own
+local function focus(index)
+  local group = build.skillsTab.socketGroupList[index]
+  if not group then return end
+  build.mainSocketGroup, build.skillsTab.displayGroup, build.buildFlag = index, group, true
+  build.calcsTab:BuildOutput()
+  return group
+end
+
+function W.skill(index)
+  local group = focus(index)
+  if not group then return end
+  local o, misfit = build.calcsTab.mainOutput, arr()
+  for i, gem in ipairs(group.gemList) do
+    if i > 1 and gem.gemData and gem.gemData.grantedEffect.support and not supported(group, gem.gemData) then misfit[#misfit + 1] = gem.gemData.name end
+  end
+  return json.encode({ dps = finite(o.CombinedDPS), ehp = finite(o.TotalEHP), mana = finite(o.ManaCost), spirit = finite(o.SpiritUnreserved),
+    level = group.gemList[1] and group.gemList[1].level, misfit = misfit })
+end
+
+-- Names of the supports that work with skill number `index`
+function W.fitting(index)
+  local group, out = focus(index), arr()
+  if not group then return json.encode(out) end
+  for _, g in pairs(build.data.gems) do
+    if g.gameId and g.grantedEffect.support and not g.grantedEffect.hidden and not g.uniqueTriggered and supported(group, g) then out[#out + 1] = g.name end
+  end
+  table.sort(out)
+  return json.encode(out)
+end
+
+-- Every support that works with skill number `index`, most useful first. `without`: support to leave out (the socket being filled)
+function W.supports(index, without, weight)
+  local group = focus(index)
+  if not group then return end
+  local families = {}
+  for i = #group.gemList, 2, -1 do
+    local data = group.gemList[i].gemData
+    if data and data.name == without then table.remove(group.gemList, i) elseif data and data.gemFamily then families[data.gemFamily] = data.name end
+  end
+  build.buildFlag = true
+  build.calcsTab:BuildOutput()
+  local calc, base = build.calcsTab:GetMiscCalculator()
+  local from, list = { CombinedDPS = base.CombinedDPS, TotalEHP = base.TotalEHP }, arr()
+  for id, g in pairs(build.data.gems) do
+    if g.gameId and g.grantedEffect.support and not g.grantedEffect.hidden and not g.uniqueTriggered and supported(group, g) then
+      local entry = { name = g.name, clash = families[g.gemFamily or ""], dps = 0, ehp = 0, score = 0 }
+      if not entry.clash then
+        table.insert(group.gemList, { nameSpec = g.name, level = 1, quality = 0, enabled = true, enableGlobal1 = true, count = 1,
+          gemId = id, gemData = g, gemFamily = g.gemFamily })
+        local ok, out = pcall(calc, {})
+        table.remove(group.gemList)
+        if ok then for k, v in pairs(gain(from, out, weight)) do entry[k] = v end else entry.failed = true end
+      end
+      list[#list + 1] = entry
+    end
+  end
+  table.sort(list, function(a, b) return a.score == b.score and a.name < b.name or a.score > b.score end)
+  return json.encode(list)
+end
+
+local function level(item) return math.max(item.requirements and item.requirements.level or 0, item.base.req and item.base.req.level or 0) end
+
+function W.items()
+  local uniques, bases = arr(), arr()
+  for key, item in pairs(main.uniqueDB.list) do
+    if item.base then
+      local lines = arr()
+      for _, list in ipairs({ item.implicitModLines, item.explicitModLines }) do
+        for _, l in ipairs(list) do if item:CheckModLineVariant(l) then lines[#lines + 1] = l.line end end
+      end
+      uniques[#uniques + 1] = { key = key, name = item.title, base = item.baseName, type = item.base.type, level = level(item), lines = lines }
+    end
+  end
+  local seen = {}
+  for _, b in pairs(data.itemBases) do
+    if b.name and not b.hidden and not seen[b.name] then
+      seen[b.name] = true
+      local lines = arr()
+      for _, l in ipairs(b.implicitLines or {}) do lines[#lines + 1] = type(l) == "table" and (l.line or l[1]) or l end
+      local w = b.weapon
+      bases[#bases + 1] = { name = b.name, type = b.type, sub = b.subType, level = b.req and b.req.level or 0, lines = lines, defence = b.armour,
+        weapon = w and { min = w.PhysicalMin, max = w.PhysicalMax, speed = w.AttackRateBase, crit = w.CritChanceBase } or nil,
+        str = b.req and b.req.str, dex = b.req and b.req.dex, int = b.req and b.req.int }
+    end
+  end
+  table.sort(uniques, function(a, b) return a.name == b.name and a.key < b.key or a.name < b.name end)
+  table.sort(bases, function(a, b) return a.level == b.level and a.name < b.name or a.level > b.level end)
+  return json.encode({ uniques = uniques, bases = bases })
+end
+
+-- Every unique that goes in a slot, with average rolls, most useful first
+function W.uniques(slotName, weight)
+  if not build.itemsTab.slots[slotName] then return end
+  local calc, base = build.calcsTab:GetMiscCalculator()
+  local from, list = { CombinedDPS = base.CombinedDPS, TotalEHP = base.TotalEHP }, arr()
+  local needs = {}
+  for _, a in ipairs({ "Str", "Dex", "Int" }) do needs[a] = finite(base[a]) >= finite(base["Req" .. a]) end
+  for key, known in pairs(main.uniqueDB.list) do
+    if known.base and build.itemsTab:IsItemValidForSlot(known, slotName) then
+      local ok, out = pcall(function() return calc({ repSlotName = slotName, repItem = new("Item"):Item(uniqueText(known)) }, false) end)
+      if ok then
+        local g = gain(from, out, weight)
+        for a, had in pairs(needs) do if had and finite(out[a]) < finite(out["Req" .. a]) then g.lacks = true end end
+        g.key = key
+        list[#list + 1] = g
+      end
+    end
+  end
+  table.sort(list, function(a, b) return a.score == b.score and a.key < b.key or a.score > b.score end)
+  return json.encode(list)
+end
+
+-- A rare made of chosen modifiers: its text, and what each other modifier would add to it
+function W.forge(slotName, baseName, ids, itemLevel, weight)
+  ids = json.decode(ids)
+  local function text(mods)
+    local t = { "Rarity: RARE", "Forged Item", baseName, "Item Level: " .. itemLevel }
+    for _, m in ipairs(mods) do for _, l in ipairs(m) do t[#t + 1] = itemLib.applyRange(l, 0.5) end end
+    return table.concat(t, "\n")
+  end
+  local ok, item = pcall(function() return new("Item"):Item(text({})) end)
+  if not ok or not item.base then return json.encode({ error = "Path of Building does not know this base." }) end
+  if not next(item.affixes or {}) then return json.encode({ error = "Path of Building has no modifiers for this base." }) end
+  local function rolls(m) return m and (m.type == "Prefix" or m.type == "Suffix") and m.weightKey and item:GetModSpawnWeight(m) > 0 end
+  local limit = item.type == "Jewel" and 2 or 3
+  local chosen, count, groups = {}, { Prefix = 0, Suffix = 0 }, {}
+  for _, id in ipairs(ids) do
+    local m = item.affixes[id]
+    if not rolls(m) or m.level > itemLevel then return json.encode({ error = "This modifier does not roll on this item." }) end
+    if groups[m.group] then return json.encode({ error = "An item cannot have two modifiers of the same kind." }) end
+    chosen[#chosen + 1], groups[m.group], count[m.type] = m, true, count[m.type] + 1
+    if count[m.type] > limit then return json.encode({ error = "An item has at most " .. limit .. " prefixes and " .. limit .. " suffixes." }) end
+  end
+  local series, list = {}, arr()
+  for id, m in pairs(item.affixes) do
+    if rolls(m) then
+      local label = {}
+      for i, l in ipairs(m) do label[i] = l:gsub("%(%-?[%d%.]+%-%-?[%d%.]+%)", "#"):gsub("%d[%d%.]*", "#") end
+      local key = m.type .. "|" .. table.concat(label, "|")
+      local s = series[key]
+      if not s then
+        s = { kind = m.type, group = m.group, label = arr(label), tiers = arr() }
+        series[key], list[#list + 1] = s, s
+      end
+      s.tiers[#s.tiers + 1] = { id = id, level = m.level, lines = arr({ unpack(m) }) }
+    end
+  end
+  local fits = slotName ~= "" and build.itemsTab.slots[slotName] and build.itemsTab:IsItemValidForSlot(item, slotName)
+  local calc, from
+  local function with(mods)
+    local out = calc({ repSlotName = slotName, repItem = new("Item"):Item(text(mods)) }, false)
+    return { CombinedDPS = out.CombinedDPS, TotalEHP = out.TotalEHP }
+  end
+  if fits then calc = build.calcsTab:GetMiscCalculator(); from = with(chosen) end
+  for _, s in ipairs(list) do
+    table.sort(s.tiers, function(a, b) return a.level == b.level and a.id < b.id or a.level > b.level end)
+    s.score = 0
+    for i, t in ipairs(s.tiers) do if t.level <= itemLevel then s.best = i; break end end
+    if fits and s.best and not groups[s.group] and count[s.kind] < limit then
+      local more = { unpack(chosen) }
+      more[#more + 1] = item.affixes[s.tiers[s.best].id]
+      for k, v in pairs(gain(from, with(more), weight)) do s[k] = v end
+    end
+  end
+  table.sort(list, function(a, b) return a.score == b.score and table.concat(a.label) < table.concat(b.label) or a.score > b.score end)
+  return json.encode({ text = text(chosen), series = list, limit = limit })
+end
+
+-- Every line a modifier can give, to recognise text
+function W.lines()
+  local seen, out = {}, arr()
+  local function add(line) if type(line) == "string" and not seen[line] then seen[line] = true; out[#out + 1] = line end end
+  for _, group in pairs(data.itemMods) do
+    for _, m in pairs(group) do if type(m) == "table" then for _, l in ipairs(m) do add(l) end end end
+  end
+  for _, b in pairs(data.itemBases) do for _, l in ipairs(b.implicitLines or {}) do add(type(l) == "table" and (l.line or l[1]) or l) end end
+  return json.encode(out)
+end
+
+-- Zones of the campaign: level and bosses, by act and name
+function W.areas()
+  local out = arr()
+  for _, a in pairs(data.worldAreas) do
+    if a.act and a.baseName and a.baseName ~= "" and not a.isMap and not a.isHideout then
+      out[#out + 1] = { act = a.act, name = a.baseName, level = a.level, bosses = arr(a.bossVarieties) }
+    end
+  end
+  return json.encode(out)
+end
+return W
+'''
+
+
+class Workshop:
+    def __init__(self, engine: PobEngine):
+        self._lua = engine.run(_LUA)
+
+    def gems(self) -> list[dict]:
+        return call(self._lua, "gems")
+
+    def skill(self, index: int) -> dict | None:
+        """Damage and cost of skill number `index` (from 1) on its own, and its supports that do nothing for it."""
+        return call(self._lua, "skill", index)
+
+    def fitting(self, index: int) -> list[str]:
+        return call(self._lua, "fitting", index)
+
+    def supports(self, index: int, without: str, weight: float) -> list[dict] | None:
+        return call(self._lua, "supports", index, without, weight)
+
+    def items(self) -> dict:
+        """{"uniques": [...], "bases": [...]}"""
+        return call(self._lua, "items")
+
+    def uniques(self, slot: str, weight: float) -> list[dict] | None:
+        return call(self._lua, "uniques", slot, weight)
+
+    def forge(self, slot: str, base: str, mods: list[str], level: int, weight: float) -> dict:
+        """Text of a rare with these modifiers, and the modifiers that can still be added. {"error": reason} if impossible."""
+        return call(self._lua, "forge", slot, base, json.dumps(mods), level, weight)
+
+    def lines(self) -> list[str]:
+        return call(self._lua, "lines")
+
+    def areas(self) -> list[dict]:
+        return call(self._lua, "areas")

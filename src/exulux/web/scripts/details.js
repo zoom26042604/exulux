@@ -1,4 +1,4 @@
-// Fiche d'un objet, d'une gemme ou d'un passif. La souris l'ouvre au survol ; un clic, un appui ou Entrée la fixe.
+// Details of an item, gem or passive. The mouse opens them on hover; a click, a tap or Enter pins them.
 const details = (() => {
   const box = document.createElement("aside");
   box.id = "details"; box.hidden = true; box.setAttribute("aria-live", "polite");
@@ -13,10 +13,10 @@ const details = (() => {
   };
   const node = id => {
     const a = state.alloc.get(id), n = T.nodes[id];
-    const when = a ? "Taken" : state.planned.has(id) ? "Suggested next" : "Not taken";
+    const when = a ? "Taken" : app.view === "passives" && tree.stepOf(id) ? `Step ${tree.stepOf(id).n} of the list` : state.planned.has(id) ? "Suggested next" : "Not taken";
     return card(`<h3>${esc(a?.name ?? n[3])}</h3><p class="sub">${esc(when)}</p>${lines(a?.stats ?? n[4])}${state.nodeActions?.(id) ?? ""}`);
   };
-  const content = el => el.dataset.gem ? gem(el.dataset.gem) : el.dataset.slot ? equipment.card(el.dataset.slot) : node(+el.dataset.node);
+  const content = el => el.dataset.unique ? finder.card(el.dataset.unique) : el.dataset.base ? finder.baseCard(el.dataset.base) : el.dataset.gem ? gem(el.dataset.gem) : el.dataset.slot ? equipment.card(el.dataset.slot) : node(+el.dataset.node);
 
   function place(html, x, y) {
     if (!html) return hide(true);
@@ -34,8 +34,8 @@ const details = (() => {
   }
   function pin(el, html, x, y) { hide(true); pinned = el; el.setAttribute?.("aria-expanded", "true"); place(html, x, y); }
 
-  const SOURCE = "[data-gem],[data-slot],[data-node]";
-  // Sur grand écran, l'objet s'affiche à côté de l'inventaire (equipment.js), pas dans une bulle
+  const SOURCE = "[data-gem],[data-slot],[data-node],[data-unique],[data-base]";
+  // On a large screen, the item shows next to the inventory (equipment.js), not in a tooltip
   const source = e => { const el = e.target.closest?.(SOURCE); return el?.dataset.slot && equipment.hasPanel() ? null : el; };
   document.addEventListener("pointerover", e => {
     const el = source(e);
@@ -46,7 +46,7 @@ const details = (() => {
     if (e.target.closest("[data-close]")) { const back = pinned; hide(true); back?.focus?.(); return; }
     if (box.contains(e.target) || e.target.id === "tree") return;
     const el = source(e);
-    if (!el || el === pinned) return hide(true);
+    if (!el || el === pinned || el.dataset.hover !== undefined) return hide(true); // `data-hover`: a click does something else
     const r = el.getBoundingClientRect();
     pin(el, content(el), e.clientX || r.left, e.clientY || r.bottom);
   });

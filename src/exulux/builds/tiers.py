@@ -1,8 +1,8 @@
-"""Retrouve le tier des modificateurs d'un objet à partir des données de PoB.
+"""Finds the tier of the modifiers of an item from PoB's data.
 
-T1 est le meilleur tier, comme dans le jeu. Le nombre de tiers dépend du type d'objet : une bague n'a pas
-accès aux plus hauts tiers de vie d'un plastron. Un fichier .build ne donne que les lignes de l'objet, pas ses
-affixes : on cherche donc quel affixe possible sur cette base donne cette valeur. Sans réponse unique, on ne dit rien.
+T1 is the best tier, as in the game. The number of tiers depends on the item type: a ring cannot get the
+highest life tiers of a body armour. A .build file only gives the lines of the item, not its affixes,
+so we look for which affix possible on this base gives this value. Without a single answer, we say nothing.
 """
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ local function parse(line)
   return text, ranges
 end
 
--- Affixes possibles sur la base, rangés par série (mêmes statistiques), du tier le plus bas au plus haut
+-- Affixes possible on the base, grouped by series (same stats), from the lowest tier to the highest
 local function possible(item)
   local series, list = {}, {}
   local function add(id, mod, desecrated)
@@ -69,8 +69,8 @@ local function fits(value, ranges)
   return true
 end
 
--- Seule réponse possible, ou rien. Les valeurs d'un guide sont souvent les minimums des tiers :
--- entre plusieurs réponses, on retient celle qui tombe exactement sur un minimum.
+-- Only possible answer, or nothing. The values of a guide are often the minimums of the tiers:
+-- between several answers, we keep the one that falls exactly on a minimum.
 local function only(found)
   local exact = {}
   for _, f in ipairs(found) do if f.exact then exact[#exact + 1] = f end end
@@ -78,8 +78,8 @@ local function only(found)
   return #found == 1 and found[1] or nil
 end
 
--- Pour chaque ligne : { mods = affixes qui la composent } (deux quand leurs valeurs s'additionnent),
--- ou { above = meilleur tier } si la valeur dépasse ce que PoB connaît sur cette base.
+-- For each line: { mods = affixes it is made of } (two when their values add up),
+-- or { above = best tier } if the value is beyond what PoB knows on this base.
 function poe2_tiers(item, modLines)
   local out, lines = {}, {}
   if item.rarity ~= "RARE" and item.rarity ~= "MAGIC" then return out end
@@ -119,7 +119,7 @@ function poe2_tiers(item, modLines)
     end
     return only(found)
   end
-  -- L'hybride explique aussi une autre ligne de l'objet, encore libre
+  -- The hybrid also explains another line of the item, still free
   local function withHybrid(i)
     local line, found = lines[i], {}
     if not line.value then return end
@@ -167,7 +167,7 @@ function poe2_tiers(item, modLines)
       local max = best.lines[1].ranges[1][2]
       if line.value > max then
         out[i] = { above = describe(best, 1) }
-        -- Même trop haute, la valeur peut inclure un hybride : l'autre ligne tombe alors pile sur son minimum
+        -- Even when too high, the value may include a hybrid: the other line then falls exactly on its minimum
         local found = {}
         for _, h in ipairs(hybrid) do
           for side = 1, 2 do

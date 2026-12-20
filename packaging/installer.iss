@@ -1,5 +1,5 @@
-; Installateur Windows. Lancé par packaging/build.py, qui donne Version, Source et Icon.
-; Installation pour l'utilisateur seul : pas de droits d'administrateur.
+; Windows installer. Run by packaging/build.py, which gives Version, Source and Icon.
+; Installed for the current user only: no administrator rights needed.
 [Setup]
 AppId={{B7C4B0D2-3F55-4C1B-9A57-5E0C6C1C7A41}
 AppName=Exulux
@@ -25,7 +25,7 @@ Name: "fr"; MessagesFile: "compiler:Languages\French.isl"
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"
 
-; Une mise à jour repart d'un dossier propre. Les personnages sont ailleurs, dans %LOCALAPPDATA%\Exulux
+; An update starts from a clean folder. Characters are elsewhere, in %LOCALAPPDATA%\Exulux
 [InstallDelete]
 Type: filesandordirs; Name: "{app}\_internal"
 
@@ -38,3 +38,23 @@ Name: "{autodesktop}\Exulux"; Filename: "{app}\Exulux.exe"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\Exulux.exe"; Description: "{cm:LaunchProgram,Exulux}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\Exulux.exe"; Flags: nowait; Check: FromExulux
+
+; Exulux updates itself with /SILENT /update=yes (app/release.py): wait for it to close, then open it again
+[Code]
+function FromExulux: Boolean;
+begin
+  Result := ExpandConstant('{param:update|no}') = 'yes';
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Tries: Integer;
+begin
+  Tries := 0;
+  while FromExulux and CheckForMutexes('ExuluxWindow') and (Tries < 60) do begin
+    Sleep(500);
+    Tries := Tries + 1;
+  end;
+  Result := '';
+end;

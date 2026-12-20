@@ -1,4 +1,4 @@
-"""Personnages, historique et réglages, dans exulux.db (SQLite)."""
+"""Characters, history and settings, in exulux.db (SQLite)."""
 from __future__ import annotations
 
 import json
@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS setting (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 
 class Store:
     def __init__(self, file: Path = DATA / "exulux.db"):
-        file = file.resolve()  # PoB change le dossier courant pendant ses calculs
+        file = file.resolve()  # PoB changes the current folder while it calculates
         file.parent.mkdir(parents=True, exist_ok=True)
         self.file = file
         with closing(self._open()) as db, db:
@@ -36,7 +36,7 @@ class Store:
         with closing(self._open()) as db, db:
             return db.execute(sql, args).fetchall()
 
-    # --- personnages ------------------------------------------------------
+    # --- characters -------------------------------------------------------
     def characters(self, league: str) -> list[dict]:
         return [{"id": i, "name": n} for i, n in self._all("SELECT id, name FROM character WHERE league = ? ORDER BY id", league)]
 
@@ -48,7 +48,7 @@ class Store:
 
     def create(self, league: str, state: dict, what: str) -> int:
         with closing(self._open()) as db, db:
-            # Un numéro ne resert jamais : un build supprimé peut encore être visé par un autre
+            # A number is never used twice: a deleted build may still be the target of another one
             last = db.execute("SELECT max(coalesce((SELECT max(id) FROM character), 0), "
                               "coalesce((SELECT CAST(value AS INTEGER) FROM setting WHERE key = 'last-id'), 0))").fetchone()[0]
             id = last + 1
@@ -83,7 +83,7 @@ class Store:
             raise LookupError("This point in the history does not exist.")
         return json.loads(rows[0][0]), rows[0][1]
 
-    # --- réglages ---------------------------------------------------------
+    # --- settings ---------------------------------------------------------
     def get(self, key: str, default=None):
         rows = self._all("SELECT value FROM setting WHERE key = ?", key)
         return json.loads(rows[0][0]) if rows else default

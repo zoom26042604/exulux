@@ -1,1 +1,1 @@
-"""Builds : fichiers .build du jeu, import dans PoB, codes de partage."""
+"""Builds: the game's .build files, import into PoB, share codes."""

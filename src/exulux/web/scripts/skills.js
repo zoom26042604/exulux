@@ -1,4 +1,4 @@
-// Gemmes : une ligne par compétence, la principale en premier.
+// Gems: one line per skill, the main one first.
 const skills = {
   html: () => `<section id="skills"><h2>Skill gems</h2><div class="skills" id="skill-list"></div></section>`,
 

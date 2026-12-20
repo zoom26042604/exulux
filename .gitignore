@@ -5,8 +5,8 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 
-# Path of Building et police, téléchargés (uv run exulux setup)
+# Path of Building and font, downloaded (uv run exulux setup)
 /vendor/
 
-# Fichiers fabriqués : installateur, images, essais
+# Generated files: installer, pictures, trials
 /output/

@@ -1,1 +1,1 @@
-"""Fiche d'un build : ce que PoB en calcule, et les images pour l'afficher."""
+"""Sheet of a build: what PoB calculates for it, and the pictures to show it."""

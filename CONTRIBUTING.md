@@ -1,73 +1,95 @@
-# Travailler sur Exulux
+# Working on Exulux
+
+Everything in the repository is in English: code, comments, messages, commits, pull requests and documentation.
 
 ## Branches
 
-| Branche | Rôle |
+| Branch | Role |
 |---|---|
-| `main` | les versions publiées. On n'y pousse jamais directement |
-| `dev` | le travail en cours, toujours en état de marche |
-| `feat/…` | une nouveauté, ex. `feat/loot-filter` |
-| `fix/…` | une correction, ex. `fix/rune-limit` |
-| `data/…` | le jeu a changé : patch, league, Path of Building, ex. `data/1.0.0d` |
+| `main` | published versions. Never push to it directly |
+| `dev` | work in progress, always in working order |
+| `feat/…` | something new, e.g. `feat/loot-filter` |
+| `fix/…` | a fix, e.g. `fix/rune-limit` |
+| `data/…` | the game changed: patch, league, Path of Building, e.g. `data/1.0.0d` |
 
-Une branche part de `dev` et y revient par une *pull request*. Les tests s'y lancent tout seuls.
+A branch starts from `dev` and comes back to it through a pull request. Tests run on it automatically.
 
-## Publier une version
+Commit messages are short and start with a verb: `Add a loot filter`, `Fix the rune limit on body armours`.
 
-1. Sur `dev` : monter `version` dans `pyproject.toml` (`uv version --bump minor` ou `patch`) et écrire la section du même numéro dans `CHANGELOG.md`.
-2. Ouvrir une *pull request* de `dev` vers `main`, et la fusionner avec un *merge commit*.
-3. GitHub lance les tests, fabrique l'installateur et publie `v<version>`. Sans nouveau numéro, il ne publie rien.
+## Version numbers
 
-Les joueurs voient la nouvelle version dans l'application le lendemain au plus tard.
+`MAJOR.MINOR.PATCH`, as in [SemVer](https://semver.org). SemVer is written for libraries, so here is what it means for a program:
 
-Pour fabriquer l'installateur sur son ordinateur, avec [Inno Setup 6](https://jrsoftware.org/isinfo.php) : `uv run python packaging/build.py`.
+| Number | When | Example |
+|---|---|---|
+| `PATCH` | a fix, or new game data: a patch, a hotfix, a newer Path of Building | 1.1.0 to 1.1.1 |
+| `MINOR` | the player can do something new, a page changes place, or a new league is supported | 1.1.1 to 1.2.0 |
+| `MAJOR` | characters saved by the new version cannot be opened by the old one, or the program is rebuilt | 1.2.0 to 2.0.0 |
 
-## Quand le jeu change
+- The highest change decides, and the numbers after it go back to 0.
+- The number says nothing about the game: Exulux 1.1 is not Path of Exile 2 1.1. The league and the game version are shown in the program.
+- Changes wait under `## Unreleased` in `CHANGELOG.md`, and go out together. A bug that gives wrong numbers or loses data goes out alone, at once.
+- A published number is never reused. If a version is bad, the next one fixes it.
 
-**Un patch sort.** L'ajouter à `patches` dans `leagues/<id>/league.json`, puis :
+## Publishing a version
+
+1. On `dev`: raise `version` in `pyproject.toml` (`uv version --bump minor` or `patch`) and write the section with the same number in `CHANGELOG.md`.
+2. Open a pull request from `dev` to `main`, and merge it with a merge commit.
+3. GitHub runs the tests, builds the installer and publishes `v<version>`. Without a new number, it publishes nothing.
+
+Players see the new version in the application by the next day.
+
+To build the installer on your computer, with [Inno Setup 6](https://jrsoftware.org/isinfo.php): `uv run python packaging/build.py`.
+
+## When the game changes
+
+**A patch comes out.** Add it to `patches` in `leagues/<id>/league.json`, then:
 
 ```bash
-uv run exulux update                             # essaie le dernier Path of Building sur tes builds : cassés, modifiés, intacts
-uv run exulux update --commit <commit> --accept  # l'adopte
+uv run exulux update                             # tries the latest Path of Building on your builds: broken, changed, intact
+uv run exulux update --commit <commit> --accept  # adopts it
 ```
 
-**Une league se termine.**
+**A league ends.**
 
 ```bash
 uv run exulux league close --end 2027-04-20
-uv run exulux league new 1.1 "Nom" --start 2027-04-30 --tree 1_1
+uv run exulux league new 1.1 "Name" --start 2027-04-30 --tree 1_1
 ```
 
-Écrire aussi le `campaign.json` de la nouvelle league. Sans lui, l'application marche, mais ne compte pas les récompenses.
+Also write the `campaign.json` of the new league. Without it, the application works but does not count rewards.
 
-## Organisation
+## Layout
 
 ```
-leagues/<id>/          league.json (dates, patchs, versions de l'arbre et de PoB), campaign.json (récompenses)
+leagues/<id>/          league.json (dates, patches, tree and PoB versions), campaign.json (rewards, and the road act by act)
 src/exulux/
-  pob/                 Path of Building : installation, moteur, arbre passif
-  builds/              fichiers .build, import, codes de partage, tiers, valeurs, runes, comparaison entre versions de PoB
-  sheet/               fiche d'un build : données lues dans PoB, et images
-  app/                 l'application : fenêtre, serveur local, personnages, conseils, campagne, journal du jeu, mises à jour
-  web/                 l'interface : un fichier par bloc dans scripts/ et styles/, assemblés dans l'ordre de app/server.py
+  pob/                 Path of Building: installation, engine, passive tree
+  builds/              .build files, import, share codes, tiers, values, runes, comparison between PoB versions
+  sheet/               sheet of a build: data read from PoB, and pictures
+  app/                 the application: window, local server, characters, advice, campaign, game log, updates
+  web/                 the interface: one file per block in scripts/ and styles/, assembled in the order of app/server.py
   cli.py, league.py, paths.py
-packaging/             programme et installateur Windows
-tests/                 même découpage que src/exulux/
-vendor/, output/       téléchargé ou fabriqué, jamais versionné
+packaging/             Windows program and installer, licences of what it includes
+tests/                 same layout as src/exulux/
+vendor/, output/       downloaded or generated, never tracked
 ```
 
-| Besoin | Endroit |
+| To… | Go to |
 |---|---|
-| Changer un conseil | `app/advisor.py` |
-| Corriger une récompense de campagne | `leagues/<id>/campaign.json` |
-| Changer une page | le fichier du même nom dans `web/scripts/` |
-| Changer les couleurs, tailles ou espacements | `web/styles/tokens.css` |
-| Changer le guide | `web/scripts/guide.js` |
+| Change a piece of advice | `app/advisor.py` |
+| Change how gems and items are tried | `app/workshop.py` |
+| Change how Exulux updates itself | `app/release.py`, `web/scripts/update.js`, `packaging/installer.iss` (`/update=yes`) |
+| Change how screenshots are read | `app/screenshot.py` (text, items), `app/skill_panel.py` (the Skills panel and its icons) |
+| Correct a campaign reward or a step of the road | `leagues/<id>/campaign.json` |
+| Change a page | the file of the same name in `web/scripts/` |
+| Change colours, sizes or spacing | `web/styles/tokens.css` |
+| Change the guide | `web/scripts/guide.js` |
 
-## Règles
+## Rules
 
-- Les chiffres viennent de Path of Building, jamais d'une formule réécrite. Ce qu'il ne gère pas est signalé.
-- On pilote Path of Building, on ne le modifie pas.
-- Aucune version de league, d'arbre ou de PoB en dur dans le code.
-- L'application ne modifie rien dans le jeu.
-- Les textes de l'interface sont en anglais, les commentaires en français.
+- Numbers come from Path of Building, never from a formula written again. What it does not support is reported.
+- We drive Path of Building, we do not modify it.
+- No league, tree or PoB version hard-coded.
+- The application changes nothing in the game.
+- Test builds are our own, never someone else's.

@@ -1,14 +1,14 @@
-"""Valeurs tirées sur les modificateurs d'un objet, et plages possibles.
+"""Values rolled on the modifiers of an item, and their possible ranges.
 
-Les lignes d'un unique ne changent jamais : seules leurs valeurs varient, dans une plage fixe. Cette plage vient de la base
-d'uniques de PoB, ou du texte copié avec Ctrl+Alt+C, que PoB lit aussi (utile pour un unique qu'il ne connaît pas encore).
+The lines of a unique never change: only their values vary, within a fixed range. That range comes from PoB's unique
+database, or from the text copied with Ctrl+Alt+C, which PoB reads too (useful for a unique it does not know yet).
 """
 
-# `poe2_rolls(item)` : pour chaque ligne explicite, { line, rolls = { { value, min?, max? } }, known, ignored }
+# `poe2_rolls(item)`: for each explicit line, { line, rolls = { { value, min?, max? } }, known, ignored }
 ROLLS_LUA = r'''
 local RANGE = "%(%-?[%d%.]+%-%-?[%d%.]+%)"
 
--- Découpe une ligne : nombres (avec leur plage s'ils en ont une), et texte où chacun est remplacé par #
+-- Splits a line: numbers (with their range if they have one), and the text where each is replaced by #
 local function tokens(line)
   local found, key, pos = {}, {}, 1
   while true do
@@ -19,7 +19,7 @@ local function tokens(line)
     if rs and rs <= ns then
       local min, max = line:sub(rs, re):match("%((%-?[%d%.]+)%-(%-?[%d%.]+)%)")
       min, max = tonumber(min), tonumber(max)
-      if rs > 1 and line:sub(rs - 1, rs - 1) == "-" then min, max, rs = -max, -min, rs - 1 end -- « -(8-10)% »
+      if rs > 1 and line:sub(rs - 1, rs - 1) == "-" then min, max, rs = -max, -min, rs - 1 end -- "-(8-10)%"
       found[#found + 1] = { min = math.min(min, max), max = math.max(min, max), from = rs, to = re }
     else
       found[#found + 1] = { value = tonumber(line:sub(ns, ne)), from = ns, to = ne }
@@ -62,7 +62,7 @@ function poe2_rolls(item)
   return out
 end
 
--- Remplace les nombres d'une ligne affichée
+-- Replaces the numbers of a displayed line
 function poe2_set_rolls(line, values)
   local out, pos = {}, 1
   for n, t in ipairs((tokens(line))) do

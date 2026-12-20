@@ -1,27 +1,27 @@
-// Cadre de l'application : entête du personnage, navigation, et distribution des actions.
-const TABS = [["now", "Now"], ["gear", "Gear"], ["character", "Character"], ["campaign", "Campaign"], ["builds", "Builds"], ["guide", "Guide"], ["settings", "Settings"]];
-const newVersion = () => app.release ? `<a class="link" href="${esc(app.release.url)}" target="_blank" rel="noopener">Exulux ${esc(app.release.version)} is out</a>` : "";
-// Vrai pour les pages affichées sans entête de personnage
+// Application frame: character header, navigation, and dispatch of actions.
+const TABS = [["now", "Now"], ["campaign", "Campaign"], ["passives", "Passives"], ["gems", "Gems"], ["gear", "Gear"], ["character", "Character"], ["builds", "Builds"], ["guide", "Guide"], ["settings", "Settings"]];
+const newVersion = () => app.release?.version ? act("update-show", `Exulux ${esc(app.release.version)} is out`, undefined, "link") : "";
+// True for pages shown without a character header
 const alone = () => app.view === "characters" || !app.me;
 
 function frame() {
   if (alone()) {
     const guide = !app.me && app.view === "guide";
-    return `<main id="main" tabindex="-1">${app.me || guide || app.release ? `<p class="row">${app.me ? act("open", `Back to ${esc(app.me.name)}`, { id: app.me.id }, "link")
+    return `<main id="main" tabindex="-1">${app.me || guide || app.release?.version ? `<p class="row">${app.me ? act("open", `Back to ${esc(app.me.name)}`, { id: app.me.id }, "link")
       : guide ? `<a class="link" href="#characters">Create a character</a>` : ""}${newVersion()}</p>` : ""}${views[guide ? "guide" : "characters"].html()}</main>`;
   }
   const m = app.me, s = stage(), l = app.over.league, p = m.points, hero = m.plan && heroes().find(c => c.class === m.class);
-  return `<a class="skip" href="#main">Skip to the page</a><header class="top me">${m.art ? `<img class="art" src="${ASSETS}/art/${esc(m.art)}" alt="" width="1100" height="1100">` : ""}
+  return `<a class="skip" href="#main">Skip to the page</a><header class="top me${app.view === "now" ? "" : " slim"}">${m.art ? `<img class="art" src="${ASSETS}/art/${esc(m.art)}" alt="" width="1100" height="1100">` : ""}
     <div class="intro"><p class="row"><a class="link" href="#characters">All characters</a>${hero ? act("open", `Back to ${esc(hero.name)}`, { id: hero.id }, "link") : ""}${newVersion()}</p>
       <h1>${esc(m.name)}</h1><p class="who">${esc([s.ascendancy, s.class].filter(Boolean).join(" "))}, level ${m.level}${m.plan ? ", a build you are planning" : ""}</p>
       <p id="zone">${app.live?.scene ? `In ${esc(app.live.scene)}` : ""}</p>
-      <p class="row">${m.level < 100 && !m.plan ? act("level", `I am level ${m.level + 1}`, m.level + 1) : ""}${p.free > 0 ? `<span class="up">${plural(p.free, "passive point")} to spend</span>` : ""}</p>
-      <p class="age">${esc(l.name)}, version ${esc(l.gameVersion)}.${l.late ? " <strong>A game patch came out after Path of Building's data, so some numbers may be out of date.</strong>" : ""}</p></div></header>
-    <nav class="tabs" aria-label="Pages"><ul>${TABS.map(([id, label]) => `<li><a href="#${id}"${id === app.view ? ' aria-current="page"' : ""}>${label}</a></li>`).join("")}</ul></nav>
+      <p class="row">${m.level < 100 && !m.plan ? act("level", `I am level ${m.level + 1}`, m.level + 1) : ""}${m.level > 1 && !m.plan ? act("level", `Back to level ${m.level - 1}`, m.level - 1, "link") : ""}${p.free > 0 ? `<span class="up">${plural(p.free, "passive point")} to spend</span>` : ""}</p>
+      <p class="age${l.late ? " late" : ""}">${esc(l.name)}, version ${esc(l.gameVersion)}.${l.late ? " <strong>A game patch came out after Path of Building's data, so some numbers may be out of date.</strong>" : ""}</p></div></header>
+    <nav class="tabs" aria-label="Pages"><ul>${TABS.map(([id, label]) => `<li${id === "guide" ? " class=\"apart\"" : ""}><a href="#${id}"${id === app.view ? ' aria-current="page"' : ""}>${label}</a></li>`).join("")}</ul></nav>
     <main id="main" tabindex="-1">${views[app.view].html()}</main>`;
 }
 
-// `keep` : même page, donc on garde le défilement, le bouton actif et la position dans l'arbre
+// `keep`: same page, so we keep the scroll, the active button and the position in the tree
 function draw(keep) {
   const focus = document.activeElement?.dataset, y = scrollY;
   details.hide(true);
@@ -55,7 +55,7 @@ async function refresh() {
 const asked = () => views[location.hash.slice(1)] ? location.hash.slice(1) : "now";
 addEventListener("hashchange", () => {
   if (location.hash === "#main") return;
-  app.view = asked(); gemEditor.open = rollEditor.open = false;
+  app.view = asked(); rollEditor.open = false;
   if (app.view !== "character") runeEditor.open = false;
   draw(); scrollTo(0, alone() ? 0 : Math.min(scrollY, $("main")?.offsetTop ?? 0));
 });
@@ -74,11 +74,11 @@ async function switchTo(id) {
   app.live = null; items.found = null; items.text = "";
   await refresh(); live.update();
 }
-actions.level = level => change("update", { level }, `Level ${level}. You have a point to spend.`);
+actions.level = level => change("update", { level }, level > app.me.level ? `Level ${level}. You have a point to spend.` : `Back to level ${level}`);
 
 document.body.append(details.box);
-document.body.insertAdjacentHTML("beforeend", "<p id=\"message\" role=\"status\" hidden></p>");
+document.body.insertAdjacentHTML("beforeend", "<aside id=\"update\" aria-label=\"New version\" hidden></aside><p id=\"message\" role=\"status\" hidden></p>");
 app.view = asked();
 refresh().then(() => live.update()).catch(e => { $("app").innerHTML = `<main><h1>Exulux did not start</h1><p>${esc(e.message)}</p></main>`; });
 setInterval(() => live.update(), 5000);
-request("release").then(r => { app.release = r; if (r && app.over) draw(true); }).catch(() => {});
+updates.look().then(() => { if (app.release?.updated) say(`Exulux is now ${app.release.updated}`); });

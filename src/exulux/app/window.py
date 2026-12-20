@@ -1,4 +1,4 @@
-"""Exulux comme un vrai programme : sa propre fenêtre, sans navigateur ni terminal (`uv run exulux app`, ou installé)."""
+"""Exulux as a real program: its own window, without browser or terminal (`uv run exulux app`, or installed)."""
 from __future__ import annotations
 
 import ctypes
@@ -6,11 +6,12 @@ import html
 import sys
 import threading
 import traceback
+from pathlib import Path
 
 from ..paths import DATA, FROZEN, OUTPUT
 
 TITLE = "Exulux"
-GROUND = "#171513"  # même fond que tokens.css, pour que la fenêtre ne clignote pas
+GROUND = "#171513"  # same ground as tokens.css, so the window does not flash
 _PAGE = """<!doctype html><meta charset="utf-8"><style>html{{height:100%;background:{ground};color:#e4ddd3;font:18px/1.5 Constantia,serif}}
 body{{height:100%;margin:0;display:grid;place-content:center;padding:0 2rem;box-sizing:border-box}}p{{margin:.25rem 0;max-width:40rem}}
 small{{color:#aaa196}}</style>{body}"""
@@ -21,7 +22,7 @@ def _page(body: str) -> str:
 
 
 def _already_open() -> bool:
-    """Une seule fenêtre à la fois : si elle existe, on la ramène devant."""
+    """One window at a time: if it already exists, bring it to the front."""
     if sys.platform != "win32":
         return False
     kernel, user = ctypes.WinDLL("kernel32", use_last_error=True), ctypes.windll.user32
@@ -39,7 +40,7 @@ def run() -> None:
         return
     DATA.mkdir(parents=True, exist_ok=True)
     log = DATA / "exulux.log"
-    if FROZEN:  # pas de terminal : les messages vont dans un fichier, remis à zéro à chaque lancement
+    if FROZEN:  # no terminal: messages go to a file, emptied at each start
         sys.stdout = sys.stderr = log.open("w", encoding="utf-8", buffering=1)
 
     import webview
@@ -48,13 +49,19 @@ def run() -> None:
                                    min_size=(400, 600), background_color=GROUND, text_select=True)
     assert window is not None
     running: list = []
+    update: list[Path] = []  # installer to start once everything is closed
+
+    def install(path: Path) -> None:
+        update.append(path)
+        window.destroy()
 
     def start() -> None:
         try:
             from .server import make_server
             from .service import App
             app = App(OUTPUT / "app")
-            server = make_server(app, 0)  # port libre choisi par Windows
+            app.updater.install = install
+            server = make_server(app, 0)  # free port chosen by Windows
             running.extend([server, app])
             threading.Thread(target=server.serve_forever, daemon=True).start()
             window.load_url(f"http://127.0.0.1:{server.server_address[1]}/")
@@ -67,3 +74,6 @@ def run() -> None:
         server, app = running
         server.shutdown()
         app.close()
+    if update:
+        from .release import run_installer
+        run_installer(update[0])

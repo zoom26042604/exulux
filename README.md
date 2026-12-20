@@ -22,22 +22,24 @@ The **Guide** page inside the program explains the rest.
 |---|---|
 | All characters | every character you play, of any class |
 | Now | next passives, gems to change, gear to replace, rewards left in your zone |
-| Gear | if an item copied from the game is better than yours, and what to look for in each slot |
-| Character | the full sheet: items, runes, gems and tree, all editable, with a history you can go back in |
-| Campaign | permanent rewards you have and have not taken |
+| Gems | what each support brings to a skill, with every gem of the game to try; your own are read from a screenshot |
+| Gear | if an item copied from the game, or read from a screenshot, is better than yours; every unique tried on your character; rares you make yourself |
+| Passives | the whole tree, with numbered steps: what to take now, what comes next, and what each one brings |
+| Character | the full sheet: items, runes and numbers, with a history you can go back in |
+| Campaign | the road act by act: where to go, what to focus on, rewards left, and what your build needs by then |
 | Builds | the builds you plan for this class, from nothing, a copy, a Path of Building code or a .build file |
 
 ## Your data
 
 Everything stays on your computer, in `%LOCALAPPDATA%\Exulux`. Updating or uninstalling does not touch it. Exulux goes online for two things:
-item pictures, from [RePoE](https://repoe-fork.github.io/poe2/), and once a day the number of the latest version, from GitHub.
+item pictures, from [RePoE](https://repoe-fork.github.io/poe2/), and the latest version, from GitHub. A new version is only downloaded if you agree, and only installed if it is exactly the published file.
+Screenshots are read on your computer, by the text recognition of Windows.
 
 “Follow my game” is off until you turn it on. It reads the game's log file, skips the chat, and never touches the game.
 
 ## Work on it
 
-You need [uv](https://docs.astral.sh/uv/) and git. See [CONTRIBUTING.md](CONTRIBUTING.md) for branches, versions and code layout (in French, like the
-comments in the code).
+You need [uv](https://docs.astral.sh/uv/) and git. See [CONTRIBUTING.md](CONTRIBUTING.md) for branches, versions and code layout.
 
 ```bash
 uv sync
