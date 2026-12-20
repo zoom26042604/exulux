@@ -1,4 +1,4 @@
-"""Charge un BuildFile dans le moteur Path of Building (arbre, gemmes, équipement, contexte)."""
+"""Loads a BuildFile into the Path of Building engine (tree, gems, gear, context)."""
 from __future__ import annotations
 
 import re
@@ -8,7 +8,7 @@ from ..pob.engine import PobEngine
 from ..pob.tree import TreeIndex
 from .build_file import BuildFile, parse_gem_text
 
-# inventory_id du fichier .build  ->  nom de slot PoB (cf. src/Data/InventorySlots.lua)
+# inventory_id of the .build file  ->  PoB slot name (see src/Data/InventorySlots.lua)
 SLOT_MAP: dict[tuple[str, int], str] = {
     ("Weapon1", 0): "Weapon 1",
     ("Offhand1", 0): "Weapon 2",
@@ -24,7 +24,7 @@ SLOT_MAP: dict[tuple[str, int], str] = {
     ("Belt1", 0): "Belt",
     ("Flask1", 0): "Flask 1",
     ("Flask1", 1): "Flask 2",
-    # PoB range les charmes dans Flask1 slot_x 2..4, Mobalytics dans Charm1 slot_x 0..2
+    # PoB stores charms in Flask1 slot_x 2..4, Mobalytics in Charm1 slot_x 0..2
     ("Flask1", 2): "Charm 1",
     ("Flask1", 3): "Charm 2",
     ("Flask1", 4): "Charm 3",
@@ -40,7 +40,7 @@ def _active(entry: dict, level: int) -> bool:
 
 
 def _active_gems(skill: dict, level: int) -> list[dict]:
-    # Un support peut être un simple id (forme courte écrite par PoB)
+    # A support can be a plain id (short form written by PoB)
     supports = [{"id": x} if isinstance(x, str) else x for x in skill.get("support_skills", [])]
     return [skill] + [x for x in supports if _active(x, level)]
 
@@ -53,7 +53,7 @@ def _skills_xml(skills: list[dict], level: int) -> str:
         gem_xml = ""
         for g in _active_gems(s, level):
             gem_level, quality = parse_gem_text(g.get("additional_text"))
-            # note="auto" : niveau non précisé, calculé ensuite par PoB (cf. _CONTEXT_LUA)
+            # note="auto": level not given, calculated later by PoB (see _CONTEXT_LUA)
             auto = "" if gem_level else ' note="auto"'
             gem_xml += f'<Gem gemId={quoteattr(g["id"])} level="{gem_level or 1}" quality="{quality}" enabled="true"{auto}/>'
         groups.append(f'<Skill enabled="true" includeInFullDPS="true">{gem_xml}</Skill>')
@@ -62,18 +62,18 @@ def _skills_xml(skills: list[dict], level: int) -> str:
 
 
 def to_pob_xml(b: BuildFile, tree: TreeIndex, level: int = 90) -> tuple[str, list[str]]:
-    """Construit le XML PoB (arbre + gemmes). Retourne (xml, avertissements)."""
+    """Builds the PoB XML (tree + gems). Returns (xml, warnings)."""
     warnings: list[str] = []
-    # Avant la première ascendance, un personnage réel n'a que sa classe
+    # Before the first ascendancy, a real character only has its class
     class_name, asc_name = tree.ascendancies.get(b.ascendancy, ((b.character or {}).get("class", ""), ""))
     if not class_name:
-        warnings.append(f"Ascendance inconnue : {b.ascendancy}")
+        warnings.append(f"Unknown ascendancy: {b.ascendancy}")
     hashes = []
     for sid in b.passives:
         if sid in tree.by_string_id:
             hashes.append(tree.by_string_id[sid])
         else:
-            warnings.append(f"Nœud passif inconnu : {sid}")
+            warnings.append(f"Unknown passive: {sid}")
     weapon_sets = "".join(
         f'<WeaponSet{n} nodes="{",".join(str(tree.by_string_id[i]) for i, w in b.weapon_sets.items() if w == n and i in tree.by_string_id)}"/>'
         for n in sorted(set(b.weapon_sets.values()))
@@ -98,16 +98,16 @@ return function(slotName, text, uniqueName)
     for name, it in pairs(main.uniqueDB.list) do
       if name == uniqueName or name:sub(1, #uniqueName + 2) == uniqueName .. ", " then found = it break end
     end
-    if not found then return "unique introuvable: " .. uniqueName end
+    if not found then return "unique not found: " .. uniqueName end
     item = new("Item"):Item(found.raw)
   else
     item = new("Item"):Item(text)
-    if not item.base then return "base inconnue: " .. (text:match("\n([^\n]+)\n") or text) end
+    if not item.base then return "unknown base: " .. (text:match("\n([^\n]+)\n") or text) end
   end
-  if not (text and text:find("\nQuality: ")) then item:NormaliseQuality() end -- qualité connue : on la garde
+  if not (text and text:find("\nQuality: ")) then item:NormaliseQuality() end -- known quality: keep it
   build.itemsTab:AddItem(item, true)
   local slot = build.itemsTab.slots[slotName]
-  if not slot then return "slot inconnu: " .. slotName end
+  if not slot then return "unknown slot: " .. slotName end
   slot:SetSelItemId(item.id)
   build.itemsTab:PopulateSlots()
   build.itemsTab:AddUndoState()
@@ -118,11 +118,11 @@ end
 
 
 def _item_text(entry: dict) -> str:
-    """Texte d'objet pour PoB : base, puis mods numérotés.
+    """Item text for PoB: base, then numbered mods.
 
-    Les lignes sans numéro (`Name: …`, `Quality: 11`, `Implicits: 1`) décrivent un objet réel.
+    Lines without a number (`Name: …`, `Quality: 11`, `Implicits: 1`) describe a real item.
     """
-    if entry.get("raw"):  # texte copié en jeu ou venu de PoB, que PoB lit tel quel
+    if entry.get("raw"):  # text copied in game or coming from PoB, which PoB reads as is
         return entry["raw"]
     base, *lines = [l.strip() for l in entry["additional_text"].split("\n")]
     name, mods, count = entry.get("unique_name"), [], 0
@@ -139,8 +139,8 @@ def _item_text(entry: dict) -> str:
     return "\n".join([f"Rarity: {rarity}", *([name or "Imported Item"] if titled else []), base, *mods])
 
 
-# Aligne la campagne (pénalité de résistance, récompenses de quête) et les gemmes sur le
-# niveau, à partir des données de PoB : build.acts[n].level = niveau de fin de l'acte n-1.
+# Matches the campaign (resistance penalty, quest rewards) and the gems to the level, from
+# PoB's data: build.acts[n].level = level at the end of act n-1.
 _CONTEXT_LUA = r'''
 local level, input = build.characterLevel, build.configTab.input
 local actsDone = 0
@@ -165,8 +165,8 @@ for _, group in ipairs(build.skillsTab.socketGroupList) do
 end
 '''
 
-# Personnage réel : ses récompenses remplacent celles que PoB déduit du niveau. Elles passent par
-# les mods libres de PoB, car sa liste de quêtes peut être en retard sur le jeu.
+# Real character: its rewards replace those PoB deduces from the level. They go through PoB's
+# custom mods, because its quest list can be behind the game.
 _CHARACTER_LUA = r'''
 return function(penalty, rewards, conditions)
   local input = build.configTab.input
@@ -195,7 +195,7 @@ _ATTRIBUTES = {"Str": "Strength", "Dex": "Dexterity", "Int": "Intelligence"}
 
 
 def estimate_level(eng: PobEngine, b: BuildFile, tree: TreeIndex) -> int:
-    """Niveau minimal pour avoir tous les passifs du build (estimation de PoB)."""
+    """Minimum level to have all the passives of the build (PoB's estimate)."""
     xml, _ = to_pob_xml(b, tree, level=1)
     eng.load_xml(xml, b.name)
     eng.recalc()
@@ -204,7 +204,7 @@ def estimate_level(eng: PobEngine, b: BuildFile, tree: TreeIndex) -> int:
 
 
 def _choose_attributes(eng: PobEngine, b: BuildFile, tree: TreeIndex) -> list[str]:
-    """Applique les attributs précisés ; répartit les autres pour couvrir les prérequis."""
+    """Applies the attributes given; spreads the others to cover the requirements."""
     set_attribute = eng.run(_SET_ATTRIBUTE_LUA)
     free = []
     for sid in b.passives:
@@ -227,22 +227,22 @@ def _choose_attributes(eng: PobEngine, b: BuildFile, tree: TreeIndex) -> list[st
         eng.recalc()
         for a in _ATTRIBUTES:
             while a != main and free and (missing := eng.stats().get(f"Req{a}", 0) - eng.stats().get(a, 0)) > 0:
-                for _ in range(min(len(free), max(1, int(missing // 5)))):  # un nœud donne +5
+                for _ in range(min(len(free), max(1, int(missing // 5)))):  # a node gives +5
                     set_attribute(free.pop(), _ATTRIBUTES[a])
                     count[a] += 1
                     count[main] -= 1
                 eng.recalc()
         split = ", ".join(f"{n} {a}" for a, n in count.items() if n)
-        warnings.append(f"Choix d'attribut absents du fichier, déduits des prérequis : {split}")
+        warnings.append(f"Attribute choices missing from the file, deduced from the requirements: {split}")
     s = eng.stats()
     for a in _ATTRIBUTES:
         if s.get(a, 0) < s.get(f"Req{a}", 0):
-            warnings.append(f"Prérequis non atteint : {a} {s.get(a, 0):.0f}/{s[f'Req{a}']:.0f}")
+            warnings.append(f"Requirement not met: {a} {s.get(a, 0):.0f}/{s[f'Req{a}']:.0f}")
     return warnings
 
 
 def load_into_engine(eng: PobEngine, b: BuildFile, tree: TreeIndex, level: int | None = None) -> list[str]:
-    """Charge le build dans PoB. Sans `level` : celui du personnage, sinon estimé d'après les passifs."""
+    """Loads the build into PoB. Without `level`: the character's, or else estimated from the passives."""
     if level is None and b.character:
         level = b.character["level"]
     if level is None:
@@ -256,7 +256,7 @@ def load_into_engine(eng: PobEngine, b: BuildFile, tree: TreeIndex, level: int |
     known_gem = eng.run("return function(id) return build.data.gemsByGameId[id] ~= nil end")
     for skill in b.skills:
         if _active(skill, level):
-            warnings += [f"Gemme inconnue de PoB, ignorée : {g['id']}"
+            warnings += [f"Gem unknown to PoB, ignored: {g['id']}"
                          for g in _active_gems(skill, level) if not known_gem(g["id"])]
     equip = eng.run(_EQUIP_LUA)
     for entry in b.items:
@@ -264,7 +264,7 @@ def load_into_engine(eng: PobEngine, b: BuildFile, tree: TreeIndex, level: int |
             continue
         slot = SLOT_MAP.get((entry["inventory_id"], entry.get("slot_x", 0)))
         if not slot:
-            warnings.append(f"Slot non géré : {entry['inventory_id']}#{entry.get('slot_x')}")
+            warnings.append(f"Slot not supported: {entry['inventory_id']}#{entry.get('slot_x')}")
             continue
         text = _item_text(entry) if entry.get("additional_text") or entry.get("raw") else None
         err = equip(slot, text, entry.get("unique_name"))

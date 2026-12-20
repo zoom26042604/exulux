@@ -1,5 +1,5 @@
-// Échanges avec le serveur local, et outils communs aux vues.
-// Une vue = { html(), show?(keep) }. Un bouton `data-act="nom" data-v='{json}'` appelle actions.nom(valeur, élément).
+// Exchanges with the local server, and tools shared by the views.
+// A view = { html(), show?(keep) }. A button `data-act="name" data-v='{json}'` calls actions.name(value, element).
 const app = { over: null, me: null, live: null, release: null, view: "now" };
 const actions = {}, views = {};
 
@@ -23,7 +23,7 @@ function say(text, bad) {
   messageTimer = setTimeout(() => { box.hidden = true; }, bad ? 12000 : 4000);
 }
 
-// Envoie un changement, puis remet la page à jour
+// Sends a change, then updates the page
 async function change(what, body, done) {
   document.body.setAttribute("aria-busy", "true");
   try { await send(what, body); await refresh(); if (done) say(done); return true; }
@@ -40,7 +40,7 @@ const effect = (dps, ehp) => `<span class="effect">${gain(dps, "damage")} ${gain
   !gain(dps, "") && !gain(ehp, "") ? "<small>No gain that Path of Building can measure</small>" : ""}</span>`;
 const options = (list, chosen) => list.map(([v, label]) => `<option value="${esc(v)}"${v === chosen ? " selected" : ""}>${esc(label)}</option>`).join("");
 
-// Partie calculée en arrière-plan : le reste de la page s'affiche sans l'attendre
+// Part calculated in the background: the rest of the page shows without waiting for it
 async function fill(id, what, html) {
   const asked = app.me;
   try {

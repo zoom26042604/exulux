@@ -3,7 +3,7 @@
   .stage-head h2 { font-size: 2rem; }
   .stage-head > div { max-width: 44rem; }
   .stage-file { display: grid; justify-items: end; gap: var(--gap-1); text-align: right; }
-  /* Fiche de personnage : libellé à gauche, valeur à droite, comme dans le jeu */
+  /* Character sheet: label on the left, value on the right, as in the game */
   .figures { display: grid; gap: var(--gap-3); align-content: start; }
   .figures dl { display: grid; gap: .3rem; align-content: start; }
   .figures dl > div { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--gap-2); align-items: baseline; line-height: 1.35; }

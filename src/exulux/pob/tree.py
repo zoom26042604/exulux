@@ -1,4 +1,4 @@
-"""Arbre passif de PoB, pour la version d'une league."""
+"""PoB's passive tree, for the version of a league."""
 import json
 
 from ..league import active_league
@@ -6,13 +6,13 @@ from ..paths import POB_SRC
 
 
 class TreeIndex:
-    """Index de l'arbre passif PoB : stringId -> hash numérique, ascendances."""
+    """Index of PoB's passive tree: stringId -> numeric hash, ascendancies."""
 
     def __init__(self, version: str | None = None):
         self.version = version or active_league().tree_version
         file = POB_SRC / "TreeData" / self.version / "tree.json"
         if not file.exists():
-            raise RuntimeError(f"Cette version de PoB n'a pas l'arbre {self.version}.")
+            raise RuntimeError(f"This version of PoB does not have tree {self.version}.")
         t = json.loads(file.read_text(encoding="utf-8"))
         self.by_string_id = {n["stringId"]: int(k) for k, n in t["nodes"].items() if "stringId" in n}
         self.nodes = t["nodes"]

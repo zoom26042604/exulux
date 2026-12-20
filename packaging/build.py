@@ -1,7 +1,7 @@
-"""Fabrique le programme et son installateur Windows : `uv run python packaging/build.py`.
+"""Builds the program and its Windows installer: `uv run python packaging/build.py`.
 
-Résultat dans output/release/. L'installateur demande Inno Setup 6 (https://jrsoftware.org/isinfo.php) ; sans lui, on s'arrête au dossier.
-Ni la police Fontin (licence) ni les images des objets (téléchargées au besoin) ne sont incluses.
+Output goes to output/release/. The installer needs Inno Setup 6 (https://jrsoftware.org/isinfo.php); without it, only the folder is built.
+Neither the Fontin font (licence) nor the item pictures (downloaded when needed) are included.
 """
 import os
 import shutil
@@ -20,11 +20,11 @@ from exulux.paths import POB_DIR, ROOT
 NAME = "Exulux"
 OUT = ROOT / "output" / "release"
 WORK = ROOT / "output" / "package"
-STAGE = WORK / "content"  # ce qui accompagne le code, rangé comme dans le dépôt
+STAGE = WORK / "content"  # what goes along with the code, laid out as in the repository
 
 
 def icon(file: Path) -> None:
-    """Trois passifs reliés, aux couleurs de l'arbre."""
+    """Three linked passives, in the colours of the tree."""
     size = 1024
     im = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
@@ -38,7 +38,7 @@ def icon(file: Path) -> None:
 
 
 def content() -> None:
-    """Leagues, et la partie de PoB qui sert aux calculs."""
+    """Leagues, and the part of PoB used for calculations."""
     shutil.rmtree(STAGE, ignore_errors=True)
     tree = active_league().tree_version
     shutil.copytree(ROOT / "leagues", STAGE / "leagues")
@@ -51,13 +51,13 @@ def content() -> None:
 
 
 def licenses() -> None:
-    """Textes de licence de tout ce que le programme embarque. Celui de PoB reste à côté de son code."""
+    """Licence texts of everything the program includes. PoB's stays next to its code."""
     out = STAGE / "licenses"
     out.mkdir()
     shutil.copy(ROOT / "LICENSE", out / "Exulux.txt")
     shutil.copy(Path(sys.base_prefix) / "LICENSE.txt", out / "Python.txt")
-    shutil.copytree(Path(__file__).with_name("licenses"), out, dirs_exist_ok=True)  # bibliothèques sans texte dans leur paquet
-    todo, seen = [NAME.lower(), "pyinstaller", "setuptools", "packaging"], set()  # packaging : sa licence Apache est aussi celle d'OpenSSL
+    shutil.copytree(Path(__file__).with_name("licenses"), out, dirs_exist_ok=True)  # libraries without a licence text in their package
+    todo, seen = [NAME.lower(), "pyinstaller", "setuptools", "packaging"], set()  # packaging: its Apache licence is also OpenSSL's
     while todo:
         name = todo.pop()
         if name in seen:
@@ -104,5 +104,5 @@ if __name__ == "__main__":
     licenses()
     folder = program()
     setup = installer(version)
-    print(f"Programme    : {folder / (NAME + '.exe')}")
-    print(f"Installateur : {setup}" if setup else "Installateur : non fabriqué, Inno Setup 6 est introuvable")
+    print(f"Program:{folder / (NAME + '.exe')}")
+    print(f"Installer: {setup}" if setup else "Installer: not built, Inno Setup 6 was not found")

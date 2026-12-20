@@ -1,4 +1,4 @@
-// « Gear » : coller un objet copié dans le jeu, et savoir quoi chercher pour chaque emplacement.
+// "Gear": paste an item copied in game, and know what to look for in each slot.
 const items = {
   text: "", found: null,
   LABELS: { CombinedDPS: "DPS", TotalEHP: "Effective hit pool", EnergyShield: "Energy Shield", FireResist: "Fire resistance", ColdResist: "Cold resistance",
@@ -41,7 +41,7 @@ const items = {
   },
 };
 
-// Un unique garde toujours les mêmes modificateurs : soit on en trouve un mieux tiré, soit on change d'objet
+// A unique always keeps the same modifiers: either find one with better rolls, or change item
 const uniqueNote = g => g.rarity !== "UNIQUE" ? "" : `<p class="note">A unique always has the same modifiers. ${g.perfect
   ? `The best rolls this one can have would give ${[gain(g.perfect.dps, "damage"), gain(g.perfect.ehp, "survival")].filter(Boolean).join(" and ") || "no more damage or survival"}.`
   : "Its roll ranges are unknown here. Copy it in game with Ctrl+Alt+C to add them."} To go further, replace it with a rare that has:</p>`;

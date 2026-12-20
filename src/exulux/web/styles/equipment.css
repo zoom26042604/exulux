@@ -1,11 +1,11 @@
-/* Inventaire, objet choisi et caractéristiques côte à côte */
+/* Inventory, chosen item and attributes side by side */
 @layer components {
   .sheet { display: grid; grid-template-columns: 27rem minmax(0, 1fr) 16.5rem; gap: var(--gap-4); align-items: start; }
   .bag { display: grid; gap: var(--gap-1); container-type: inline-size; }
   .sets { display: flex; gap: var(--gap-3); }
   .sets button { min-height: 2.25rem; color: var(--text-soft); }
   .sets [aria-pressed="true"] { color: var(--gold-bright); }
-  /* Cases aux proportions du jeu : une arme occupe 2 x 4 cases, un plastron 2 x 3 */
+  /* Slots with the game's proportions: a weapon takes 2 x 4 cells, a body armour 2 x 3 */
   .gear { display: grid; gap: 4px; grid-template-columns: repeat(8, minmax(0, 1fr)); grid-auto-rows: calc((100cqi - 28px) / 8);
     grid-template-areas: "w1 w1 .  he he .  w2 w2" "w1 w1 .  he he .  w2 w2" "w1 w1 .  bo bo am w2 w2" "w1 w1 r1 bo bo r2 w2 w2"
       "gl gl .  bo bo .  ft ft" "gl gl .  be be .  ft ft" "f1 .  c1 c2 c2 c3 .  f2" "f1 .  .  .  .  .  .  f2"; }
@@ -19,7 +19,7 @@
   button.slot:hover { background: color-mix(in oklab, currentColor 24%, var(--ground-deep)); }
   button.slot[aria-pressed="true"] { outline: 2px solid var(--gold); outline-offset: 0; }
 
-  /* Fiche d'objet, avec les cadres de titre du jeu */
+  /* Item details, with the game's title frames */
   .card { background: #000; }
   .card-title { display: grid; align-content: center; justify-items: center; min-height: 3.5rem; padding: .25rem 3.25rem; text-align: center; font: var(--l)/1.15 var(--display); overflow-wrap: anywhere;
     background: var(--left) left / auto 100% no-repeat, var(--right) right / auto 100% no-repeat, var(--middle) center / auto 100% repeat-x; }
@@ -47,7 +47,7 @@
   @media (max-width: 45rem) {
     .sheet { grid-template-columns: minmax(0, 1fr); }
     .bag { width: 100%; max-width: 27rem; justify-self: center; }
-    #item { display: none; } /* la fiche s'ouvre en bas de l'écran (details.css) */
+    #item { display: none; } /* details open at the bottom of the screen (details.css) */
     .figures { grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
   }
 }

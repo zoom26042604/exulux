@@ -1,4 +1,4 @@
-"""Encodage/décodage des codes de partage Path of Building (zlib + base64 url-safe)."""
+"""Encodes and decodes Path of Building share codes (zlib + url-safe base64)."""
 import base64
 import zlib
 

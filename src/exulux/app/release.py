@@ -1,4 +1,4 @@
-"""Nouvelle version d'Exulux : on regarde la dernière publiée sur GitHub, au plus une fois par jour."""
+"""New version of Exulux: looks at the latest one published on GitHub, once a day at most."""
 from __future__ import annotations
 
 import json
@@ -25,7 +25,7 @@ def _number(text: str) -> tuple[int, ...]:
 
 
 def newer(store: Store) -> dict | None:
-    """{version, url} s'il y a mieux que la version installée. Sans réseau, rien."""
+    """{version, url} if there is a newer version than the installed one. Nothing without network."""
     known = store.get("release") or {"at": 0}
     if time.time() - known["at"] > EVERY:
         known = {"at": time.time()}

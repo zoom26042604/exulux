@@ -1,9 +1,9 @@
-// Équipement : inventaire du jeu, fiche de l'objet choisi avec ses tiers, et caractéristiques.
+// Gear: the game's inventory, details of the chosen item with its tiers, and attributes.
 const equipment = {
   SLOTS: [["w1", "Weapon 1", "weapon"], ["w2", "Weapon 2", "shield"], ["he", "Helmet", "helmet"], ["bo", "Body Armour", "body_armour"],
     ["gl", "Gloves", "gloves"], ["ft", "Boots", "boots"], ["am", "Amulet", "amulet"], ["be", "Belt", "belt"], ["r1", "Ring 1", "ring_left"],
     ["r2", "Ring 2", "ring_right"], ["f1", "Flask 1", "flask"], ["f2", "Flask 2", "flask"], ["c1", "Charm 1"], ["c2", "Charm 2"], ["c3", "Charm 3"]],
-  set: 1, // jeu d'armes affiché
+  set: 1, // weapon set on display
   chosen: "Body Armour",
 
   html: () => `<section id="equipment">${numbers.head()}<div class="sheet"><div class="bag"><div class="sets" id="sets"></div><div class="gear" id="gear"></div>

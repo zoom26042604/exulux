@@ -1,1 +1,1 @@
-"""Exulux : compagnon de builds Path of Exile 2, calculé par le moteur de Path of Building."""
+"""Exulux: a build companion for Path of Exile 2, calculated by the Path of Building engine."""

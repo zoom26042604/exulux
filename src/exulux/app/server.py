@@ -1,4 +1,4 @@
-"""Serveur web local de l'application. Il n'écoute que sur cet ordinateur."""
+"""Local web server of the application. It only listens on this computer."""
 from __future__ import annotations
 
 import json
@@ -12,14 +12,14 @@ from urllib.parse import parse_qs, quote, unquote, urlsplit
 from ..paths import WEB
 from .service import App
 
-# Ordre d'assemblage. main.js démarre l'application.
+# Assembly order. main.js starts the application.
 SCRIPTS = ["core", "details", "numbers", "equipment", "skills", "tree", "api", "now", "character", "runes", "item", "campaign", "builds",
            "characters", "guide", "settings", "main"]
 STYLES = ["tokens", "base", "header", "tabs", "numbers", "equipment", "skills", "tree", "details", "app"]
 MAX_BODY = 20_000_000
 mimetypes.add_type("image/webp", ".webp")
 mimetypes.add_type("font/woff2", ".woff2")
-mimetypes.add_type("text/javascript", ".js")  # le registre de Windows peut dire autre chose
+mimetypes.add_type("text/javascript", ".js")  # the Windows registry may say otherwise
 
 GET = {
     "overview": lambda app, id: app.overview(),
@@ -55,7 +55,7 @@ POST = {
 
 
 def bundle() -> dict[str, str]:
-    """Script et style de l'application, assemblés dans l'ordre."""
+    """Script and style of the application, assembled in order."""
     read = lambda kind, names: "\n".join((WEB / kind / f"{n}.{'js' if kind == 'scripts' else 'css'}").read_text(encoding="utf-8") for n in names)
     return {"app.js": f"(() => {{\n{read('scripts', SCRIPTS)}\n}})();\n", "app.css": read("styles", STYLES)}
 
@@ -83,7 +83,7 @@ class Handler(BaseHTTPRequestHandler):
         self._send(status, json.dumps(data, ensure_ascii=False).encode(), "application/json; charset=utf-8")
 
     def _local(self) -> bool:
-        """Refuse les autres sites ouverts dans le navigateur : nom de domaine détourné ou requête venue d'ailleurs."""
+        """Refuses other sites open in the browser: hijacked domain name, or request coming from elsewhere."""
         port = self.server.server_address[1]
         allowed = {f"127.0.0.1:{port}", f"localhost:{port}"}
         origin = self.headers.get("Origin")
@@ -96,7 +96,7 @@ class Handler(BaseHTTPRequestHandler):
             self._json(404, {"error": str(e) if not isinstance(e, KeyError) else f"Missing value: {e}"})
         except ValueError as e:
             self._json(400, {"error": str(e)})
-        except Exception:  # erreur imprévue de PoB : l'outil continue, le détail est dans le terminal
+        except Exception:  # unexpected PoB error: the tool keeps going, details are in the terminal
             traceback.print_exc()
             self._json(500, {"error": "Path of Building could not calculate this. Nothing was changed."})
 

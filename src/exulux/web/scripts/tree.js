@@ -1,8 +1,8 @@
-// Arbre passif dessiné sur un canvas, avec les cadres du jeu et la liste des passifs importants.
+// Passive tree drawn on a canvas, with the game's frames and the list of important passives.
 const tree = (() => {
   const RADIUS = { Notable: 62, Keystone: 88, Socket: 62, Normal: 34 };
   const FRAME = { Notable: ["notable", 1.5], Keystone: ["keystone", 1.5], Socket: ["socket", 1.35], Normal: ["normal", 1.45] };
-  const ART_SPAN = 1.12; // l'illustration déborde un peu des passifs d'ascendance
+  const ART_SPAN = 1.12; // the artwork goes slightly beyond the ascendancy passives
   let cv, cx, colors, view = { x: 0, y: 0, k: .05 }, ascendancy = false, exploring = false, hover = null, focus = null, queued = false;
   const images = {};
   const image = src => {
@@ -50,7 +50,7 @@ const tree = (() => {
     setAscendancy(!!n[5]); fit();
     if (!n[5]) view = { x: n[0], y: n[1], k: .2 };
     focus = id; redraw();
-    $("tree-view").scrollIntoView({ block: "center" }); // sans animation : la fiche se place d'après la position finale
+    $("tree-view").scrollIntoView({ block: "center" }); // no animation: the details are placed from the final position
     const r = cv.getBoundingClientRect();
     details.node(id, r.left + r.width / 2 + (n[0] - view.x) * view.k + 24, r.top + r.height / 2 + (n[1] - view.y) * view.k, true);
   }

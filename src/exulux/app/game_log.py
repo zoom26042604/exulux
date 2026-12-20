@@ -1,7 +1,7 @@
-"""Lecture du journal du jeu (Client.txt) : zone, niveau, passifs et points de quête.
+"""Reads the game log (Client.txt): zone, level, passives and quest points.
 
-On ne garde que ces lignes. Le chat est ignoré : ses lignes ont un préfixe (#, %, @, $, &) ou le nom du joueur
-avant les deux-points, alors que les messages du jeu commencent par « : ».
+Only these lines are kept. Chat is ignored: its lines have a prefix (#, %, @, $, &) or the name of the player
+before the colon, while messages from the game start with ": ".
 """
 from __future__ import annotations
 
@@ -20,25 +20,25 @@ _NOT_A_ZONE = re.compile(r"^(\(null\)|\(unknown\)|Act \d+)$")
 
 @dataclass
 class Changes:
-    end: int = 0  # position de lecture suivante
+    end: int = 0  # where to read from next time
     scene: str | None = None
     scene_level: int | None = None
-    levels: dict[str, int] = field(default_factory=dict)  # dernier niveau annoncé par nom (groupe compris)
+    levels: dict[str, int] = field(default_factory=dict)  # last level announced for each name (party included)
     allocated: list[str] = field(default_factory=list)
     refunded: list[str] = field(default_factory=list)
-    points: list[tuple[str | None, int]] = field(default_factory=list)  # (zone, nombre)
+    points: list[tuple[str | None, int]] = field(default_factory=list)  # (zone, count)
 
 
 def read(file: Path, start: int = 0, stop: int | None = None) -> Changes:
-    """Résumé des lignes complètes écrites depuis `start`, et avant `stop`."""
+    """Summary of the complete lines written from `start` on, and before `stop`."""
     size = file.stat().st_size
-    out = Changes(end=start if start <= size else 0)  # journal remis à zéro par le jeu
+    out = Changes(end=start if start <= size else 0)  # log reset by the game
     net: dict[str, bool] = {}
     with file.open("rb") as f:
         f.seek(out.end)
         for raw in f:
             if not raw.endswith(b"\n") or stop is not None and out.end >= stop:
-                break  # ligne en cours d'écriture, ou limite atteinte
+                break  # line still being written, or limit reached
             out.end += len(raw)
             m = _LINE.match(raw.decode("utf-8", "replace").rstrip())
             if not m:
@@ -61,7 +61,7 @@ def read(file: Path, start: int = 0, stop: int | None = None) -> Changes:
 
 
 def find() -> Path | None:
-    """Journal du jeu, d'après les programmes installés de Windows."""
+    """Game log, found from the programs installed on Windows."""
     try:
         import winreg
     except ImportError:

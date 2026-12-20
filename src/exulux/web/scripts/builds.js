@@ -1,4 +1,4 @@
-// « Builds » : les builds préparés pour la classe ouverte, et de quoi en créer. Contient aussi le formulaire de création commun.
+// "Builds": the builds planned for the open class, and how to create some. Also holds the shared creation form.
 const plans = () => app.over.characters.filter(c => c.plan), heroes = () => app.over.characters.filter(c => !c.plan);
 const who = c => [c.ascendancy, c.class].filter(Boolean).join(" ");
 

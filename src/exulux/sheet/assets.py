@@ -1,4 +1,4 @@
-"""Images, styles et données communes que l'interface affiche."""
+"""Pictures, styles and shared data shown by the interface."""
 from __future__ import annotations
 
 import json
@@ -17,8 +17,8 @@ from .icons import IconStore
 
 SLOT_ICONS = ["amulet", "belt", "body_armour", "boots", "flask", "gloves", "helmet", "ring_left", "ring_right",
               "shield", "weapon", "weapon_swap", "shield_swap"]
-HEADERS = {"rare": "RARE", "unique": "UNIQUE", "magic": "MAGIC", "white": "NORMAL"}  # cadres de titre des objets
-FONTS = (VENDOR / "fonts", DATA / "fonts")  # Fontin, la police du jeu : utilisable dans l'application, mais pas redistribuable (cf. README)
+HEADERS = {"rare": "RARE", "unique": "UNIQUE", "magic": "MAGIC", "white": "NORMAL"}  # title frames of items
+FONTS = (VENDOR / "fonts", DATA / "fonts")  # Fontin, the game's font: can be used in the application, but not redistributed (see README)
 FRAMES = {"normal": "PSSkillFrameActive", "notable": "NotableFrameAllocated", "keystone": "KeystoneFrameAllocated",
           "socket": "JewelFrameAllocated"}
 
@@ -42,13 +42,13 @@ def write_assets(assets: Path, eng: PobEngine, tree: TreeIndex) -> IconStore:
     icons = IconStore(assets / "icons", extract.icon_sources(tree))
     (assets / "frames").mkdir(exist_ok=True)
     for name, source in FRAMES.items():
-        if (frame := icons.image(source)) is not None:  # sans image, l'arbre dessine un simple cercle
+        if (frame := icons.image(source)) is not None:  # without a picture, the tree draws a plain circle
             frame.save(assets / "frames" / f"{name}.webp", quality=90)
     return icons
 
 
 def write_art(ascendancy: str, character: str, assets: Path, icons: IconStore) -> str | None:
-    """Illustration de l'ascendance (à défaut, de la classe)."""
+    """Artwork of the ascendancy (or else of the class)."""
     for name in (ascendancy, character):
         if (art := icons.image(f"Classes{name}")) is not None:
             file = re.sub(r"\W+", "-", name.lower()) + ".webp"
@@ -59,7 +59,7 @@ def write_art(ascendancy: str, character: str, assets: Path, icons: IconStore) -
 
 
 def add_pictures(data: dict, icons: IconStore, pictures: GameArt) -> None:
-    """Ajoute leurs images aux passifs, aux objets et à leurs runes."""
+    """Adds their pictures to passives, items and their runes."""
     for n in data["nodes"]:
         n["icon"] = icons.get(n.get("icon"))
     for i in data["items"]:

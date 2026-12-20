@@ -1,4 +1,4 @@
-"""Leagues du jeu : leagues/<id>/league.json est la seule source des versions (arbre, PoB, patchs)."""
+"""Game leagues: leagues/<id>/league.json is the only source of versions (tree, PoB, patches)."""
 from __future__ import annotations
 
 import json
@@ -14,11 +14,11 @@ class League:
     id: str
     name: str
     start: str
-    end: str | None  # None tant que la league est en cours
+    end: str | None  # None while the league is running
     tree_version: str
     pob_commit: str
     pob_date: str
-    patches: list[dict]  # du plus ancien au plus récent
+    patches: list[dict]  # from oldest to newest
     folder: Path
 
     @classmethod
@@ -31,12 +31,12 @@ class League:
 
     @property
     def pob_may_be_late(self) -> bool:
-        """Vrai si un patch est sorti après la version de PoB utilisée. Faux ne prouve pas que PoB est à jour."""
+        """True if a patch came out after the PoB version in use. False does not prove that PoB is up to date."""
         return bool(self.patches) and self.patches[-1]["date"] > self.pob_date
 
     @property
     def game_version(self) -> str:
-        """Dernier patch noté, ex. « 1.0.0c Hotfix 5 »."""
+        """Latest recorded patch, e.g. "1.0.0c Hotfix 5"."""
         if not self.patches:
             return self.id
         last = self.patches[-1]
@@ -44,7 +44,7 @@ class League:
 
 
 def edit(folder: Path, **changes) -> None:
-    """Modifie des champs de league.json sans toucher au reste."""
+    """Changes fields of league.json without touching the rest."""
     f = folder / "league.json"
     d = json.loads(f.read_text(encoding="utf-8")) | changes
     text = json.dumps(d, ensure_ascii=False, indent=2)
@@ -57,23 +57,23 @@ def all_leagues(root: Path = LEAGUES) -> list[League]:
 
 
 def active_league(root: Path = LEAGUES) -> League:
-    """La league en cours : celle qui n'a pas de date de fin."""
+    """The current league: the one without an end date."""
     active = [x for x in all_leagues(root) if x.end is None]
     if len(active) != 1:
         found = ", ".join(x.id for x in active) or "aucune"
-        raise RuntimeError(f"Il faut exactement une league sans date de fin dans {root} (trouvé : {found}).")
+        raise RuntimeError(f"There must be exactly one league without an end date in {root} (found: {found}).")
     return active[0]
 
 
 def create(id: str, name: str, start: str, tree_version: str, root: Path = LEAGUES) -> Path:
-    """Commence une league avec la version de PoB de la précédente (`exulux update` la fera avancer)."""
+    """Starts a league with the PoB version of the previous one (`exulux update` will move it forward)."""
     if not re.fullmatch(r"\d+(\.\d+)+", id):
-        raise RuntimeError(f"Identifiant de league invalide : {id} (attendu : 1.1)")
+        raise RuntimeError(f"Invalid league id: {id} (expected: 1.1)")
     known = all_leagues(root)
     if running := [x.id for x in known if x.end is None]:
-        raise RuntimeError(f"La league {running[0]} est encore en cours : termine-la avec `uv run exulux league close`.")
+        raise RuntimeError(f"League {running[0]} is still running: close it with `uv run exulux league close`.")
     if id in [x.id for x in known]:
-        raise RuntimeError(f"La league {id} existe déjà.")
+        raise RuntimeError(f"League {id} already exists.")
     folder = root / id
     folder.mkdir(parents=True)
     (folder / "league.json").write_text("{}", encoding="utf-8")

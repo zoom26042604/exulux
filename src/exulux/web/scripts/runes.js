@@ -1,4 +1,4 @@
-// Châsses de l'objet choisi : leur nombre, ce qu'elles contiennent, et l'effet de chaque rune possible.
+// Sockets of the chosen item: how many, what they hold, and the effect of each possible rune.
 const runeEditor = {
   open: false, index: 0, asked: 0,
   SHOWN: 40,
@@ -31,7 +31,7 @@ const runeEditor = {
     try { list = await send("runes", { slot: equipment.chosen, index: this.index + 1 }); } catch (e) { return say(e.message, true); }
     if (turn !== this.asked || !$("rune-list")) return;
     const later = r => r.level > app.me.level;
-    list.sort((a, b) => later(a) - later(b)); // le tri garde l'ordre de gain dans chaque groupe
+    list.sort((a, b) => later(a) - later(b)); // the sort keeps the order of gain within each group
     $("rune-list").innerHTML = `<label>Find a rune <input id="rune-find" type="search" autocomplete="off" placeholder="Name or effect"></label>
       <p class="hint">Most useful first, compared with an empty socket.</p>${current === "None" ? "" : `<p>${act("put-rune", "Empty this socket", "None", "link")}</p>`}
       <ul class="rune-list"></ul><p class="hint" id="rune-more"></p>`;
@@ -64,5 +64,5 @@ actions["choose-rune"] = slot => {
   location.hash = "character";
   setTimeout(() => $("rolls")?.scrollIntoView({ block: "center" }), 50);
 };
-// Châsse vide sur un objet porté : c'est souvent le gain le plus simple
+// Empty socket on a worn item: often the easiest gain
 const socketNote = g => g.sockets?.runes.includes("None") ? `<p class="note">It has an empty socket. ${act("choose-rune", "Choose a rune", g.slot, "link")}</p>` : "";

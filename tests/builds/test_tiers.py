@@ -42,7 +42,7 @@ def test_value_made_of_a_simple_and_a_hybrid_modifier(tiers):
 def test_value_above_what_the_slot_can_roll(tiers):
     r = tiers("Ancestral Tiara", "+33 to maximum Mana", "140% increased Energy Shield")
     assert r["140% increased Energy Shield"]["above"]["range"] == "(92-100)% increased Energy Shield"
-    assert r["+33 to maximum Mana"]["mods"][0]["tier"] == 1  # moitié d'un hybride, pas un T8 de mana
+    assert r["+33 to maximum Mana"]["mods"][0]["tier"] == 1  # half of a hybrid, not a T8 of mana
 
 
 def test_unknown_line_has_no_tier(tiers):

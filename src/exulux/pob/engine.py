@@ -1,8 +1,8 @@
-"""Moteur de calcul Path of Building (PoE2) piloté depuis Python.
+"""Path of Building (PoE2) calculation engine, driven from Python.
 
-On charge le vrai code Lua de PoB (vendor/PathOfBuilding-PoE2) dans un LuaJIT
-embarqué (lupa), via son HeadlessWrapper. Aucune réimplémentation des formules :
-tous les chiffres (DPS, EHP, résistances...) viennent de PoB lui-même.
+We load PoB's real Lua code (vendor/PathOfBuilding-PoE2) into an embedded
+LuaJIT (lupa), through its HeadlessWrapper. No formula is written again here:
+every number (DPS, EHP, resistances...) comes from PoB itself.
 """
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from ..paths import POB_DIR, POB_SRC
 SHIM_DIR = Path(__file__).resolve().parent / "lua"
 
 _BOOT = r'''
--- Les fichiers PoB commencent par une directive '#@' que le chargeur natif ignore.
+-- PoB files start with a '#@' directive that the native loader ignores.
 local function readsrc(path)
   local f = io.open(path, "rb")
   if not f and not path:match("^%a:") and not path:match("^/") then
@@ -30,7 +30,7 @@ local function readsrc(path)
 end
 function loadfile(path) return loadstring(readsrc(path), "@" .. path) end
 function dofile(path) return assert(loadfile(path))() end
--- Pas de stdin en headless : PoB attend "Entrée" en cas d'erreur de démarrage.
+-- No stdin when headless: PoB waits for "Enter" if it fails to start.
 io.read = function() return "" end
 arg = arg or {}
 '''
@@ -49,7 +49,7 @@ def _cwd(path: Path):
 class PobEngine:
     def __init__(self) -> None:
         if not POB_SRC.exists():
-            raise RuntimeError("Path of Building absent : lance d'abord `uv run exulux setup`.")
+            raise RuntimeError("Path of Building is missing: run `uv run exulux setup` first.")
         self.lua = LuaRuntime(unpack_returned_tuples=True)
         paths = ";".join(f"{p.as_posix()}/?.lua;{p.as_posix()}/?/init.lua" for p in (SHIM_DIR, POB_DIR / "runtime" / "lua"))
         self.lua.execute(f'package.path = "{paths};" .. package.path')
@@ -61,29 +61,29 @@ class PobEngine:
             raise RuntimeError(self.lua.eval("__mainObject__.promptMsg"))
         self.g = self.lua.globals()
 
-    # --- chargement -------------------------------------------------------
+    # --- loading ----------------------------------------------------------
     def load_xml(self, xml: str, name: str = "build") -> None:
         with _cwd(POB_SRC):
             self.g.loadBuildFromXML(xml, name)
 
     def load_code(self, code: str) -> None:
-        """Code d'export PoB (base64 + zlib), celui qu'on colle dans 'Import'."""
+        """PoB export code (base64 + zlib), the one you paste in 'Import'."""
         from ..builds.share_code import decode_pob_code
         self.load_xml(decode_pob_code(code))
 
     def run(self, lua_code: str):
-        """Exécute du Lua dans le contexte PoB (cwd = src/ de PoB)."""
+        """Runs Lua in the PoB context (cwd = PoB's src/)."""
         with _cwd(POB_SRC):
             return self.lua.execute(lua_code)
 
     def recalc(self) -> None:
-        """Force le recalcul complet (équivalent d'une frame PoB avec buildFlag)."""
+        """Forces a full recalculation (same as a PoB frame with buildFlag)."""
         with _cwd(POB_SRC):
             self.lua.execute("build.buildFlag = true")
             self.g.runCallback("OnFrame")
             self.lua.execute("if build.buildFlag then build.calcsTab:BuildOutput() end")
 
-    # --- lecture des résultats -------------------------------------------
+    # --- reading the results ---------------------------------------------
     def stats(self, keys: list[str] | None = None) -> dict[str, float]:
         out = self.g.build.calcsTab.mainOutput
         if out is None:

@@ -1,4 +1,4 @@
-"""Effet d'une nouvelle version de PoB sur les builds : cassés, modifiés ou intacts."""
+"""Effect of a new version of PoB on builds: broken, changed or intact."""
 from __future__ import annotations
 
 import json
@@ -14,11 +14,11 @@ from ..pob.tree import TreeIndex
 from .build_file import BuildFile
 from .importer import load_into_engine
 
-# Stats suivies, celles que les pages affichent
+# Stats to follow, those the pages show
 STATS = ["CombinedDPS", "TotalEHP", "Life", "EnergyShield", "Mana", "Spirit", "FireResist", "ColdResist",
          "LightningResist", "ChaosResist", "CritChance", "Armour", "Evasion"]
-THRESHOLD = 0.02  # écart relatif à partir duquel une stat est dite modifiée
-_PROBLEM = re.compile(r"inconnue?\b|introuvable|non géré")  # avertissements de l'import qui signalent une perte
+THRESHOLD = 0.02  # relative difference from which a stat counts as changed
+_PROBLEM = re.compile(r"\bunknown\b|not found|not supported", re.I)  # import warnings that mean something was lost
 _LOOSE_NODES = '''
 local n = 0
 for _, node in pairs(build.spec.allocNodes) do if not node.connectedToStart then n = n + 1 end end
@@ -29,17 +29,17 @@ return n
 @dataclass
 class StageDiff:
     stage: str
-    problems: list[str] = field(default_factory=list)  # nouveaux problèmes
-    fixed: list[str] = field(default_factory=list)  # problèmes disparus
+    problems: list[str] = field(default_factory=list)  # new problems
+    fixed: list[str] = field(default_factory=list)  # problems that are gone
     stats: dict[str, tuple[float, float]] = field(default_factory=dict)
 
     @property
     def status(self) -> str:
-        return "cassé" if self.problems else "modifié" if self.stats or self.fixed else "intact"
+        return "broken" if self.problems else "changed" if self.stats or self.fixed else "intact"
 
 
 def snapshot(builds: Path, tree_version: str) -> dict[str, dict]:
-    """Stats et problèmes de chaque fichier .build, avec le PoB du processus courant."""
+    """Stats and problems of each .build file, with the PoB of the current process."""
     eng, tree, out = PobEngine(), TreeIndex(tree_version), {}
     for path in sorted(builds.rglob("*.build")):
         key = path.relative_to(builds).as_posix()
@@ -47,21 +47,21 @@ def snapshot(builds: Path, tree_version: str) -> dict[str, dict]:
             warnings = load_into_engine(eng, BuildFile.load(path), tree)
             problems = [w for w in warnings if _PROBLEM.search(w)]
             if loose := eng.run(_LOOSE_NODES):
-                problems.append(f"{loose} passifs ne sont plus reliés au départ de l'arbre")
+                problems.append(f"{loose} passives are no longer connected to the start of the tree")
             out[key] = {"stats": eng.stats(STATS), "problems": problems}
-        except Exception as e:  # une erreur de PoB sur un build ne doit pas cacher les autres
-            out[key] = {"stats": {}, "problems": [f"PoB échoue sur ce build : {str(e).splitlines()[0]}"]}
+        except Exception as e:  # a PoB error on one build must not hide the others
+            out[key] = {"stats": {}, "problems": [f"PoB fails on this build: {str(e).splitlines()[0]}"]}
             eng = PobEngine()
     return out
 
 
 def snapshot_with(pob_dir: Path, builds: Path, tree_version: str, result: Path) -> dict[str, dict]:
-    """Même chose avec un autre PoB, dans un processus séparé (PoB garde un état global)."""
+    """The same with another PoB, in a separate process (PoB keeps a global state)."""
     run = subprocess.run([sys.executable, "-m", __name__, str(builds), tree_version, str(result)],
                          env=os.environ | {"EXULUX_POB_DIR": str(pob_dir)}, stdin=subprocess.DEVNULL,
                          capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
     if run.returncode:
-        raise RuntimeError(f"calcul impossible avec {pob_dir.name}. {run.stderr.strip().splitlines()[-1]}")
+        raise RuntimeError(f"cannot calculate with {pob_dir.name}. {run.stderr.strip().splitlines()[-1]}")
     return json.loads(result.read_text(encoding="utf-8"))
 
 

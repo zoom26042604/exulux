@@ -1,4 +1,4 @@
-// « All characters » : tous les personnages joués, et de quoi en ajouter un. Cette page se passe d'un personnage ouvert.
+// "All characters": every character played, and how to add one. This page works without an open character.
 views.characters = {
   html: () => heroes().length ? `<section><h1>My characters</h1><ul class="tiles">${heroes().map(tile).join("")}</ul></section>
       <section id="new"><h2>New character</h2><p class="wide">Your other characters stay as they are.</p>${creation(false)}</section>`

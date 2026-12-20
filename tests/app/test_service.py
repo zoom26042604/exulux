@@ -1,4 +1,4 @@
-"""L'application de bout en bout, avec PoB, une league d'essai et le serveur web."""
+"""The application from end to end, with PoB, a trial league and the web server."""
 import dataclasses
 import json
 import threading
@@ -43,7 +43,7 @@ def app(tmp_path_factory):
 
 @pytest.fixture(scope="module")
 def goal(app):
-    """Build préparé, importé d'un fichier .build."""
+    """Planned build, imported from a .build file."""
     return app.create("Goal", text=(SAMPLE / "early.build").read_text(encoding="utf-8"), plan=True)
 
 
@@ -60,7 +60,7 @@ def test_new_character_gets_a_route_it_can_take(app, id):
     path = [n["sid"] for n in advice["route"][0]["path"]]
     app.take(id, path)
     assert app.character(id)["points"]["spent"] == len(path)
-    app.refund(id, advice["route"][0]["path"][0]["id"])  # le reste du chemin ne tient plus
+    app.refund(id, advice["route"][0]["path"][0]["id"])  # the rest of the path is no longer connected
     assert app.character(id)["points"]["spent"] == 0
     with pytest.raises(ValueError):
         app.take(id, path[-1:] if len(path) > 1 else ["nope"])
@@ -79,7 +79,7 @@ def test_item_is_compared_then_worn_and_undone(app, id):
     app.restore(id, me["history"][-1]["id"])
     assert app.character(id)["stage"]["stats"]["Life"] == before
     with pytest.raises(ValueError):
-        app.compare(id, "bonjour")
+        app.compare(id, "hello")
 
 
 def test_gems_and_settings_are_checked(app, id):
@@ -132,10 +132,10 @@ def test_import_code_and_export_for_the_game(app, id):
     build = json.loads(text)
     assert name == "Bob.build" and "raw" not in text
     assert "+70 to maximum Life" in build["inventory_slots"][0]["additional_text"]
-    app.import_build(id, text)  # le fichier se relit
+    app.import_build(id, text)  # the file can be read back
     assert app.character(id)["points"]["spent"] == before["points"]["spent"]
     with pytest.raises(ValueError):
-        app.import_build(id, "pas un code")
+        app.import_build(id, "not a code")
 
 
 def test_server_is_local_only(app, id):
@@ -174,13 +174,13 @@ def test_planned_build_is_a_target_and_travels_in_a_copy(app, id):
     app.update(id, {"guide": {"plan": plan}})
     advice = app.advice(id)
     assert advice["target"]["name"] == "Later" and advice["route"]
-    app.update(plan, {"level": 70})  # le conseil suit le build visé
+    app.update(plan, {"level": 70})  # advice follows the target build
     assert app.advice(id)["target"]["level"] == 70
     with pytest.raises(ValueError):
         app.update(plan, {"guide": {"plan": plan}})
     before = {c["id"] for c in app.overview()["characters"]}
     text = app.backup()
-    app.add_backup(text)  # déjà là : rien de plus
+    app.add_backup(text)  # already there: nothing more
     assert {c["id"] for c in app.overview()["characters"]} == before
     app.delete(plan)
     assert app.advice(id)["target"] is None
@@ -203,7 +203,7 @@ def test_unique_keeps_its_modifiers(app, id):
     with pytest.raises(ValueError):
         app.reroll(id, "Weapon 1", {"1": [roll["max"] + 1]})
     assert next(g for g in app.gear(id) if g["slot"] == "Weapon 1")["perfect"]
-    # La copie avancée du jeu donne les plages d'un unique que PoB ne connaît pas
+    # The game's advanced copy gives the ranges of a unique that PoB does not know
     found = app.compare(id, "Item Class: Staves\nRarity: Unique\nNot In Pob\nVoltaic Staff\n--------\n{ Unique Modifier }\n90(80-120)% increased Spell Damage")
     assert found["item"]["mods"][0]["line"] == "90% increased Spell Damage"
     assert found["item"]["mods"][0]["rolls"] == [{"value": 90, "min": 80, "max": 120}]
@@ -232,7 +232,7 @@ def test_runes_change_the_numbers_and_stay_on_the_item(app, id):
     app.sockets(id, "Gloves", ["Body Rune"])
     assert app.character(id)["stage"]["stats"]["Life"] > before and worn()["sockets"]["runes"] == ["Body Rune"]
     assert life["lines"][0] in worn()["implicits"]
-    app.reroll(id, "Gloves", {"1": [75]})  # changer une valeur garde la rune
+    app.reroll(id, "Gloves", {"1": [75]})  # changing a value keeps the rune
     assert worn()["sockets"]["runes"] == ["Body Rune"] and worn()["mods"][0]["line"] == "+75 to maximum Life"
     for bad in (["Nope"], ["None"] * 9):
         with pytest.raises(ValueError):

@@ -1,4 +1,4 @@
-"""Conseils : chaque gain est un « et si » recalculé par PoB sur le personnage chargé dans le moteur."""
+"""Advice: each gain is a "what if" that PoB recalculates on the character loaded in the engine."""
 from __future__ import annotations
 
 import json
@@ -14,7 +14,7 @@ local function arr(t) return setmetatable(t or {}, { __jsontype = "array" }) end
 local function finite(x) return type(x) == "number" and x == x and math.abs(x) < 1e300 and x or 0 end
 local A = {}
 
--- Gain relatif, pondéré par la priorité du joueur (part des dégâts). `from` : résultat de départ.
+-- Relative gain, weighted by the player's priority (share of damage). `from`: the starting result.
 local function gain(from, to, weight)
   local function up(key)
     local a, b = finite(from[key]), finite(to[key])
@@ -24,7 +24,7 @@ local function gain(from, to, weight)
   return { dps = dps, ehp = ehp, score = weight * dps + (1 - weight) * ehp }
 end
 
--- Chemins les plus courts depuis les passifs pris, en restant dans `allowed`
+-- Shortest paths from the passives already taken, staying inside `allowed`
 local function paths(taken, allowed)
   local queue, from = {}, {}
   for _, node in pairs(build.spec.allocNodes) do queue[#queue + 1] = node end
@@ -62,7 +62,7 @@ local function describe(path, g)
   return { id = goal.id, name = goal.dn, type = goal.type, icon = goal.icon, stats = stats, path = nodes, dps = g.dps, ehp = g.ehp }
 end
 
--- Itinéraire dans l'arbre visé : à chaque tour, le chemin qui rapporte le plus par point
+-- Route through the target tree: each turn, the path that brings the most per point
 function A.route(targets, limit, weight)
   local calc, base = build.calcsTab:GetMiscCalculator()
   local wanted = {}
@@ -80,7 +80,7 @@ function A.route(targets, limit, weight)
         local g = gain(current, out, weight)
         local value = g.score / #way
         if not best or value > best.value + 1e-9 or math.abs(value - best.value) <= 1e-9 and #way < #best.way then
-          -- calc réutilise parfois sa table de résultats : on garde des copies
+          -- calc sometimes reuses its result table, so we keep copies
           best = { value = value, way = way, g = g, out = { CombinedDPS = out.CombinedDPS, TotalEHP = out.TotalEHP } }
         end
       end
@@ -93,7 +93,7 @@ function A.route(targets, limit, weight)
   return json.encode(steps)
 end
 
--- Passifs importants tout proches, hors de l'arbre visé
+-- Important passives close by, outside the target tree
 function A.nearby(targets, reach, count, weight)
   local calc, base = build.calcsTab:GetMiscCalculator()
   local wanted, list = {}, {}
@@ -113,7 +113,7 @@ function A.nearby(targets, reach, count, weight)
   return json.encode(out)
 end
 
--- Plus court chemin vers un passif
+-- Shortest path to a passive
 function A.path(id)
   local node = build.spec.nodes[id]
   if not node or node.alloc or not node.path then return end
@@ -133,7 +133,7 @@ local function blankText(item, mods)
   return table.concat(t, "\n")
 end
 
--- Meilleur tier accessible au niveau du personnage, pour chaque série d'affixes de la base
+-- Best tier available at the character's level, for each series of affixes of the base
 local function reachable(item)
   local series = {}
   for id, mod in pairs(item.affixes or {}) do
@@ -155,7 +155,7 @@ local function reachable(item)
   return list
 end
 
--- Le même objet, avec d'autres valeurs sur ses lignes : { [ligne] = { nombres } }
+-- The same item with other values on its lines: { [line] = { numbers } }
 local function reroll(item, values)
   local copy = new("Item"):Item(item:BuildRaw())
   for i, l in ipairs(copy.explicitModLines) do
@@ -165,7 +165,7 @@ local function reroll(item, values)
   return copy:BuildRaw()
 end
 
--- Ce qu'apporteraient les meilleures valeurs possibles d'un unique, dont les lignes ne changent pas
+-- What the best possible values of a unique would bring, since its lines never change
 local function perfect(slotName, item, calc, base, weight)
   local best, varies = {}, false
   for i, r in ipairs(poe2_rolls(item)) do
@@ -185,7 +185,7 @@ local function perfect(slotName, item, calc, base, weight)
   return { dps = g.dps, ehp = g.ehp }
 end
 
--- Une pièce : ce que vaut l'actuelle, ce que vaudrait une trouvaille correcte, et les mods à chercher
+-- One slot: what the current item is worth, what a decent find would be worth, and the mods to look for
 function A.gear(slotName, weight)
   local slot = build.itemsTab.slots[slotName]
   local item = slot and build.itemsTab.items[slot.selItemId]
@@ -221,7 +221,7 @@ end
 local KEYS = { "CombinedDPS", "TotalEHP", "Life", "EnergyShield", "Mana", "Spirit", "Armour", "Evasion", "FireResist", "ColdResist",
   "LightningResist", "ChaosResist", "MovementSpeedMod" }
 
--- Un objet collé, essayé dans chaque emplacement possible
+-- A pasted item, tried in every slot it can go in
 function A.compare(text, weight)
   local ok, item = pcall(function() return new("Item"):Item(text) end)
   if not ok or not item or not item.base then return end
@@ -263,12 +263,12 @@ function A.compare(text, weight)
     level = item.requirements and item.requirements.level, implicits = fixed, mods = mods, sockets = poe2_sockets(item) }, slots = slots })
 end
 
--- Build ouvert dans PoB -> forme d'un fichier .build, avec le texte complet des objets
+-- Build open in PoB -> shape of a .build file, with the full text of the items
 function A.export()
   local export = LoadModule("Modules/BuildExportPoE2")
   local t = export.BuildTable(build, {}, { specIndex = build.treeTab.activeSpec, skillSetId = build.skillsTab.activeSkillSetId,
     itemSetId = build.itemsTab.activeItemSetId })
-  -- Ni les départs de classe, ni les compétences données par un objet : le jeu les ajoute lui-même
+  -- Neither class starts nor skills granted by an item: the game adds them itself
   local starts, granted, passives, skills = {}, {}, arr(), arr()
   for _, n in pairs(build.spec.allocNodes) do
     if n.stringId and (n.type == "ClassStart" or n.type == "AscendClassStart") then starts[n.stringId] = true end
@@ -291,7 +291,7 @@ function A.export()
     passives = passives, skills = skills, items = items })
 end
 
--- Liens entre passifs, et passifs de départ avec le nom de leur classe ou ascendance
+-- Links between passives, and starting passives with the name of their class or ascendancy
 function A.tree()
   local links, starts = {}, {}
   for id, n in pairs(build.spec.nodes) do
@@ -306,7 +306,7 @@ function A.tree()
   return json.encode({ links = links, starts = starts })
 end
 
--- Change les valeurs de l'objet porté. Un unique ne sort pas de ses plages. Renvoie son nouveau texte, ou une erreur
+-- Changes the values of the worn item. A unique stays within its ranges. Returns its new text, or an error
 function A.reroll(slotName, values)
   values = json.decode(values)
   local slot = build.itemsTab.slots[slotName]
@@ -332,7 +332,7 @@ local function worn(slotName)
   return slot and build.itemsTab.items[slot.selItemId]
 end
 
--- Runes possibles dans la châsse n° `index` de l'objet porté, de la plus utile à la moins utile
+-- Runes that fit socket number `index` of the worn item, from most to least useful
 function A.runes(slotName, index, weight)
   local item = worn(slotName)
   local sockets = item and item.base and poe2_sockets(item)
@@ -361,7 +361,7 @@ function A.runes(slotName, index, weight)
   return json.encode(list)
 end
 
--- Change les châsses de l'objet porté. Renvoie son nouveau texte, ou une erreur
+-- Changes the sockets of the worn item. Returns its new text, or an error
 function A.sockets(slotName, names)
   names = json.decode(names)
   local item = worn(slotName)
@@ -377,7 +377,7 @@ function A.sockets(slotName, names)
   return json.encode({ raw = poe2_with_runes(item, names):BuildRaw() })
 end
 
--- Uniques connus de PoB, et texte de l'un d'eux avec des valeurs moyennes
+-- Uniques known to PoB, and the text of one of them with average values
 function A.uniques()
   local out = arr()
   for name, item in pairs(main.uniqueDB.list) do if item.base then out[#out + 1] = name end end
@@ -424,7 +424,7 @@ class Advisor:
         return json.loads(raw) if raw else None
 
     def route(self, targets: set[int], points: int, weight: float) -> list[dict]:
-        """Prochains passifs à prendre dans l'arbre visé, dans l'ordre."""
+        """Next passives to take in the target tree, in order."""
         return self._call("route", " ".join(map(str, sorted(targets))), points, weight)
 
     def nearby(self, targets: set[int], weight: float, reach: int = 4, count: int = 5) -> list[dict]:
@@ -434,7 +434,7 @@ class Advisor:
         return self._call("path", node)
 
     def gear(self, weight: float) -> list[dict]:
-        """Pièces portées, de la plus utile à remplacer à la moins utile."""
+        """Worn items, from the most to the least useful to replace."""
         found = [g for s in GEAR_SLOTS if (g := self._call("gear", s, weight))]
         return sorted(found, key=lambda g: -g["score"])
 
@@ -442,16 +442,16 @@ class Advisor:
         return self._call("compare", text.replace("\r\n", "\n"), weight)
 
     def reroll(self, slot: str, values: dict[int, list[float]]) -> dict:
-        """Change les valeurs de l'objet porté : {"raw": texte} ou {"error": raison}."""
+        """Changes the values of the worn item: {"raw": text} or {"error": reason}."""
         top = max(values, default=0)
         return self._call("reroll", slot, json.dumps([values.get(i, []) for i in range(1, top + 1)]))
 
     def runes(self, slot: str, index: int, weight: float) -> list[dict] | None:
-        """Runes possibles dans une châsse (n° à partir de 1), la plus utile d'abord. Le gain se compte depuis une châsse vide."""
+        """Runes that fit a socket (numbered from 1), most useful first. The gain is counted from an empty socket."""
         return self._call("runes", slot, index, weight)
 
     def sockets(self, slot: str, names: list[str]) -> dict:
-        """Change les châsses de l'objet porté : {"raw": texte} ou {"error": raison}."""
+        """Changes the sockets of the worn item: {"raw": text} or {"error": reason}."""
         return self._call("sockets", slot, json.dumps(names))
 
     def uniques(self) -> list[str]:
@@ -464,7 +464,7 @@ class Advisor:
         return self._call("export")
 
     def links(self) -> tuple[dict[int, set[int]], dict[int, str]]:
-        """Voisins de chaque passif, et départs de l'arbre (classe ou ascendance)."""
+        """Neighbours of each passive, and starts of the tree (class or ascendancy)."""
         t = self._call("tree")
         return {int(k): set(v) for k, v in t["links"].items()}, {int(k): v for k, v in t["starts"].items()}
 
