@@ -14,6 +14,7 @@ Versions follow [SemVer](https://semver.org): something new raises the middle nu
 - Pages are in a new order. Gear opens on what to look for, and every page but the first starts higher.
 - The passive tree fills the window, or the whole screen. A list beside it says what to take now, what comes next and why, and the same steps are numbered on the tree. Characters without a build to aim for get suggestions too. Search lights every passive with a name or a stat.
 - “What to look for” shows the range and tier of each modifier, the gain from its lowest roll to its highest, and its other tiers.
+- Exulux tells you when a new version is out. One click downloads it, checks it, installs it and opens Exulux again. “Look for a new version” is in Settings.
 - Pictures come back by themselves after a network failure.
 
 ## 1.0.0 (2026-12-19)

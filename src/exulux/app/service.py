@@ -60,6 +60,10 @@ class App:
         self._shared: dict[str, set[str]] = {}  # supports that show the same icon, as tiers I and II do
         self._loaded: tuple[str, list[str]] | None = None
         self._art: dict[str, str | None] = {}
+        self.updater = release.Updater(assets.parent / "update")
+        before, now = self.store.get("version"), version("exulux")
+        self._updated = now if before and before != now else None  # said once, when the page opens
+        self.store.set("version", now)
         self._start()
 
     @_in_engine
@@ -672,8 +676,17 @@ class App:
             raise ValueError(found["error"])
         self._change(id, f"Changed runes on {slot}", lambda s: char.equip(s, slot, found["raw"]))
 
-    def newer(self) -> dict | None:
-        return release.newer(self.store)
+    def newer(self, now: bool = False) -> dict:
+        """The version to install, if there is one, and how its installation is going."""
+        found = release.newer(self.store, now) or {}
+        updated, self._updated = self._updated, None
+        return found | {"update": self.updater.state, "possible": "file" in found and self.updater.possible(), "updated": updated}
+
+    def update_program(self) -> None:
+        found = release.newer(self.store)
+        if not found or "file" not in found or not self.updater.possible():
+            raise ValueError("This version cannot be installed from here. Open its download page instead.")
+        self.updater.start(found["file"])
 
     @_in_engine
     def skills(self, id: int, skills: list[dict]) -> None:

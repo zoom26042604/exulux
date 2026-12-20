@@ -14,7 +14,7 @@ from .service import App
 
 # Assembly order. main.js starts the application.
 SCRIPTS = ["core", "details", "numbers", "equipment", "skills", "tree", "api", "now", "bench", "character", "plan", "runes", "item", "bank", "screenshot", "campaign", "builds",
-           "characters", "guide", "settings", "main"]
+           "characters", "guide", "settings", "update", "main"]
 STYLES = ["tokens", "base", "header", "tabs", "numbers", "equipment", "skills", "tree", "details", "app", "bench", "bank", "road"]
 MAX_BODY = 20_000_000
 mimetypes.add_type("image/webp", ".webp")
@@ -35,6 +35,9 @@ GET = {
 POST = {
     "create": lambda app, id, d: {"id": app.create(
         d.get("name"), d.get("class", ""), d.get("text"), d.get("copy"), bool(d.get("plan")), d.get("guide"))},
+    "release": lambda app, id, d: app.newer(bool(d.get("now"))),
+    "update-start": lambda app, id, d: app.update_program(),
+    "update-cancel": lambda app, id, d: app.updater.cancel(),
     "select": lambda app, id, d: app.select(id),
     "delete": lambda app, id, d: app.delete(id),
     "update": lambda app, id, d: app.update(id, d),

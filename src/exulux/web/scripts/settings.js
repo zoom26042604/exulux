@@ -23,7 +23,8 @@ views.settings = {
         <p><a class="button" href="/app/files/builds.json" download>Save a copy</a></p>
         <form data-form="add-backup" class="fields"><label>Add the builds of a copy <input type="file" name="file" accept=".json" required></label><p><button class="button">Add these builds</button></p></form></section>
       <section><h2>Delete ${esc(m.name)}</h2><form data-form="delete" class="fields"><label>Type the name to confirm. This also deletes the history, and cannot be undone. <input name="confirm" autocomplete="off" required></label><p><button class="button">Delete</button></p></form></section>
-      <section><h2>About</h2><p>Exulux ${esc(app.over.version)}. ${newVersion() || "Once a day, it asks GitHub if there is a newer version."}</p>
+      <section><h2>About</h2><p>Exulux ${esc(app.over.version)}. ${newVersion() || "It asks GitHub by itself if there is a newer version."}</p>
+        <p>${act("update-look", "Look for a new version")}</p>
         <p class="hint">Not affiliated with or endorsed by Grinding Gear Games. Numbers by the Path of Building Community. <a href="https://github.com/zoom26042604/exulux" target="_blank" rel="noopener">Source and help</a></p></section></div></div>`;
   },
 };

@@ -32,7 +32,7 @@ The **Guide** page inside the program explains the rest.
 ## Your data
 
 Everything stays on your computer, in `%LOCALAPPDATA%\Exulux`. Updating or uninstalling does not touch it. Exulux goes online for two things:
-item pictures, from [RePoE](https://repoe-fork.github.io/poe2/), and once a day the number of the latest version, from GitHub.
+item pictures, from [RePoE](https://repoe-fork.github.io/poe2/), and the latest version, from GitHub. A new version is only downloaded if you agree, and only installed if it is exactly the published file.
 Screenshots are read on your computer, by the text recognition of Windows.
 
 “Follow my game” is off until you turn it on. It reads the game's log file, skips the chat, and never touches the game.

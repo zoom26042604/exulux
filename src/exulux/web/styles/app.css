@@ -11,7 +11,13 @@
   [aria-busy] { cursor: progress; }
   #message { position: fixed; z-index: 50; left: 50%; bottom: 1.5rem; translate: -50% 0; width: max-content; max-width: calc(100vw - 2rem); padding: .75rem 1.25rem; background: var(--gold); color: var(--ground-deep); }
   #message.bad { background: var(--down); }
-  #message[hidden] { display: none; }
+  #message[hidden], #update[hidden] { display: none; }
+  #update { position: fixed; z-index: 45; right: 1.25rem; bottom: 1.25rem; width: 27rem; max-width: calc(100vw - 2rem); max-height: calc(100vh - 2rem); overflow: auto; display: grid; gap: var(--gap-2); padding: var(--gap-3); background: #000; box-shadow: 0 0 0 1px var(--panel-high), 0 .5rem 2rem #000; }
+  #update h2 { color: var(--gold-bright); }
+  #update ul { display: grid; gap: .375rem; font-size: var(--s); color: var(--text-soft); line-height: 1.4; }
+  #update li { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  #update progress { display: block; width: 100%; height: .5rem; accent-color: var(--gold); }
+  @media (max-width: 36rem) { #update { inset: auto 1rem 1rem; width: auto; } }
 
   input, select, textarea { font: inherit; color: var(--text); background: var(--ground-deep); border: 0; padding: .5rem .75rem; min-height: 2.5rem; max-width: 100%; }
   input:hover, select:hover, textarea:hover { background: #000; }

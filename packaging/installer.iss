@@ -38,3 +38,23 @@ Name: "{autodesktop}\Exulux"; Filename: "{app}\Exulux.exe"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\Exulux.exe"; Description: "{cm:LaunchProgram,Exulux}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\Exulux.exe"; Flags: nowait; Check: FromExulux
+
+; Exulux updates itself with /SILENT /update=yes (app/release.py): wait for it to close, then open it again
+[Code]
+function FromExulux: Boolean;
+begin
+  Result := ExpandConstant('{param:update|no}') = 'yes';
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Tries: Integer;
+begin
+  Tries := 0;
+  while FromExulux and CheckForMutexes('ExuluxWindow') and (Tries < 60) do begin
+    Sleep(500);
+    Tries := Tries + 1;
+  end;
+  Result := '';
+end;

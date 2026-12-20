@@ -1,13 +1,13 @@
 // Application frame: character header, navigation, and dispatch of actions.
 const TABS = [["now", "Now"], ["campaign", "Campaign"], ["passives", "Passives"], ["gems", "Gems"], ["gear", "Gear"], ["character", "Character"], ["builds", "Builds"], ["guide", "Guide"], ["settings", "Settings"]];
-const newVersion = () => app.release ? `<a class="link" href="${esc(app.release.url)}" target="_blank" rel="noopener">Exulux ${esc(app.release.version)} is out</a>` : "";
+const newVersion = () => app.release?.version ? act("update-show", `Exulux ${esc(app.release.version)} is out`, undefined, "link") : "";
 // True for pages shown without a character header
 const alone = () => app.view === "characters" || !app.me;
 
 function frame() {
   if (alone()) {
     const guide = !app.me && app.view === "guide";
-    return `<main id="main" tabindex="-1">${app.me || guide || app.release ? `<p class="row">${app.me ? act("open", `Back to ${esc(app.me.name)}`, { id: app.me.id }, "link")
+    return `<main id="main" tabindex="-1">${app.me || guide || app.release?.version ? `<p class="row">${app.me ? act("open", `Back to ${esc(app.me.name)}`, { id: app.me.id }, "link")
       : guide ? `<a class="link" href="#characters">Create a character</a>` : ""}${newVersion()}</p>` : ""}${views[guide ? "guide" : "characters"].html()}</main>`;
   }
   const m = app.me, s = stage(), l = app.over.league, p = m.points, hero = m.plan && heroes().find(c => c.class === m.class);
@@ -77,8 +77,8 @@ async function switchTo(id) {
 actions.level = level => change("update", { level }, level > app.me.level ? `Level ${level}. You have a point to spend.` : `Back to level ${level}`);
 
 document.body.append(details.box);
-document.body.insertAdjacentHTML("beforeend", "<p id=\"message\" role=\"status\" hidden></p>");
+document.body.insertAdjacentHTML("beforeend", "<aside id=\"update\" aria-label=\"New version\" hidden></aside><p id=\"message\" role=\"status\" hidden></p>");
 app.view = asked();
 refresh().then(() => live.update()).catch(e => { $("app").innerHTML = `<main><h1>Exulux did not start</h1><p>${esc(e.message)}</p></main>`; });
 setInterval(() => live.update(), 5000);
-request("release").then(r => { app.release = r; if (r && app.over) draw(true); }).catch(() => {});
+updates.look().then(() => { if (app.release?.updated) say(`Exulux is now ${app.release.updated}`); });

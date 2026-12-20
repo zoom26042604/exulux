@@ -79,6 +79,7 @@ vendor/, output/       downloaded or generated, never tracked
 |---|---|
 | Change a piece of advice | `app/advisor.py` |
 | Change how gems and items are tried | `app/workshop.py` |
+| Change how Exulux updates itself | `app/release.py`, `web/scripts/update.js`, `packaging/installer.iss` (`/update=yes`) |
 | Change how screenshots are read | `app/screenshot.py` (text, items), `app/skill_panel.py` (the Skills panel and its icons) |
 | Correct a campaign reward or a step of the road | `leagues/<id>/campaign.json` |
 | Change a page | the file of the same name in `web/scripts/` |

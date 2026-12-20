@@ -6,6 +6,7 @@ import html
 import sys
 import threading
 import traceback
+from pathlib import Path
 
 from ..paths import DATA, FROZEN, OUTPUT
 
@@ -48,12 +49,18 @@ def run() -> None:
                                    min_size=(400, 600), background_color=GROUND, text_select=True)
     assert window is not None
     running: list = []
+    update: list[Path] = []  # installer to start once everything is closed
+
+    def install(path: Path) -> None:
+        update.append(path)
+        window.destroy()
 
     def start() -> None:
         try:
             from .server import make_server
             from .service import App
             app = App(OUTPUT / "app")
+            app.updater.install = install
             server = make_server(app, 0)  # free port chosen by Windows
             running.extend([server, app])
             threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -67,3 +74,6 @@ def run() -> None:
         server, app = running
         server.shutdown()
         app.close()
+    if update:
+        from .release import run_installer
+        run_installer(update[0])
