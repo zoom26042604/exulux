@@ -41,6 +41,8 @@
   .tree-which[hidden] { display: none; }
   .tree-which .chosen { color: var(--gold-bright); }
   .loot { margin-top: var(--gap-5); }
+  .jewel-in { margin-top: .25rem; }
+  .jewel-in .goal-mods { margin: .125rem 0; }
   .loot select { max-width: 100%; }
   @media (max-width: 48rem) { .goal-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); } .tree-which { top: 4rem; width: calc(100% - 2rem); } }
   @media (max-width: 30rem) { .goal-tabs button { padding: .375rem .5rem; } .goal-tabs b { font-size: var(--m); white-space: nowrap; } }

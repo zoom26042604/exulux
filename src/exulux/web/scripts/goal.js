@@ -85,6 +85,20 @@ const goal = {
     } catch (e) { if ($("goal-gear")) $("goal-gear").innerHTML = `<p class="down">${esc(e.message)}</p>`; }
   },
 
+  // The jewel the build puts in a socket of the tree, at the end of an act
+  jewel(id, act, card = false) {
+    const g = this.data.get(act);
+    if (!g) return `<p class="hint">Reading the jewel for this socket</p>`;
+    const i = g.stage.items.find(x => x.slot === `Jewel ${id}`);
+    if (!i) {
+      const from = app.over.drops?.jewels?.[0]?.[0];
+      return `<p class="hint">${from ? `Jewels drop from level ${from} areas. Take the socket now, and put a jewel in it when you find one.` : "The build puts no jewel here yet."}</p>`;
+    }
+    return `<div class="jewel-in"><p>Put in it: <b class="${i.rarity}">${esc(i.rarity === "UNIQUE" ? itemName(i) : `${i.base}, rare`)}</b></p>
+      ${i.mods.length ? `<ul class="goal-mods">${i.mods.map(m => `<li class="mod">${esc(this.range(m))}</li>`).join("")}</ul>` : ""}
+      <p class="hint">Two of these modifiers already make it good.${card ? "" : " The gain above counts this jewel."}${i.trade ? ` <a class="link" href="${esc(i.trade)}" target="_blank" rel="noopener">Search the trade site</a>` : ""}</p></div>`;
+  },
+
   // Loot filter of the whole build, saved in the game's folder
   loot: list => `<h3>Loot filter</h3><p class="wide">Exulux can save a filter named Exulux that makes the bases and runes of this page stand out, act by act, then keeps the filter you use now for everything else. In game: Options, Game, Item Filter, then choose Exulux.</p>
     <form data-form="loot" class="fields"><label>Then keep <select name="base">${options([...list.map(f => [f.id, f.name]), ["", "Nothing else: the game shows the rest as usual"]], list[0]?.id ?? "")}</select></label>

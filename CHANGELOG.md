@@ -5,7 +5,7 @@ Versions follow [SemVer](https://semver.org): something new raises the middle nu
 ## 1.4.0 (2026-12-20)
 
 - The numbers are counted against a boss of the campaign or maps, which scales with your level, instead of a pinnacle boss of level 82. Settings lets you choose normal monsters, bosses or pinnacle bosses, and every page with numbers says what they assume.
-- Jewel sockets are named after the notable next to them, with a link that opens the tree on them.
+- Jewel sockets are named after the notable next to them, with a link that opens the tree on them. A jewel socket in the passives of an act, and on the tree, says which jewel to put in it, with its modifiers and a trade search.
 - Each passive and ascendancy point of the campaign shows what it brings in damage and survival.
 - The Passives page explains weapon set points.
 - Skill gems in the build of each act are no higher than the uncut gems that can drop by then. The Gems page says how far they go, where that uncut gem drops, and what 20% quality adds to your main skill.

@@ -146,7 +146,7 @@ class App:
                 "characters": characters, "current": current,
                 "classes": sorted({c for c, _ in self.tree.ascendancies.values()}),
                 "conditions": char.CONDITIONS, "enemies": char.ENEMIES, "version": version("exulux"),
-                "drops": {k: v for k, v in self.campaign.drops.items() if k in ("supportSockets", "supportTier")},
+                "drops": {k: v for k, v in self.campaign.drops.items() if k in ("supportSockets", "supportTier", "jewels")},
                 "acts": [{k: a[k] for k in ("act", "levels", "focus")} for a in self.campaign.acts]}
 
     @_in_engine

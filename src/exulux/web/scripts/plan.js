@@ -73,7 +73,7 @@ const plan = {
   part() {
     if (!this.road) return `<h2>${this.act ? `Act ${this.act}` : "The complete build"}</h2><p class="loading">Spreading the build over the acts</p>`;
     const got = s => s.path.every(i => state.alloc.has(i)) ? "<p class=\"up\">You have it</p>" : "";
-    const list = steps => `<ol class="plan-steps">${steps.map((s, i) => this.step({ ...s, n: i + 1, now: true }, got(s))).join("")}</ol>`;
+    const list = steps => `<ol class="plan-steps">${steps.map((s, i) => this.step({ ...s, n: i + 1, now: true }, got(s) + (s.type === "Socket" ? goal.jewel(s.id, this.act) : ""))).join("")}</ol>`;
     const name = esc(this.road.name);
     if (!this.act) return `<h2>The complete build</h2><p>Every passive of ${name} is marked on the tree. Choose an act to see them in order.</p>`;
     const b = this.parts().at(-1).build, count = b.passives.reduce((n, s) => n + s.cost, 0);
@@ -86,6 +86,11 @@ const plan = {
     try { if (!act) await goal.load(); this.road = await read("road"); } catch (e) { return say(e.message, true); }
     if (asked !== app.me || !$("plan")) return;
     this.draw(); tree.home(true);
+    // the jewels to put in the sockets of this act come with the gear of the act
+    if (act && this.parts().at(-1)?.build.passives.some(s => s.type === "Socket") && !goal.data.has(act)) {
+      try { await goal.load(); } catch { return; }
+      if (asked === app.me && this.act === act && $("plan")) this.draw();
+    }
   },
 
   // Gives the steps to the tree, which numbers and colours them
