@@ -79,8 +79,8 @@ const goal = {
     try {
       const g = await this.load();
       if (g && $("goal-gear")) {
-        box.innerHTML = `${finder.head()}${this.tabs()}<div id="goal-gear">${this.gear(g)}</div>${finder.slot ? "" : `<section class="loot" id="loot"></section>`}`; finder.slots();
-        if (!finder.slot) fill("loot", "filters", list => this.loot(list));
+        box.innerHTML = `${finder.head()}${this.tabs()}<div id="goal-gear">${this.gear(g)}</div>${finder.slot ? "" : `<section class="loot" id="vendor"></section><section class="loot" id="loot"></section>`}`; finder.slots();
+        if (!finder.slot) { fill("vendor", "vendor-search", r => this.vendor(r)); fill("loot", "filters", list => this.loot(list)); }
       }
     } catch (e) { if ($("goal-gear")) $("goal-gear").innerHTML = `<p class="down">${esc(e.message)}</p>`; }
   },
@@ -98,6 +98,12 @@ const goal = {
       ${i.mods.length ? `<ul class="goal-mods">${i.mods.map(m => `<li class="mod">${esc(this.range(m))}</li>`).join("")}</ul>` : ""}
       <p class="hint">Two of these modifiers already make it good.${card ? "" : " The gain above counts this jewel."}${i.trade ? ` <a class="link" href="${esc(i.trade)}" target="_blank" rel="noopener">Search the trade site</a>` : ""}</p></div>`;
   },
+
+  // Text for the search box of vendors and the stash: lights up the items with a modifier the build wants
+  vendor: r => r.searches.length ? `<h3>Vendor search</h3><p class="wide">Paste it in the search box of a vendor or of your stash: the magic and rare items of the right kind with a modifier this build wants light up. The rest stays dark.</p>
+    ${r.searches.map(x => `<div class="vendor-search"><p><b>${esc(x.label)}</b></p><p class="row"><input readonly value="${esc(x.text)}" aria-label="Search text for ${esc(x.label.toLowerCase())}">${act("copy", "Copy", x.text)}</p>
+      ${x.missed.length ? `<p class="hint wide">Left out to fit in the box: ${esc(x.missed.join(", ").replaceAll("#", "N"))}.</p>` : ""}</div>`).join("")}
+    <p class="hint wide">It looks for the kind of modifier, not its value: check the roll on the item. In game, the box takes 250 characters.</p>` : "",
 
   // Loot filter of the whole build, saved in the game's folder
   loot: list => `<h3>Loot filter</h3><p class="wide">Exulux can save a filter named Exulux that makes the bases and runes of this page stand out, act by act, then keeps the filter you use now for everything else. In game: Options, Game, Item Filter, then choose Exulux.</p>
@@ -222,3 +228,8 @@ actions.loot = async (v, form) => {
   finally { document.body.removeAttribute("aria-busy"); }
 };
 
+
+actions.copy = async (text, button) => {
+  try { await navigator.clipboard.writeText(text); say("Copied. Paste it in the game with Ctrl+V."); }
+  catch { button.previousElementSibling?.select(); say("Select the text and copy it with Ctrl+C.", true); }
+};

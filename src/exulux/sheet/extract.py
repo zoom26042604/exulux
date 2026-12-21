@@ -18,7 +18,15 @@ from ..pob.tree import TreeIndex
 STATS = ["CombinedDPS", "TotalDPS", "PoisonDPS", "Life", "EnergyShield", "Mana", "Spirit", "SpiritUnreserved",
          "TotalEHP", "FireResist", "ColdResist", "LightningResist", "ChaosResist", "Armour", "Evasion",
          "FireResistMax", "ColdResistMax", "LightningResistMax", "ChaosResistMax",
-         "CritChance", "Speed", "Str", "Dex", "Int", "ReqStr", "ReqDex", "ReqInt"]
+         "CritChance", "Speed", "Str", "Dex", "Int", "ReqStr", "ReqDex", "ReqInt",
+         # the rest of the game's character panel
+         "LifeUnreserved", "LifeRegenRecovery", "ManaUnreserved", "ManaRegenRecovery", "EnergyShieldRecharge",
+         "EnergyShieldRechargeDelay", "Rage", "MaximumRage", "Ward", "PhysicalDamageReduction", "EvadeChance", "BlockChance",
+         "SpellBlockChance", "DeflectChance", "DeflectEffect", "StunThreshold", "AilmentThreshold", "StunAvoidChance",
+         "AverageDamage", "CritMultiplier", "HitChance", "AreaOfEffectRadiusMetres", "ManaCost", "ManaPerSecondCost",
+         "EnduranceChargesMax", "FrenzyChargesMax", "PowerChargesMax", "EffectiveMovementSpeedMod", "PresenceRadiusMetres",
+         "CharmLimit", "EffectiveLootRarityMod", "SelfFreezeDuration", "SelfShockDuration", "SelfIgniteDuration",
+         "SelfChillEffect", "SelfPoisonDuration", "SelfBleedDuration", "EHPSurvivalTime"]
 
 # Numbers of an item as its tooltip shows them. Needs TIERS_LUA and ROLLS_LUA before it
 ITEM_LUA = r'''
