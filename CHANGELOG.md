@@ -2,8 +2,9 @@
 
 Versions follow [SemVer](https://semver.org): something new raises the middle number, a fix or new game data raises the last one. They do not follow the versions of the game.
 
-## Unreleased
+## 1.7.0 (2026-12-21)
 
+- The Gear page gives search text for vendors and the stash: paste it in the game's search box and the magic and rare items with a modifier your build wants light up. Exulux picks, for each modifier, the shortest text no other modifier of the game contains, and gives one search for weapons and one for armour and jewellery, as the box takes 250 characters.
 - The character page lists everything of the game's character panel: attributes and what your gear needs, life and mana regeneration, Energy Shield recharge, Rage, every defence (damage reduction, evasion, deflection, block, stun and ailment thresholds), the main skill's damage per use, speed, critical hits, area and mana cost, charges, ailment durations on you, movement speed and rarity.
 
 ## 1.6.0 (2026-12-21)

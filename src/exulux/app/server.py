@@ -34,6 +34,7 @@ GET = {
     "road": lambda app, id: app.road(id),
     "release": lambda app, id: app.newer(),
     "filters": lambda app, id: lootfilter.bases() if lootfilter.folder().is_dir() else [],
+    "vendor-search": lambda app, id: app.vendor_search(id),
 }
 POST = {
     "create": lambda app, id, d: {"id": app.create(

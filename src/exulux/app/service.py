@@ -25,7 +25,7 @@ from ..sheet import extract, icons, trade
 from ..sheet.art import GameArt
 from ..sheet.assets import add_pictures, gem_cards, write_art, write_assets
 from . import character as char
-from . import game_log, lootfilter, release, screenshot, skill_panel
+from . import game_log, lootfilter, release, screenshot, skill_panel, vendor
 from .advisor import Advisor
 from .campaign import Campaign
 from .diskcache import DiskCache
@@ -339,6 +339,19 @@ class App:
         stages.append(self._looked_for(g, "after the campaign", low, None))
         path = lootfilter.write(g["name"], stages, base or None)
         return {"path": str(path), "count": sum(len(s["bases"]) + len(s["runes"]) for s in stages)}
+
+    def vendor_search(self, id: int) -> dict:
+        """Text to paste in the search box of a vendor or the stash: it lights up the items with a modifier the build wants."""
+        if not self._plan(self.store.state(id)):
+            raise ValueError("Choose a build to follow first, on the Builds page.")
+        items = [i for i in self.goal(id, 0)["stage"]["items"] if i.get("rarity") != "UNIQUE" and i.get("class") not in ("Flask", "Charm")]
+        return {"searches": vendor.searches(items, self._item_classes(), self._mod_lines())}
+
+    @_in_engine
+    def _item_classes(self) -> list[str]:
+        return json.loads(self.engine.run('''local json = require "dkjson"; local out, seen = {}, {}
+          for _, b in pairs(data.itemBases) do if b.type and not seen[b.type] then seen[b.type] = true; out[#out + 1] = b.type end end
+          return json.encode(out)'''))
 
     def _quality_gain(self) -> dict | None:
         """What 20% quality on the main skill brings, measured by PoB on the build just loaded."""
