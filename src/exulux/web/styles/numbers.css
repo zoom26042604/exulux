@@ -16,6 +16,11 @@
   .figures .resists dt { color: inherit; }
   .figures .resists dd { color: var(--text); }
   .figures .resists dd small { display: inline; margin-left: .25rem; }
+  /* The rest of the panel, by group, as the game lists it */
+  .all-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: var(--gap-3) var(--gap-4); grid-column: 1 / -1; }
+  .all-stats h3 { font-size: var(--s); color: var(--text-soft); text-transform: uppercase; letter-spacing: .06em; margin-bottom: var(--gap-1); }
+  .all-stats dl { font-size: var(--s); }
+  .all-stats dd small { display: inline; margin-left: .25rem; }
   .limits summary { cursor: pointer; padding: .375rem 0; color: var(--text-soft); font-size: var(--s); }
   .limits ul { display: grid; gap: var(--gap-1); padding: var(--gap-1) 0 0 1rem; list-style: disc; color: var(--text-soft); font-size: var(--s); overflow-wrap: anywhere; }
   @media (max-width: 45rem) { .stage-head { grid-template-columns: minmax(0, 1fr); gap: var(--gap-2); } .stage-file { justify-items: start; text-align: left; } }

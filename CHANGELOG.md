@@ -2,6 +2,10 @@
 
 Versions follow [SemVer](https://semver.org): something new raises the middle number, a fix or new game data raises the last one. They do not follow the versions of the game.
 
+## Unreleased
+
+- The character page lists everything of the game's character panel: attributes and what your gear needs, life and mana regeneration, Energy Shield recharge, Rage, every defence (damage reduction, evasion, deflection, block, stun and ailment thresholds), the main skill's damage per use, speed, critical hits, area and mana cost, charges, ailment durations on you, movement speed and rarity.
+
 ## 1.6.0 (2026-12-21)
 
 - The passives of each act are chosen with the gems and gear of that act, not those of the finished build: what helps most at level 15 comes first at level 15.
