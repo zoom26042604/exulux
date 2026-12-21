@@ -100,7 +100,7 @@ const goal = {
   },
 
   // Text for the search box of vendors and the stash: lights up the items with a modifier the build wants
-  vendor: r => r.searches.length ? `<h3>Vendor search</h3><p class="wide">Paste it in the search box of a vendor or of your stash: the magic and rare items of the right kind with a modifier this build wants light up. The rest stays dark.</p>
+  vendor: (r, h = "h3") => r.searches.length ? `<${h}>Vendor search</${h}><p class="wide">Paste it in the search box of a vendor or of your stash: the magic and rare items of the right kind with a modifier this build wants${r.act ? ` by the end of act ${r.act}` : ""} light up. The rest stays dark.</p>
     ${r.searches.map(x => `<div class="vendor-search"><p><b>${esc(x.label)}</b></p><p class="row"><input readonly value="${esc(x.text)}" aria-label="Search text for ${esc(x.label.toLowerCase())}">${act("copy", "Copy", x.text)}</p>
       ${x.missed.length ? `<p class="hint wide">Left out to fit in the box: ${esc(x.missed.join(", ").replaceAll("#", "N"))}.</p>` : ""}</div>`).join("")}
     <p class="hint wide">It looks for the kind of modifier, not its value: check the roll on the item. In game, the box takes 250 characters.</p>` : "",

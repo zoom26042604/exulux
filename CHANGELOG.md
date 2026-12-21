@@ -2,6 +2,10 @@
 
 Versions follow [SemVer](https://semver.org): something new raises the middle number, a fix or new game data raises the last one. They do not follow the versions of the game.
 
+## 1.7.1 (2026-12-21)
+
+- The vendor search is also on the Now page, and follows the act the character is in: at level 10 it looks for what helps in act 1, not for what the finished build wants.
+
 ## 1.7.0 (2026-12-21)
 
 - The Gear page gives search text for vendors and the stash: paste it in the game's search box and the magic and rare items with a modifier your build wants light up. Exulux picks, for each modifier, the shortest text no other modifier of the game contains, and gives one search for weapons and one for armour and jewellery, as the box takes 250 characters.

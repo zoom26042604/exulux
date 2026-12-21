@@ -79,7 +79,7 @@ views.now = {
     const t = app.me.target;
     const follow = `<section id="live" class="live"></section>`, on = app.live?.on;
     return `${on ? follow : ""}<div class="now"><section>${t ? `<p class="aim">Aiming for <b>${esc(t.name)}</b>, a level ${t.level} build.<span id="progress"></span> ${act("road-now", "See it act by act", undefined, "link")}</p>` : ""}<div id="next"><h2>Next passives</h2><p class="loading">Calculating every path</p></div></section>
-      <div><section id="gems"></section><section id="weak"><h2>Gear to replace first</h2><p class="loading">Calculating every slot</p></section></div></div>${on ? "" : follow}`;
+      <div><section id="gems"></section><section id="weak"><h2>Gear to replace first</h2><p class="loading">Calculating every slot</p></section>${t ? `<section id="vendor"></section>` : ""}</div></div>${on ? "" : follow}`;
   },
   async show() {
     $("live").innerHTML = live.html();
@@ -92,6 +92,7 @@ views.now = {
     state.planned = new Set(a.route.flatMap(s => s.path.map(n => n.id)));
     await fill("weak", "gear", list => `<h2>Gear to replace first</h2>${list.length ? `<ul class="gear-list">${list.slice(0, 3).map(gearRow).join("")}</ul>` : noGear}
       <p><a class="button" href="#gear">${list.length ? "See every slot" : "Add an item"}</a></p>`);
+    if ($("vendor")) await fill("vendor", "vendor-search", r => goal.vendor(r, "h2"));
   },
 };
 
