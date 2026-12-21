@@ -15,12 +15,14 @@ from ..pob.tree import TreeIndex
 from .campaign import Campaign
 
 FOCUS = {"damage": .8, "balanced": .5, "survival": .2}  # share of damage in a piece of advice
-# Options of PoB, and conditions of our own (see pob/engine.py), which do not start with "condition"
+# Options of PoB ("condition...", "use..."), Rage at its maximum, and conditions of our own (see pob/engine.py)
 CONDITIONS = {"conditionEnemyPinned": "Enemies are pinned", "conditionEnemyShocked": "Enemies are shocked",
               "conditionEnemyFrozen": "Enemies are frozen", "conditionEnemyHeavyStunned": "Enemies are heavy stunned",
               "conditionEnemyBleeding": "Enemies are bleeding", "conditionEnemyArmourBroken": "Enemy armour is broken",
               "conditionEnemyPoisoned": "Enemies are poisoned", "conditionEnemyChilled": "Enemies are chilled",
               "conditionEnemyIgnited": "Enemies are ignited", "conditionEnemyBlinded": "Enemies are blinded",
+              "conditionShapeshifted": "You are shapeshifted", "conditionShapeshiftToAnimal": "You shapeshifted into an animal recently",
+              "conditionEmpowered": "Your skills are Empowered", "usePowerCharges": "You use Power Charges", "RageFull": "Your Rage is at maximum",
               "PlantsOvergrown": "Plants are Overgrown (Thunderstorm)"}
 # Who PoB measures damage and survival against (its "Is the enemy a Boss?" option). A standard boss scales with the
 # character's level; a pinnacle boss is at least level 82, with +50% to its elemental resistances.
