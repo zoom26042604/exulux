@@ -546,3 +546,27 @@ def test_full_rage_adds_its_damage(app):
     dry = app.character(id)["stage"]["stats"]["CombinedDPS"]
     app.update(id, {"conditions": ["RageFull"]})
     assert app.character(id)["stage"]["stats"]["CombinedDPS"] > dry * 1.1
+
+
+def test_a_skill_with_other_supports_in_early_acts_stays_the_main_skill(tmp_path):
+    """The same gem in two entries, one per part of the campaign, keeps its place: the main skill gets the extra socket."""
+    league = active_league()
+    log = tmp_path / "Client.txt"
+    log.write_text("", encoding="utf-8")
+    app = App(tmp_path / "assets", Store(tmp_path / "c.db"), league, log)
+    try:
+        plan = app.create("Plan", "Ranger", plan=True)
+        app.update(plan, {"level": 65})
+        app.skills(plan, [
+            {"name": "Ice Shot", "level": None, "supports": ["Elemental Armament II", "Freeze", "Cold Attunement", "Concentrated Area"]},
+            {"name": "Snipe", "level": None, "supports": ["Concentrated Area", "Cold Attunement", "Window of Opportunity II"]}])
+        state = app.store.state(plan)
+        first, second = state["build"]["skills"]
+        early = second | {"level_interval": [1, 53]}
+        late = second | {"level_interval": [54, 100]}
+        state["build"]["skills"] = [first, early, late]
+        app.store.save(plan, state, "Stages")
+        acts = [s["name"] for s in app.goal(plan, 4)["skills"]]
+        assert acts[0] == "Ice Shot" and len(app.goal(plan, 4)["skills"][0]["supports"]) == 4
+    finally:
+        app.close()

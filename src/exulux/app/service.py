@@ -471,7 +471,9 @@ class App:
         reach, before = self.campaign.reach(act), self.campaign.reach(act - 1)
         top = min(reach + 1, plan["level"])
         used = [s for s in plan["build"]["skills"] if self._used_from(s) <= max(reach, 1) and top <= s.get("level_interval", [1, 100])[1]]
-        used.sort(key=lambda s: s.get("level_interval", [1, 100])[1] >= plan["level"])
+        # A gem kept to the end, with other supports in earlier acts, is not a skill that only helps for a time
+        lasting = {s["id"] for s in plan["build"]["skills"] if s.get("level_interval", [1, 100])[1] >= plan["level"]}
+        used.sort(key=lambda s: s["id"] in lasting)
         # Persistent skills share the Spirit of the rewards, plus what the gear of the complete build must add for all of them
         cost = lambda s: self.gem_bank.get(("skill", self._gem(s["id"])), {}).get("spirit") or 0
         last = self.campaign.acts[-1]["act"]
