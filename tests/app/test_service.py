@@ -524,3 +524,49 @@ def test_the_enemy_changes_the_numbers(app):
     assert app.character(id)["enemy"] == "Pinnacle"
     assert app.character(id)["stage"]["stats"]["CombinedDPS"] < boss
 
+
+
+def test_every_combat_condition_is_an_option_of_pob():
+    """Conditions of PoB are ticked by name: a name PoB does not know would change nothing, silently."""
+    from exulux.app.character import CONDITIONS
+    from exulux.paths import POB_SRC
+    options = (POB_SRC / "Modules" / "ConfigOptions.lua").read_text(encoding="utf-8")
+    for name in CONDITIONS:
+        if name.startswith(("condition", "use")):
+            assert f'var = "{name}"' in options, name
+
+
+def test_full_rage_adds_its_damage(app):
+    """PoB counts no Rage unless told: a build that keeps its Rage up says so."""
+    id = app.create("Rage", "Warrior")
+    app.update(id, {"level": 40})
+    app.skills(id, [{"name": "Boneshatter", "supports": []}])
+    app.equip(id, "Weapon 1", "Rarity: NORMAL\nFelled Greatclub")
+    app.equip(id, "Amulet", "Rarity: RARE\nRage Charm\nGold Amulet\nGain 5 Rage on Melee Hit")
+    dry = app.character(id)["stage"]["stats"]["CombinedDPS"]
+    app.update(id, {"conditions": ["RageFull"]})
+    assert app.character(id)["stage"]["stats"]["CombinedDPS"] > dry * 1.1
+
+
+def test_a_skill_with_other_supports_in_early_acts_stays_the_main_skill(tmp_path):
+    """The same gem in two entries, one per part of the campaign, keeps its place: the main skill gets the extra socket."""
+    league = active_league()
+    log = tmp_path / "Client.txt"
+    log.write_text("", encoding="utf-8")
+    app = App(tmp_path / "assets", Store(tmp_path / "c.db"), league, log)
+    try:
+        plan = app.create("Plan", "Ranger", plan=True)
+        app.update(plan, {"level": 65})
+        app.skills(plan, [
+            {"name": "Ice Shot", "level": None, "supports": ["Elemental Armament II", "Freeze", "Cold Attunement", "Concentrated Area"]},
+            {"name": "Snipe", "level": None, "supports": ["Concentrated Area", "Cold Attunement", "Window of Opportunity II"]}])
+        state = app.store.state(plan)
+        first, second = state["build"]["skills"]
+        early = second | {"level_interval": [1, 53]}
+        late = second | {"level_interval": [54, 100]}
+        state["build"]["skills"] = [first, early, late]
+        app.store.save(plan, state, "Stages")
+        acts = [s["name"] for s in app.goal(plan, 4)["skills"]]
+        assert acts[0] == "Ice Shot" and len(app.goal(plan, 4)["skills"][0]["supports"]) == 4
+    finally:
+        app.close()

@@ -206,7 +206,9 @@ return function(penalty, rewards, conditions, enemy, gemCap)
   input.customMods = rewards
   local own = {}
   for name in conditions:gmatch("%S+") do
-    if name:find("^condition") then input[name] = true else own[#own + 1] = name end
+    if name:find("^condition") or name:find("^use") then input[name] = true
+    elseif name == "RageFull" then input.multiplierRage = 1000 -- PoB keeps it to the maximum
+    else own[#own + 1] = name end
   end
   build.configTab:BuildModList()
   for _, name in ipairs(own) do build.configTab.modList:NewMod("Condition:" .. name, "FLAG", true, "Config") end

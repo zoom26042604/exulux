@@ -2,6 +2,11 @@
 
 Versions follow [SemVer](https://semver.org): something new raises the middle number, a fix or new game data raises the last one. They do not follow the versions of the game.
 
+## 1.6.0 (2026-12-21)
+
+- The passives of each act are chosen with the gems and gear of that act, not those of the finished build: what helps most at level 15 comes first at level 15.
+- More combat conditions in a build's settings: enemies poisoned, chilled, ignited or blinded; you are shapeshifted, Empowered, at maximum Rage, or use Power Charges. Path of Building counts no Rage unless told, so a build that keeps its Rage up (Druid, Warrior) now shows the damage it deals in combat.
+
 ## 1.5.0 (2026-12-21)
 
 - Items copied in game have the values of the game. The game writes no quality line when quality is 0, and Path of Building then gave them 20% quality: about a fifth too much armour, evasion, energy shield and weapon damage.
