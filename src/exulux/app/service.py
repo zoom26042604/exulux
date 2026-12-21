@@ -414,10 +414,14 @@ class App:
     def _at_act(self, plan: dict, act: int) -> dict:
         """A planned build, cut down to what a character has at the end of an act."""
         acts, needs = self.campaign.acts, self._remember(plan, "road", lambda: self._needs(plan))
-        past = [(a, n) for a, n in zip(acts, needs) if a["act"] <= act]
-        level = min(past[-1][0]["levels"][1], plan["level"])
-        taken = {self.sid[i] for _, n in past for p in n["passives"] + n["ascendancy"] for i in p["path"]}
-        state = copy.deepcopy(plan) | {"level": level, "penalty": max(past[-1][0].get("penalty", 0), plan["penalty"])}
+        taken = {self.sid[i] for a, n in zip(acts, needs) if a["act"] <= act for p in n["passives"] + n["ascendancy"] for i in p["path"]}
+        return self._cut(plan, act, taken)
+
+    def _cut(self, plan: dict, act: int, taken: set[str]) -> dict:
+        """A planned build at the end of an act, with these passives: level, rewards, skills and gear of then."""
+        past = [a for a in self.campaign.acts if a["act"] <= act] or self.campaign.acts[:1]
+        level = min(past[-1]["levels"][1], plan["level"])
+        state = copy.deepcopy(plan) | {"level": level, "penalty": max(past[-1].get("penalty", 0), plan["penalty"])}
         state["quests"] = {r: v for r, v in plan["quests"].items() if self.campaign.by_id.get(r, {}).get("act", 0) <= act}
         build = state["build"]
         build["passives"] = [p for p in build["passives"] if p["id"] in taken]
@@ -487,31 +491,31 @@ class App:
         """Passives, gems and items of a build, spread over the acts that allow them."""
         ids = [self.tree.by_string_id[p["id"]] for p in plan["build"]["passives"]
                if p["id"] in self.tree.by_string_id and not p["id"].startswith("Ascendancy")]
-        bare = copy.deepcopy(plan)
-        bare["build"]["passives"] = []
-        stage = extract.loaded(self.engine, char.to_build(plan, self.campaign), self._load(plan))
-        add_pictures(stage, self.icons, self.pictures)
-        self._load(bare)
-        last = self.campaign.acts[-1]["act"]
         points = {a["act"]: a["levels"][1] - 1 + sum(r.get("points", 0) for r in self.campaign.rewards if r["act"] <= a["act"])
                   for a in self.campaign.acts}
-        steps = self.advisor.route(set(ids), min(len(ids), points[last]), char.FOCUS[plan["focus"]])
         trials = {self.tree.by_string_id[p["id"]] for p in plan["build"]["passives"]
                   if p["id"] in self.tree.by_string_id and p["id"].startswith("Ascendancy")}
-        climb = self.advisor.route(trials, len(trials), char.FOCUS[plan["focus"]]) if trials else []
+        stage = extract.loaded(self.engine, char.to_build(plan, self.campaign), self._load(plan))
+        add_pictures(stage, self.icons, self.pictures)
         shown = lambda step: {k: step.get(k) for k in ("id", "name", "type", "stats", "dps", "ehp")} | {
             "icon": self.icons.get(step.get("icon")), "cost": len(step["path"]), "path": [n["id"] for n in step["path"]]}
+        # Each act takes the passives of the build that help most with the gems and gear of that act
         out, spent, low, climbed, trial, had = [], 0, 0, 0, 0, {}
+        left, high, taken = set(ids), set(trials), set()
         for a in self.campaign.acts:
-            top, passives = a["levels"][1], []
-            while steps and spent + len(steps[0]["path"]) <= points[a["act"]]:
-                step = steps.pop(0)
+            top, passives, ascendancy = a["levels"][1], [], []
+            trial += a.get("trial", 0)
+            self._load(self._cut(plan, a["act"], taken))
+            for step in self.advisor.route(left, min(len(left), points[a["act"]] - spent), char.FOCUS[plan["focus"]], strict=True) if left else []:
                 spent += len(step["path"])
                 passives.append(shown(step))
-            ascendancy, trial = [], trial + a.get("trial", 0)
-            while climb and climbed + len(climb[0]["path"]) <= trial:
-                climbed += len(climb[0]["path"])
-                ascendancy.append(shown(climb.pop(0)))
+                taken |= {self.sid[n["id"]] for n in step["path"]}
+                left -= {n["id"] for n in step["path"]}
+            for step in self.advisor.route(high, trial - climbed, char.FOCUS[plan["focus"]], strict=True) if high and trial > climbed else []:
+                climbed += len(step["path"])
+                ascendancy.append(shown(step))
+                taken |= {self.sid[n["id"]] for n in step["path"]}
+                high -= {n["id"] for n in step["path"]}
             gems, now = [], {}
             for entry in self._skills_at(plan, a["act"]):
                 name, supports = self._gem(entry["id"]), [self._gem(x) for x in entry["support_skills"]]
