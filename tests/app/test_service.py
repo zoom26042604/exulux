@@ -524,3 +524,13 @@ def test_the_enemy_changes_the_numbers(app):
     assert app.character(id)["enemy"] == "Pinnacle"
     assert app.character(id)["stage"]["stats"]["CombinedDPS"] < boss
 
+
+
+def test_every_combat_condition_is_an_option_of_pob():
+    """Conditions of PoB are ticked by name: a name PoB does not know would change nothing, silently."""
+    from exulux.app.character import CONDITIONS
+    from exulux.paths import POB_SRC
+    options = (POB_SRC / "Modules" / "ConfigOptions.lua").read_text(encoding="utf-8")
+    for name in CONDITIONS:
+        if name.startswith("condition"):
+            assert f'var = "{name}"' in options, name

@@ -2,6 +2,10 @@
 
 Versions follow [SemVer](https://semver.org): something new raises the middle number, a fix or new game data raises the last one. They do not follow the versions of the game.
 
+## Unreleased
+
+- Four more combat conditions in a build's settings: enemies poisoned, chilled, ignited or blinded. Builds that poison or blind their targets show the damage they deal in combat.
+
 ## 1.5.0 (2026-12-21)
 
 - Items copied in game have the values of the game. The game writes no quality line when quality is 0, and Path of Building then gave them 20% quality: about a fifth too much armour, evasion, energy shield and weapon damage.

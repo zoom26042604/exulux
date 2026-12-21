@@ -19,6 +19,8 @@ FOCUS = {"damage": .8, "balanced": .5, "survival": .2}  # share of damage in a p
 CONDITIONS = {"conditionEnemyPinned": "Enemies are pinned", "conditionEnemyShocked": "Enemies are shocked",
               "conditionEnemyFrozen": "Enemies are frozen", "conditionEnemyHeavyStunned": "Enemies are heavy stunned",
               "conditionEnemyBleeding": "Enemies are bleeding", "conditionEnemyArmourBroken": "Enemy armour is broken",
+              "conditionEnemyPoisoned": "Enemies are poisoned", "conditionEnemyChilled": "Enemies are chilled",
+              "conditionEnemyIgnited": "Enemies are ignited", "conditionEnemyBlinded": "Enemies are blinded",
               "PlantsOvergrown": "Plants are Overgrown (Thunderstorm)"}
 # Who PoB measures damage and survival against (its "Is the enemy a Boss?" option). A standard boss scales with the
 # character's level; a pinnacle boss is at least level 82, with +50% to its elemental resistances.
