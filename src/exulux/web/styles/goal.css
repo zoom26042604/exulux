@@ -26,6 +26,13 @@
   .defences { display: flex; flex-wrap: wrap; gap: 0 1rem; color: var(--text-soft); margin-top: .125rem; }
   .defences b { color: var(--text); font-weight: 400; }
   .defences small { font-size: inherit; color: var(--text-soft); }
+  .weapon-lines { display: grid; color: var(--text-soft); }
+  .weapon-lines b { font-weight: 400; color: var(--text); }
+  .weapon-lines b.MAGIC { color: var(--magic); }
+  .rolls .quality { display: grid; gap: .25rem; margin-bottom: var(--gap-2); }
+  .rolls .quality input { width: 5rem; }
+  .rolls .quality small { color: var(--text-soft); }
+  .weapon-lines .fire { color: var(--fire); } .weapon-lines .cold { color: var(--cold); } .weapon-lines .lightning { color: var(--lightning); } .weapon-lines .chaos { color: var(--chaos); }
   .goal-gear .runes { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .5rem; }
   .goal-gear .runes img { width: 1.5rem; height: 1.5rem; object-fit: contain; }
   .goal-gear .worn { color: var(--text-soft); }
@@ -41,6 +48,14 @@
   .tree-which[hidden] { display: none; }
   .tree-which .chosen { color: var(--gold-bright); }
   .loot { margin-top: var(--gap-5); }
+  .play { margin-top: var(--gap-4); max-width: 52rem; }
+  .play h4 { margin: var(--gap-3) 0 var(--gap-1); color: var(--gold); font-weight: 400; }
+  .play ol { display: grid; gap: .5rem; list-style: none; }
+  .play li { display: grid; grid-template-columns: 2.25rem 1fr; gap: .75rem; align-items: center; --gem: 2.25rem; }
+  .play li p { margin: 0; }
+  .play li b { margin-right: .5em; }
+  .play-form { margin-top: var(--gap-4); max-width: 52rem; }
+  .play-form textarea { width: 100%; resize: vertical; }
   .jewel-in { margin-top: .25rem; }
   .jewel-in .goal-mods { margin: .125rem 0; }
   .loot select { max-width: 100%; }

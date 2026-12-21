@@ -3,12 +3,14 @@ from __future__ import annotations
 
 import json
 
+from ..builds.importer import game_text
 from ..builds.rolls import ROLLS_LUA
 from ..builds.runes import RUNES_LUA
 from ..builds.tiers import TIERS_LUA
 from ..paths import POB_SRC
 from ..pob import PobEngine
 from ..pob.engine import _cwd
+from ..sheet.extract import ITEM_LUA
 
 # Needs ROLLS_LUA before it
 GAIN_LUA = r'''
@@ -37,7 +39,7 @@ local function uniqueText(item)
 end
 '''
 
-_LUA = TIERS_LUA + ROLLS_LUA + RUNES_LUA + GAIN_LUA + r'''
+_LUA = TIERS_LUA + ROLLS_LUA + RUNES_LUA + ITEM_LUA + GAIN_LUA + r'''
 local A = {}
 
 -- Shortest paths from the passives already taken, staying inside `allowed`
@@ -189,8 +191,9 @@ local function reachable(item)
 end
 
 -- The same item with other values on its lines: { [line] = { numbers } }
-local function reroll(item, values)
+local function reroll(item, values, quality)
   local copy = new("Item"):Item(item:BuildRaw())
+  if quality then copy.quality = quality end
   for i, l in ipairs(copy.explicitModLines) do
     local shown = poe2_shown(l)
     l.line, l.range = values[i] and poe2_set_rolls(shown, values[i]) or shown, nil
@@ -427,7 +430,8 @@ function A.compare(text, weight)
     slots[#slots + 1] = entry
   end
   return json.encode({ item = { name = item.title or item.name, base = item.baseName, rarity = item.rarity,
-    level = item.requirements and item.requirements.level, implicits = fixed, mods = mods, sockets = poe2_sockets(item) }, slots = slots })
+    level = item.requirements and item.requirements.level, implicits = fixed, mods = mods, sockets = poe2_sockets(item),
+    defences = poe2_defences(item), weapon = poe2_weapon(item) }, slots = slots })
 end
 
 -- Build open in PoB -> shape of a .build file, with the full text of the items
@@ -480,11 +484,12 @@ function A.tree()
 end
 
 -- Changes the values of the worn item. A unique stays within its ranges. Returns its new text, or an error
-function A.reroll(slotName, values)
+function A.reroll(slotName, values, quality)
   values = json.decode(values)
   local slot = build.itemsTab.slots[slotName]
   local item = slot and build.itemsTab.items[slot.selItemId]
   if not item then return json.encode({ error = "This slot is empty." }) end
+  if quality and not (item.base and item.base.quality) then return json.encode({ error = "This item has no quality." }) end
   local wanted = {}
   for i, r in ipairs(poe2_rolls(item)) do
     local v = values[i] or {}
@@ -497,7 +502,7 @@ function A.reroll(slotName, values)
     end
     wanted[i] = v
   end
-  return json.encode({ raw = reroll(item, wanted) })
+  return json.encode({ raw = reroll(item, wanted, quality) })
 end
 
 local function worn(slotName)
@@ -606,12 +611,12 @@ class Advisor:
         return found and found["raw"]
 
     def compare(self, text: str, weight: float) -> dict | None:
-        return self._call("compare", text.replace("\r\n", "\n"), weight)
+        return self._call("compare", game_text(text), weight)
 
-    def reroll(self, slot: str, values: dict[int, list[float]]) -> dict:
-        """Changes the values of the worn item: {"raw": text} or {"error": reason}."""
+    def reroll(self, slot: str, values: dict[int, list[float]], quality: int | None = None) -> dict:
+        """Changes the values (and the quality) of the worn item: {"raw": text} or {"error": reason}."""
         top = max(values, default=0)
-        return self._call("reroll", slot, json.dumps([values.get(i, []) for i in range(1, top + 1)]))
+        return self._call("reroll", slot, json.dumps([values.get(i, []) for i in range(1, top + 1)]), quality)
 
     def runes(self, slot: str, index: int, weight: float) -> list[dict] | None:
         """Runes that fit a socket (numbered from 1), most useful first. The gain is counted from an empty socket."""

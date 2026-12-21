@@ -35,6 +35,8 @@ from .workshop import Workshop
 ROUTE_POINTS = 12, 40  # shortest and longest suggested route
 ROUTE_AHEAD = 10  # points shown after the ones to spend now
 MEMORY = 40  # results kept in memory
+QUALITY = 30  # 20% with currency; corruption and some uniques go further
+PLAY = ("packs", "rares", "bosses", "danger")  # kinds of fight of "How to play", in the order shown
 SCENE_TAIL = 400_000  # bytes read again at the end of the log to find the current zone
 
 
@@ -122,7 +124,8 @@ class App:
 
     # --- loading into PoB ------------------------------------------------
     def _key(self, state: dict) -> str:
-        return hashlib.md5(json.dumps(state, sort_keys=True).encode()).hexdigest()
+        """What PoB computes from: how to play is only text, and changing it computes nothing again."""
+        return hashlib.md5(json.dumps({k: v for k, v in state.items() if k != "play"}, sort_keys=True).encode()).hexdigest()
 
     def _load(self, state: dict) -> list[str]:
         key = self._key(state)
@@ -402,7 +405,8 @@ class App:
                                for s, n in zip(state["build"]["skills"], self._skill_names(state))],
                     "limits": limits, "keys": self.campaign.allows("skillBar", 1) if self.campaign.drops.get("skillBar") else None,
                     "gems": gem_cards(self.engine, names, self.icons, self.pictures)}
-        return self._remember(plan, f"goal {act}", compute)
+        return self._remember(plan, f"goal {act}", compute) | {
+            "play": {k: plan.get("play", {}).get(k, "") for k in PLAY}, "named": [s["name"] for s in self._skill_names(plan)]}
 
     def _slots(self, state: dict) -> list[dict]:
         return [{"slot": s, "entry": e} for e in state["build"]["inventory_slots"] if (s := slot_of(e, self.tree)) and self._is_slot(s)]
@@ -795,6 +799,17 @@ class App:
         self.store.delete(id)
 
     @_in_engine
+    def play(self, id: int, play: dict) -> None:
+        """How to use the skills of a planned build: one text for each kind of fight, a step on each line."""
+        state = self.store.state(id)
+        if not state.get("plan"):
+            raise ValueError("Only a planned build says how to play. Change the one your character follows.")
+        if not isinstance(play, dict) or set(play) - set(PLAY) or \
+                any(not isinstance(v, str) or len(v) > 4000 for v in play.values()):
+            raise ValueError("Write at most 4000 letters for each kind of fight.")
+        state["play"] = {k: play.get(k, "").strip() for k in PLAY if play.get(k, "").strip()}
+        self.store.save(id, state, "How to play")
+
     def update(self, id: int, values: dict) -> None:
         """Simple settings: name, level, penalty, priority, combat situation, target build."""
         def edit(state):
@@ -886,13 +901,15 @@ class App:
             char.equip(state, slot, raw)
 
     @_in_engine
-    def reroll(self, id: int, slot: str, values: dict) -> None:
-        """Changes the values of the modifiers of a worn item, not the modifiers themselves."""
+    def reroll(self, id: int, slot: str, values: dict, quality: int | None = None) -> None:
+        """Changes the values of the modifiers of a worn item, not the modifiers themselves, and its quality."""
         numbers = {int(i): v for i, v in values.items()}
         if not self._is_slot(slot) or not all(isinstance(v, list) and all(type(n) in (int, float) for n in v) for v in numbers.values()):
             raise ValueError("These values cannot be read.")
+        if quality is not None and (type(quality) is not int or not 0 <= quality <= QUALITY):
+            raise ValueError(f"Quality goes from 0 to {QUALITY}%.")
         self._load(self.store.state(id))
-        found = self.advisor.reroll(slot, numbers)
+        found = self.advisor.reroll(slot, numbers, quality)
         if "error" in found:
             raise ValueError(found["error"])
         self._change(id, f"Changed values on {slot}", lambda s: self._equip(s, slot, found["raw"]))

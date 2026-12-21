@@ -27,7 +27,20 @@
     background: var(--left) left / auto 100% no-repeat, var(--right) right / auto 100% no-repeat, var(--middle) center / auto 100% repeat-x; }
   .card-title span { font-size: 1.0625rem; }
   .card-body { display: grid; gap: var(--gap-2); padding: var(--gap-2) var(--gap-3) var(--gap-3); }
-  .card-body .req { text-align: center; color: var(--text-soft); font-size: var(--s); }
+  .card-body .req { text-align: center; color: var(--text-soft); }
+  .card-body .req b, .numbers b { color: var(--text); font-weight: 400; }
+  /* The game's tooltip: everything centred, labels grey, values white, values changed by modifiers blue */
+  .numbers { display: grid; justify-items: center; text-align: center; color: var(--text-soft); line-height: 1.45; }
+  .numbers .defences { display: grid; justify-items: center; margin: 0; }
+  .numbers .class { color: var(--text-soft); }
+  .numbers .soft { font-size: var(--s); }
+  .numbers .MAGIC { color: var(--magic); } .numbers .fire { color: var(--fire); } .numbers .cold { color: var(--cold); }
+  .numbers .lightning { color: var(--lightning); } .numbers .chaos { color: var(--chaos); }
+  .alt-mods { display: grid; gap: .625rem; text-align: center; }
+  .alt-mods .mod-head { color: var(--text-soft); font-size: var(--s); }
+  .alt-mods .mod-line { color: var(--magic); }
+  .alt-mods .mod-line small { font-size: inherit; color: var(--text-soft); }
+  .alt-mods > li > small { display: block; color: var(--text-soft); font-size: var(--s); }
   .card-body .plain { text-align: center; color: var(--magic); line-height: 1.45; }
   .unique-mods small { display: block; line-height: 1.25; }
   .unique-mods li + li { margin-top: .25rem; }

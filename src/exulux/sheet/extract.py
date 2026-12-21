@@ -20,28 +20,11 @@ STATS = ["CombinedDPS", "TotalDPS", "PoisonDPS", "Life", "EnergyShield", "Mana",
          "FireResistMax", "ColdResistMax", "LightningResistMax", "ChaosResistMax",
          "CritChance", "Speed", "Str", "Dex", "Int", "ReqStr", "ReqDex", "ReqInt"]
 
-_STAGE_LUA = TIERS_LUA + ROLLS_LUA + RUNES_LUA + r'''
-local json = require "dkjson"
-local function arr(t) return setmetatable(t, { __jsontype = "array" }) end
-local out = { items = arr{}, skills = arr{}, nodes = arr{} }
-
-local function lines(list)
-  local r = arr{}
-  for _, l in ipairs(list or {}) do r[#r + 1] = poe2_shown(l) end
-  return r
-end
-local function withTiers(item)
-  local r, tiers, rolls = arr{}, poe2_tiers(item, item.explicitModLines or {}), poe2_rolls(item)
-  for i, l in ipairs(item.explicitModLines or {}) do
-    local t = tiers[i] or {}
-    r[i] = rolls[i]
-    r[i].affixes, r[i].above = t.mods and arr(t.mods), t.above
-  end
-  return r
-end
+# Numbers of an item as its tooltip shows them. Needs TIERS_LUA and ROLLS_LUA before it
+ITEM_LUA = r'''
 -- Armour, Evasion and Energy Shield of the item, as shown in game. The base value is fixed; the total also counts the
 -- quality and the modifiers, so it is given again with every modifier at the bottom and at the top of its range.
-local function defences(item)
+function poe2_defences(item)
   local d, out = item.armourData or {}, {}
   local rolls, tiers = poe2_rolls(item), poe2_tiers(item, item.explicitModLines or {})
   local function at(side)
@@ -70,6 +53,41 @@ local function defences(item)
   end
   return next(out) and out or nil
 end
+-- Damage, critical hit chance and attack speed of a weapon, as its tooltip shows them. `up`: changed by its modifiers
+function poe2_weapon(item)
+  local w, b = item.weaponData and item.weaponData[1], item.base and item.base.weapon
+  if not w or not b then return nil end
+  local out = { crit = w.CritChance, critUp = w.CritChance ~= b.CritChanceBase, aps = w.AttackRate,
+                apsUp = w.AttackRate ~= b.AttackRateBase, dps = w.TotalDPS, damage = setmetatable({}, { __jsontype = "array" }) }
+  for _, kind in ipairs({ "Physical", "Fire", "Cold", "Lightning", "Chaos" }) do
+    if (w[kind .. "Max"] or 0) > 0 then
+      out.damage[#out.damage + 1] = { kind = kind, min = w[kind .. "Min"], max = w[kind .. "Max"],
+        up = kind ~= "Physical" or w.PhysicalMin ~= b.PhysicalMin or w.PhysicalMax ~= b.PhysicalMax }
+    end
+  end
+  return out
+end
+'''
+
+_STAGE_LUA = TIERS_LUA + ROLLS_LUA + RUNES_LUA + ITEM_LUA + r'''
+local json = require "dkjson"
+local function arr(t) return setmetatable(t, { __jsontype = "array" }) end
+local out = { items = arr{}, skills = arr{}, nodes = arr{} }
+
+local function lines(list)
+  local r = arr{}
+  for _, l in ipairs(list or {}) do r[#r + 1] = poe2_shown(l) end
+  return r
+end
+local function withTiers(item)
+  local r, tiers, rolls = arr{}, poe2_tiers(item, item.explicitModLines or {}), poe2_rolls(item)
+  for i, l in ipairs(item.explicitModLines or {}) do
+    local t = tiers[i] or {}
+    r[i] = rolls[i]
+    r[i].affixes, r[i].above = t.mods and arr(t.mods), t.above
+  end
+  return r
+end
 for slotName, slot in pairs(build.itemsTab.slots) do
   local item = build.itemsTab.items[slot.selItemId]
   if item and (not slot.nodeId or build.spec.allocNodes[slot.nodeId]) then
@@ -77,7 +95,10 @@ for slotName, slot in pairs(build.itemsTab.slots) do
     for _, l in ipairs(lines(item.implicitModLines)) do fixed[#fixed + 1] = l end
     out.items[#out.items + 1] = { slot = slotName, name = item.title or item.name, base = item.baseName,
       rarity = item.rarity, level = item.requirements and item.requirements.level,
-      implicits = fixed, mods = withTiers(item), sockets = poe2_sockets(item), defences = defences(item),
+      implicits = fixed, mods = withTiers(item), sockets = poe2_sockets(item), defences = poe2_defences(item), weapon = poe2_weapon(item),
+      quality = item.base and item.base.quality and (item.quality or 0) or nil,
+      class = item.base and item.base.type, itemLevel = item.itemLevel,
+      needs = item.requirements and { str = item.requirements.strMod, dex = item.requirements.dexMod, int = item.requirements.intMod },
       runeLines = #lines(item.runeModLines) }
   end
 end

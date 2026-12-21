@@ -232,6 +232,71 @@ def test_planned_build_is_a_target_and_travels_in_a_copy(app, id):
         app.add_backup('{"builds": [{"id": 1}]}')
 
 
+def test_how_to_play_is_kept_in_the_plan_and_computes_nothing_again(app, id, goal):
+    first = app.goal(id, 0)
+    assert first["play"] == {"packs": "", "rares": "", "bosses": "", "danger": ""} and first["named"]
+    skill = first["named"][0]
+    loads = app._loaded
+    app.play(goal, {"packs": f"{skill}: on the pack\nThen move on", "bosses": " "})
+    again = app.goal(id, 0)
+    assert again["play"]["packs"] == f"{skill}: on the pack\nThen move on" and again["play"]["bosses"] == ""
+    assert app._loaded is loads and again["stage"] == first["stage"]  # only text: nothing computed again
+    with pytest.raises(ValueError):
+        app.play(id, {"packs": "A character follows a plan, it has none of its own"})
+    with pytest.raises(ValueError):
+        app.play(goal, {"walls": "not a kind of fight"})
+
+
+# Copied in game from items with no quality: the game then writes no quality line
+CIRCLET = """Item Class: Helmets
+Rarity: Magic
+Hale Twig Circlet of the Cloud
+--------
+Energy Shield: 19
+--------
+Item Level: 2
+--------
+{ Prefix Modifier "Hale" (Tier: 10) \u2014 Life }
++10(10-19) to maximum Life
+{ Suffix Modifier "of the Cloud" (Tier: 8) \u2014 Elemental, Lightning, Resistance }
++9(6-10)% to Lightning Resistance"""
+GREATCLUB = """Item Class: Two Hand Maces
+Rarity: Magic
+Frosted Felled Greatclub of Menace
+--------
+Physical Damage: 11-15
+Cold Damage: 2-5 (cold)
+Critical Hit Chance: 5.60% (augmented)
+Attacks per Second: 1.20
+--------
+Item Level: 2
+--------
+{ Prefix Modifier "Frosted" (Tier: 10) \u2014 Damage, Elemental, Cold, Attack }
+Adds 2(2-3) to 5(4-6) Cold Damage
+{ Suffix Modifier "of Menace" (Tier: 6) \u2014 Attack, Critical }
+12(10-16)% increased Critical Hit Chance"""
+
+
+def test_items_copied_in_game_show_the_values_of_the_game(app):
+    warrior = app.create("Brute", "Warrior")
+    app.equip(warrior, "Helmet", CIRCLET)
+    app.equip(warrior, "Weapon 1", GREATCLUB)
+    items = {i["slot"]: i for i in app.character(warrior)["stage"]["items"]}
+    assert round(items["Helmet"]["defences"]["EnergyShield"]["value"]) == 19  # not 23, as with 20% quality
+    w = items["Weapon 1"]["weapon"]
+    assert [(d["kind"], round(d["min"]), round(d["max"])) for d in w["damage"]] == [("Physical", 11, 15), ("Cold", 2, 5)]
+    assert round(w["crit"], 2) == 5.6 and w["critUp"] and round(w["aps"], 2) == 1.2 and not w["apsUp"]
+    assert app.compare(warrior, CIRCLET)["item"]["defences"]["EnergyShield"]["value"] == 19
+    assert items["Helmet"]["quality"] == 0
+    app.reroll(warrior, "Helmet", {}, 20)  # quality entered by hand: the game's 20%
+    helmet = next(i for i in app.character(warrior)["stage"]["items"] if i["slot"] == "Helmet")
+    assert helmet["quality"] == 20 and round(helmet["defences"]["EnergyShield"]["value"]) == 23
+    assert helmet["mods"][0]["line"] == "+10 to maximum Life"  # the modifiers stay as they were
+    with pytest.raises(ValueError):
+        app.reroll(warrior, "Helmet", {}, 99)
+    app.delete(warrior)
+
+
 def test_unique_keeps_its_modifiers(app, id):
     text = app.unique("Earthbound, Voltaic Staff")["text"]
     app.equip(id, "Weapon 1", text)

@@ -138,6 +138,30 @@ const goal = {
     const list = [["Str", "Strength"], ["Dex", "Dexterity"], ["Int", "Intelligence"]].map(([k, n]) => [n, (g.needs[k]?.[1] ?? 0) - (g.needs[k]?.[0] ?? 0)]).filter(([, n]) => n > 0);
     return list.length ? `<p class="down">You will need ${list.map(([name, n]) => `${fmt(n)} more ${name}`).join(" and ")} for all of these. Look for it on a ring or an amulet, or leave the last gem for later.</p>` : "";
   },
+  // --- How to play: steps written in the planned build. A step that starts with "Skill name:" only shows
+  // in the acts that have that skill, so one text follows the build from act 1 to the end ---
+  FIGHTS: [["packs", "Packs of monsters"], ["rares", "Rare monsters"], ["bosses", "Bosses"], ["danger", "When it goes wrong"]],
+  steps(g, text) {
+    const now = new Set(g.skills.map(s => s.name)), named = new Set(g.named);
+    return text.split("\n").map(l => l.trim()).filter(Boolean).map(line => {
+      const m = line.match(/^([^:]{2,60}):\s*(.+)$/), skill = m && named.has(m[1].trim()) ? m[1].trim() : null;
+      if (skill && !now.has(skill)) return "";
+      return skill ? `<li><button data-gem="${esc(skill)}" aria-label="${esc(skill)}">${gemPicture(skill)}</button><p><b>${esc(skill)}</b>${esc(m[2])}</p></li>`
+        : `<li><span></span><p>${esc(line)}</p></li>`;
+    }).join("");
+  },
+  play(g) {
+    const parts = this.FIGHTS.map(([k, label]) => [label, this.steps(g, g.play[k] ?? "")]).filter(([, s]) => s);
+    const edit = app.me.plan ? `<p class="row">${act("play-edit", parts.length ? "Change how to play" : "Write how to play")}</p>` : "";
+    if (!parts.length) return app.me.plan ? `<div class="play" id="play"><h3>How to play</h3><p class="wide">Say which skill to press, in which order, against packs, rare monsters and bosses. Every act shows the steps of its own skills.</p>${edit}</div>` : "";
+    return `<div class="play" id="play"><h3>How to play${g.act ? " in this act" : ""}</h3>${parts.map(([label, s]) => `<h4>${label}</h4><ol>${s}</ol>`).join("")}${edit}</div>`;
+  },
+  playForm(g) {
+    return `<form data-form="play" class="fields play-form"><h3>How to play</h3>
+      <p class="wide">One step per line, in the order you press them. Start a line with the name of a skill and a colon, as in <q>${esc(g.named[0] ?? "Skill")}: when the monster glows</q>: the acts without that skill leave the line out.</p>
+      ${this.FIGHTS.map(([k, label]) => `<label>${label}<textarea name="${k}" rows="5" maxlength="4000">${esc(g.play[k] ?? "")}</textarea></label>`).join("")}
+      <p class="row"><button class="button">Save how to play</button>${act("play-cancel", "Cancel")}</p></form>`;
+  },
   async showGems() {
     const box = $("goal-gems");
     if (!box) return;
@@ -149,7 +173,7 @@ const goal = {
       const g = await this.load();
       if (!g || !$("goal-gems")) return;
       const same = JSON.stringify(g.skills.map(s => [s.name, s.supports])) === JSON.stringify(app.me.skills.map(s => [s.name, s.supports]));
-      box.innerHTML = `${head()}${this.limits(g.limits)}${this.growth(g)}${this.keys(g)}${this.lacks(g)}<ul class="road-gems goal-gems">${this.gemRows(g)}</ul>${app.me.plan || same ? "" : `<p class="row">${act("goal-gems", "I have all of these")}<small>This replaces the gems of your character.</small></p>`}`;
+      box.innerHTML = `${head()}${this.limits(g.limits)}${this.growth(g)}${this.keys(g)}${this.lacks(g)}<ul class="road-gems goal-gems">${this.gemRows(g)}</ul>${app.me.plan || same ? "" : `<p class="row">${act("goal-gems", "I have all of these")}<small>This replaces the gems of your character.</small></p>`}${this.play(g)}`;
     } catch (e) { box.innerHTML = `${head()}<p class="down">${esc(e.message)}</p>`; }
   },
 };
@@ -162,6 +186,21 @@ actions["goal-act"] = async act => {
     if (app.view === "gear") await goal.showGear($("finder-panel"));
   }
   document.querySelector(`[data-act="goal-act"][data-v='${JSON.stringify(act)}']`)?.focus({ preventScroll: true });
+};
+actions["play-edit"] = () => {
+  const g = goal.data.get(goal.act);
+  $("play").outerHTML = goal.playForm(g);
+  document.querySelector(".play-form textarea")?.focus();
+};
+actions["play-cancel"] = () => goal.showGems();
+actions.play = async (v, form) => {
+  const d = new FormData(form);
+  try {
+    await send("play", { play: Object.fromEntries(goal.FIGHTS.map(([k]) => [k, d.get(k) ?? ""])) });
+    goal.data.clear();
+    await goal.showGems();
+    say("Saved how to play");
+  } catch (e) { say(e.message, true); }
 };
 actions["goal-found"] = slot => look(() => { finder.slot = slot; finder.mode = "paste"; finder.view = "list"; finder.slots(); });
 actions["goal-gems"] = () => change("skills", { skills: goal.data.get(goal.act).skills }, "These gems are now on your character");
