@@ -342,10 +342,13 @@ class App:
 
     def vendor_search(self, id: int) -> dict:
         """Text to paste in the search box of a vendor or the stash: it lights up the items with a modifier the build wants."""
-        if not self._plan(self.store.state(id)):
+        state = self.store.state(id)
+        if not self._plan(state):
             raise ValueError("Choose a build to follow first, on the Builds page.")
-        items = [i for i in self.goal(id, 0)["stage"]["items"] if i.get("rarity") != "UNIQUE" and i.get("class") not in ("Flask", "Charm")]
-        return {"searches": vendor.searches(items, self._item_classes(), self._mod_lines())}
+        # the gear of the act the character is in: what helps at level 10 is not what the finished build wants
+        act = 0 if state.get("plan") else next((a["act"] for a in self.campaign.acts if state["level"] <= a["levels"][1]), 0)
+        items = [i for i in self.goal(id, act)["stage"]["items"] if i.get("rarity") != "UNIQUE" and i.get("class") not in ("Flask", "Charm")]
+        return {"act": act, "searches": vendor.searches(items, self._item_classes(), self._mod_lines())}
 
     @_in_engine
     def _item_classes(self) -> list[str]:
