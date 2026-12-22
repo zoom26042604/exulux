@@ -78,3 +78,13 @@ def test_the_page_asked_last_is_calculated_first_and_changes_before_pages(app):
             queued(app, count)
         end.set()
     assert done == [("level", None), ("name", None), ("gear", None), ("route", None)]
+
+
+def test_road_loads_the_whole_build_once(app, monkeypatch):
+    """Loading a build takes most of the time of the road."""
+    plan = app.create("Long road", "Druid", plan=True)
+    app.update(plan, {"level": 70})
+    loaded, load = [], app.engine.load_xml
+    monkeypatch.setattr(app.engine, "load_xml", lambda *args: (loaded.append(1), load(*args))[1])
+    app.road(plan)
+    assert 0 < len(loaded) <= len(app.campaign.acts) + 1

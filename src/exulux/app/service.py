@@ -458,7 +458,7 @@ class App:
         taken = {self.sid[i] for a, n in zip(acts, needs) if a["act"] <= act for p in n["passives"] + n["ascendancy"] for i in p["path"]}
         return self._cut(plan, act, taken)
 
-    def _cut(self, plan: dict, act: int, taken: set[str]) -> dict:
+    def _cut(self, plan: dict, act: int, taken: set[str], gear: dict[str, str] | None = None) -> dict:
         """A planned build at the end of an act, with these passives: level, rewards, skills and gear of then."""
         past = [a for a in self.campaign.acts if a["act"] <= act] or self.campaign.acts[:1]
         level = min(past[-1]["levels"][1], plan["level"])
@@ -469,8 +469,7 @@ class App:
         build["skills"] = [s | {"additional_text": None} for s in self._skills_at(plan, act)]  # the level of a gem follows the character's
         reach = self.campaign.reach(act)
         state["gemCap"] = self.campaign.allows("skillTier", reach)
-        self._load(plan)
-        items = []
+        gear, items = self._gear_at(plan, act) if gear is None else gear, []
         for i in self._slots(plan):
             if char.is_jewel(i["slot"]) and i["entry"]["node"] not in taken:
                 continue
@@ -478,10 +477,19 @@ class App:
                 continue
             if i["slot"].startswith("Charm ") and int(i["slot"][6:]) > self.campaign.allows("charmSlots", reach):
                 continue
-            if raw := self.advisor.earlier(i["slot"], level, self.campaign.allows("itemSockets", reach), self.campaign.allows("runeTier", reach)):
+            if raw := gear.get(i["slot"]):
                 items.append({k: v for k, v in i["entry"].items() if k in ("inventory_id", "slot_x", "node")} | {"raw": raw})
         build["inventory_slots"] = items
         return state
+
+    def _gear_at(self, plan: dict, act: int) -> dict[str, str]:
+        """Each item of a planned build as a character can find it by the end of an act."""
+        past = [a for a in self.campaign.acts if a["act"] <= act] or self.campaign.acts[:1]
+        level, reach = min(past[-1]["levels"][1], plan["level"]), self.campaign.reach(act)
+        self._load(plan)
+        found = {i["slot"]: self.advisor.earlier(i["slot"], level, self.campaign.allows("itemSockets", reach), self.campaign.allows("runeTier", reach))
+                 for i in self._slots(plan)}
+        return {slot: raw for slot, raw in found.items() if raw}
 
     def _used_from(self, entry: dict) -> int:
         """Level from which a skill of a build is used."""
@@ -542,13 +550,15 @@ class App:
         add_pictures(stage, self.icons, self.pictures)
         shown = lambda step: {k: step.get(k) for k in ("id", "name", "type", "stats", "dps", "ehp")} | {
             "icon": self.icons.get(step.get("icon")), "cost": len(step["path"]), "path": [n["id"] for n in step["path"]]}
+        # The gear of every act first, while the whole build is in PoB: loading it again for each act takes longer than the rest
+        gear = {a["act"]: self._gear_at(plan, a["act"]) for a in self.campaign.acts}
         # Each act takes the passives of the build that help most with the gems and gear of that act
         out, spent, low, climbed, trial, had = [], 0, 0, 0, 0, {}
         left, high, taken = set(ids), set(trials), set()
         for a in self.campaign.acts:
             top, passives, ascendancy = a["levels"][1], [], []
             trial += a.get("trial", 0)
-            self._load(self._cut(plan, a["act"], taken))
+            self._load(self._cut(plan, a["act"], taken, gear[a["act"]]))
             for step in self.advisor.route(left, min(len(left), points[a["act"]] - spent), char.FOCUS[plan["focus"]], strict=True) if left else []:
                 spent += len(step["path"])
                 passives.append(shown(step))
