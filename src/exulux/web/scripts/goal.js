@@ -28,10 +28,10 @@ const goal = {
     return act === this.act ? this.data.get(act) : null;
   },
 
-  tabs(now) { // now: label of a first choice that is not an act
+  tabs() {
     if (!app.over.acts.length) return "";
-    const tab = (v, label, note) => `<button data-act="goal-act" data-v="${value(v)}" aria-pressed="${v === (now && plan.act === null ? "now" : this.act)}"><b>${label}</b>${note ? `<small>${note}</small>` : ""}</button>`;
-    return `<div class="act-tabs goal-tabs" role="group" aria-label="Part of the build">${now ? tab("now", now) : ""}${app.over.acts.map(a => tab(a.act, `Act ${a.act}`, `Level ${a.levels[1]}`)).join("")}${
+    const tab = (v, label, note) => `<button data-act="goal-act" data-v="${value(v)}" aria-pressed="${v === this.act}"><b>${label}</b>${note ? `<small>${note}</small>` : ""}</button>`;
+    return `<div class="act-tabs goal-tabs" role="group" aria-label="Part of the build">${app.over.acts.map(a => tab(a.act, `Act ${a.act}`, `Level ${a.levels[1]}`)).join("")}${
       tab(0, "Final", this.level() ? `Level ${this.level()}` : "")}</div>`;
   },
   level: () => app.me.plan ? app.me.level : app.me.target?.level,
@@ -123,20 +123,6 @@ const goal = {
         if (!finder.slot) { fill("vendor", "vendor-search", r => this.vendor(r)); fill("loot", "filters", list => this.loot(list)); }
       }
     } catch (e) { if ($("goal-gear")) $("goal-gear").innerHTML = `<p class="down">${esc(e.message)}</p>`; }
-  },
-
-  // The jewel the build puts in a socket of the tree, at the end of an act
-  jewel(id, act, card = false) {
-    const g = this.data.get(act);
-    if (!g) return `<p class="hint">Reading the jewel for this socket</p>`;
-    const i = g.stage.items.find(x => x.slot === `Jewel ${id}`);
-    if (!i) {
-      const from = app.over.drops?.jewels?.[0]?.[0];
-      return `<p class="hint">${from ? `Jewels drop from level ${from} areas. Take the socket now, and put a jewel in it when you find one.` : "The build puts no jewel here yet."}</p>`;
-    }
-    return `<div class="jewel-in"><p>Put in it: <b class="${i.rarity}">${esc(i.rarity === "UNIQUE" ? itemName(i) : `${i.base}, rare`)}</b></p>
-      ${i.mods.length ? `<ul class="goal-mods">${i.mods.map(m => `<li class="mod">${esc(this.range(m))}</li>`).join("")}</ul>` : ""}
-      <p class="hint">Two of these modifiers already make it good.${card ? "" : " The gain above counts this jewel."}${i.trade ? ` <a class="link" href="${esc(i.trade)}" target="_blank" rel="noopener">Search the trade site</a>` : ""}</p></div>`;
   },
 
   // Text for the search box of vendors and the stash: lights up the items with a modifier the build wants
@@ -254,13 +240,10 @@ const goal = {
   },
 };
 actions["goal-act"] = async act => {
-  if (act === "now") { goal.picked = false; plan.act = null; await plan.load(); }
-  else {
-    goal.act = act; goal.picked = true;
-    if (app.view === "passives") await plan.showAct(act);
-    if (app.view === "gems") await goal.showGems();
-    if (app.view === "gear") await goal.showGear($("finder-panel"));
-  }
+  goal.act = act; goal.picked = true;
+  if (app.view === "passives") await plan.showAct();
+  if (app.view === "gems") await goal.showGems();
+  if (app.view === "gear") await goal.showGear($("finder-panel"));
   document.querySelector(`[data-act="goal-act"][data-v='${JSON.stringify(act)}']`)?.focus({ preventScroll: true });
 };
 actions["play-edit"] = () => {
@@ -285,11 +268,7 @@ actions["edit-gem"] = ({ skill }) => { goal.editing.add(skill); return goal.show
 actions["goal-gems"] = () => change("skills", { skills: goal.data.get(goal.act).skills }, "These gems are now on your character");
 
 // Opens the passive tree on a jewel socket
-actions["goal-socket"] = async id => {
-  location.hash = "#passives";
-  for (let i = 0; i < 50 && !$("tree-view"); i++) await new Promise(r => setTimeout(r, 100));
-  if ($("tree-view")) tree.goTo(id);
-};
+actions["goal-socket"] = id => { plan.asked = id; location.hash = "#passives"; };
 
 actions.loot = async (v, form) => {
   document.body.setAttribute("aria-busy", "true");

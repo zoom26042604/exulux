@@ -24,7 +24,10 @@ class Goals(Core):
         if plan and acts:
             for act, needs in zip(acts, self._remember(plan, "road", lambda: self._needs(plan))):
                 act["build"] = needs
-        return {"acts": acts, "done": self.store.get(f"road:{id}", []), "name": plan and plan["name"], "own": bool(state.get("plan"))}
+        return {"acts": acts, "done": self.store.get(f"road:{id}", []), "name": plan and plan["name"], "own": bool(state.get("plan")),
+                # The complete build: its passives, and the options it takes among the campaign rewards
+                "passives": [self.tree.by_string_id[p["id"]] for p in plan["build"]["passives"] if p["id"] in self.tree.by_string_id] if plan else [],
+                "quests": plan["quests"] if plan else {}}
 
     def goal(self, id: int, act: int = 0) -> dict | None:
         """What the build should look like at the end of an act, or when complete (0): gear, gems, passives and numbers."""

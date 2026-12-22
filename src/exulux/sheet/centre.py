@@ -43,7 +43,7 @@ def _centred(sheet: Image.Image, im: Image.Image, column: int, row: int, cell: i
 class Centre:
     """`data` says where the pictures go. `discs` {ascendancy: [x, y, picture]} is the middle of its artwork in the tree,
     `rewards` {passive: [place in the sheet, act]}. `<picture>-frames` has the frames of its passives.
-    `clusters` [[x, y, place in the art sheet, [notables that light it]]]."""
+    `clusters` [[x, y, place in the art sheet]]."""
 
     def __init__(self, assets: Path, icons: IconStore, tree: TreeIndex):
         file = POB_SRC / "TreeData" / tree.version / "tree.json"
@@ -58,8 +58,7 @@ class Centre:
         behind = [n for n in raw["nodes"].values() if n.get("isOnlyImage") and n.get("activeEffectImage") in icons.sources and not n["orbit"]]
         self.art = sorted({n["activeEffectImage"] for n in behind})
         place = {name: k for k, name in enumerate(self.art)}
-        clusters = [[round(g["x"]), round(g["y"]), place[n["activeEffectImage"]], [int(i) for i in g["nodes"] if raw["nodes"].get(str(i), {}).get("isNotable")]]
-                    for n in behind if (g := groups.get(str(n["group"])))]
+        clusters = [[round(g["x"]), round(g["y"]), place[n["activeEffectImage"]]] for n in behind if (g := groups.get(str(n["group"])))]
         self.data = {
             "folder": self.folder.relative_to(assets).as_posix(),
             "discs": {a["name"]: [round(a["background"]["x"], 1), round(a["background"]["y"], 1), s] for s, a in self.ascendancies.items()},

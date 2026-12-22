@@ -38,14 +38,6 @@ actions.reroll = async (_, form) => {
   await change("reroll", { slot: equipment.chosen, values, quality }, "Values saved");
 };
 
-state.nodeActions = id => {
-  if (app.view !== "passives" || T.nodes[id][5] && stage().ascendancy && T.nodes[id][5] !== stage().ascendancy) return "";
-  const choice = app.me.attributes[id];
-  if (!state.alloc.has(id)) return `<p class="row">${act("take", "Take it, with the path to it", { node: id })}</p>`;
-  return `${choice ? `<p class="row">${["Strength", "Dexterity", "Intelligence"].map(a => act("attribute", a, { node: id, attribute: a }, a === choice ? "link chosen" : "link")).join("")}</p>` : ""}
-    <p class="row">${act("refund", "Refund", { node: id })}</p>`;
-};
-
 views.character = {
   html: () => `${equipment.html()}
     ${skills.html()}
