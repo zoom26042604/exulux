@@ -205,6 +205,7 @@ def test_server_is_local_only(app, id):
         assert ask("/api/character?id=999")[0] == 404
         assert ask("/api/update", {"id": id, "level": 500}, **kind)[0] == 400
         assert ask("/assets/..%2f..%2fc.db")[0] == 404
+        assert ask("/centre/start")[0] == 200 and ask("/centre/nothing")[0] == 404 and ask("/api/quote?ascendancy=Oracle")[0] == 200
         assert ask(f"/app/files/character.build?id={id}")[0] == 200
     finally:
         server.shutdown()

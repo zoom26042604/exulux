@@ -130,6 +130,8 @@ class Handler(BaseHTTPRequestHandler):
         url = urlsplit(self.path)
         path, query = unquote(url.path), parse_qs(url.query)
         id = int(query["id"][0]) if re.fullmatch(r"\d+", query.get("id", [""])[0]) else 0
+        if path == "/api/quote":
+            return self._api(lambda: {"quote": self.app.pictures.quote(query.get("ascendancy", [""])[0])})
         if path.startswith("/api/"):
             action = GET.get(path[5:])
             more = [int(query["act"][0])] if re.fullmatch(r"\d", query.get("act", [""])[0]) and path in ("/api/goal", "/api/goal-uniques", "/api/extras") else []
@@ -144,6 +146,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._download(lambda: ("exulux-builds.json", self.app.backup()))
         if found := re.fullmatch(r"/art/(skill|support|unique|base)/(.+)", path):
             file = self.app.picture(*found.groups())
+            return self._file(self.app.assets, file.relative_to(self.app.assets).as_posix()) if file else self._json(404, {"error": "No picture."})
+        if found := re.fullmatch(r"/centre/([a-z-]+)", path):
+            file = self.app.centre.picture(found[1])
             return self._file(self.app.assets, file.relative_to(self.app.assets).as_posix()) if file else self._json(404, {"error": "No picture."})
         if path.startswith("/assets/"):
             return self._file(self.app.assets, path[8:])

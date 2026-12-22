@@ -19,6 +19,7 @@ from ..pob.tree import TreeIndex
 from ..sheet import icons
 from ..sheet.art import GameArt
 from ..sheet.assets import write_art, write_assets
+from ..sheet.centre import Centre
 from . import character as char
 from . import release, screenshot
 from .advisor import Advisor
@@ -85,6 +86,7 @@ class Core:
         self.engine, self.tree = PobEngine(), TreeIndex(self.league.tree_version)
         self.engine.run("newBuild()")
         self.icons = write_assets(self.assets, self.engine, self.tree)
+        self.centre = Centre(self.assets, self.icons, self.tree)
         self.pictures = GameArt(self.assets / "items")
         self.advisor, self.workshop = Advisor(self.engine), Workshop(self.engine)
         gems = self.advisor.gems()

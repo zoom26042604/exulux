@@ -254,7 +254,7 @@ def icon_sources(tree: TreeIndex, passives: str = "skills_") -> dict[str, tuple[
     coords = json.loads((folder / "tree.json").read_text(encoding="utf-8"))["ddsCoords"]
     sources = {}
     for file, entries in coords.items():
-        if file.startswith((passives, "group-background_", "ascendancy-background_1500")):
+        if file.startswith((passives, "group-background_", "ascendancy-background_")):
             sources |= {name: (folder / file, where) for name, where in entries.items()}
     folder = POB_SRC / "Data" / "Skills"
     text = (folder / "SkillAssets.lua").read_text(encoding="utf-8")

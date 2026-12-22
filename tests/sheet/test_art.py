@@ -50,3 +50,15 @@ def test_an_address_with_a_space_is_valid(monkeypatch):
 
     monkeypatch.setattr(art.urllib.request, "urlopen", fake)
     assert real_download("Art/The Auspex.webp") == b"auspex" and asked == [art.URL + "Art/The%20Auspex.webp"]
+
+
+def test_quote_of_an_ascendancy(tmp_path, monkeypatch):
+    table = {"a": {"characters": [{"name": "Oracle", "flavour_text": "There are many paths\r\nto achieve your goals...", "flavour_text_colour": "199,213,255"}]}}
+    monkeypatch.setattr(art, "download", lambda path: json.dumps(table).encode())
+    pictures = art.GameArt(tmp_path / "out", tmp_path / "cache")
+    assert pictures.quote("Oracle") == {"text": "There are many paths to achieve your goals...", "colour": "199,213,255"}
+    assert pictures.quote("Unknown") is None
+
+
+def test_no_quote_without_network(tmp_path):
+    assert art.GameArt(tmp_path / "out", tmp_path / "cache").quote("Oracle") is None
