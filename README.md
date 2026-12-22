@@ -31,7 +31,7 @@ The **Guide** page inside the program explains the rest.
 ## Your data
 
 Everything stays on your computer, in `%LOCALAPPDATA%\Exulux`. Updating or uninstalling does not touch it. Exulux goes online for two things:
-item pictures, from [RePoE](https://repoe-fork.github.io/poe2/), and the latest version, from GitHub. A new version is only downloaded if you agree, and only installed if it is exactly the published file.
+item pictures, from [RePoE](https://repoe-fork.github.io/poe2/), and the latest version, from GitHub. A new version is only downloaded if you agree (before that, only the list of its files, to say how much there is to download), and only installed if it is exactly what was published.
 Settings has a switch for each, if you want Exulux to ask for nothing by itself.
 Screenshots are read on your computer, by the text recognition of Windows.
 

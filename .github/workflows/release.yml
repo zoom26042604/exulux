@@ -46,7 +46,9 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: installer
-          path: output/release/Exulux-Setup-*.exe
+          path: |
+            output/release/Exulux-Setup-*.exe
+            output/release/Exulux-Files-*
           if-no-files-found: error
           retention-days: 3
 
@@ -69,5 +71,6 @@ jobs:
           path: release
       - run: |
           python3 packaging/notes.py > notes.md
+          test -s "release/Exulux-Files-$VERSION.pack" && test -s "release/Exulux-Files-$VERSION.json.gz"
           (cd release && sha256sum "Exulux-Setup-$VERSION.exe" > "Exulux-Setup-$VERSION.exe.sha256")
           gh release create "v$VERSION" release/* --target "$GITHUB_SHA" --title "Exulux $VERSION" --notes-file notes.md

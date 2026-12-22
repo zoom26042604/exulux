@@ -7,13 +7,20 @@ import pytest
 from PIL import Image
 
 from exulux.app.campaign import Campaign
+from exulux.app.workshop import Workshop
 from exulux.builds.build_file import BuildFile
 from exulux.builds.importer import load_into_engine
 from exulux.league import active_league
 from exulux.paths import ROOT
 from exulux.sheet import extract
 from exulux.sheet.art import GameArt
-from exulux.sheet.assets import FRAMES, add_pictures, write_art, write_assets
+from exulux.sheet.assets import (
+    FRAMES,
+    add_pictures,
+    write_art,
+    write_assets,
+    write_every_picture,
+)
 from exulux.sheet.centre import Centre
 
 
@@ -91,3 +98,25 @@ def test_pictures_exist(engine, tree, late, tmp_path):
     written = file.stat().st_mtime_ns
     assert write_art("Oracle", "Druid", tmp_path, icons) == file.name and file.stat().st_mtime_ns == written  # not again at each start
     assert all((tmp_path / "frames" / f"{f}.webp").is_file() for f in FRAMES)
+
+
+@pytest.fixture(scope="module")
+def ready(engine, tree, tmp_path_factory):
+    out = tmp_path_factory.mktemp("ready") / "pictures"
+    write_every_picture(out, engine, tree)
+    return out
+
+
+def test_installed_program_shows_the_same_pictures_without_the_originals(engine, tree, late, ready, tmp_path, monkeypatch):
+    monkeypatch.setattr("exulux.paths.READY", ready)
+    monkeypatch.setattr("exulux.sheet.icons.layer", None)  # reading an original would fail
+    icons = write_assets(tmp_path, engine, tree)
+    centre = Centre(tmp_path, icons, tree)
+    sources = {n["icon"] for n in tree.nodes.values() if n.get("icon") in icons.sources} | {g["icon"] for g in Workshop(engine).gems() if g.get("icon") in icons.sources}
+    assert len(sources) > 1000 and all((ready / "icons" / icons.get(n)).is_file() for n in sources)
+    assert all((ready / "art" / write_art(a, c, tmp_path, icons)).is_file() for c, a in tree.ascendancies.values())
+    assert all(centre.picture(p).is_relative_to(ready) for p in ("ring", "clusters", "oracle", "oracle-frames"))
+    data = json.loads((tmp_path / "tree.js").read_text(encoding="utf-8").split("=", 1)[1].rstrip(";"))
+    assert (ready / "icons" / data["icons"]["file"]).is_file()
+    assert not [f for f in tmp_path.rglob("*") if f.suffix in (".webp", ".png")]  # nothing is written twice
+    assert not (ready / "tree.js").exists()

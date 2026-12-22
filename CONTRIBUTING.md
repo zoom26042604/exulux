@@ -37,7 +37,7 @@ Commit messages are short and start with a verb: `Add a loot filter`, `Fix the r
 2. Open a pull request from `dev` to `main`, and merge it with a merge commit.
 3. GitHub runs the tests, builds the installer and publishes `v<version>`. Without a new number, it publishes nothing.
 
-Players see the new version in the application by the next day.
+Players see the new version in the application by the next day. It is published with its installer and with its files one by one (`Exulux-Files-*`), so that an installed Exulux only downloads those that changed.
 
 To build the installer on your computer, with [Inno Setup 6](https://jrsoftware.org/isinfo.php): `uv run python packaging/build.py`.
 
@@ -62,7 +62,7 @@ Also write the `campaign.json` of the new league. Without it, the application wo
 ## Layout
 
 ```
-leagues/<id>/          league.json (dates, patches, tree and PoB versions), campaign.json (rewards, and the road act by act), extras.json (skills worth trying outside a build)
+leagues/<id>/          league.json (dates, patches, tree and PoB versions), campaign.json (rewards, and the road act by act), extras.json (skills worth trying outside a build), loot.json (item names the loot filter needs)
 src/exulux/
   pob/                 Path of Building: installation, engine, passive tree
   builds/              .build files, import, share codes, tiers, values, runes, comparison between PoB versions
@@ -84,10 +84,11 @@ vendor/, output/       downloaded or generated, never tracked
 | Change what is calculated in advance | `app/ahead.py`; the order of calculations: `app/worker.py` |
 | Change how the game's log is followed | `app/follow.py`; reading the file: `app/game_log.py` |
 | Change how gems and items are tried | `app/trials.py`; how PoB measures them: `app/workshop.py` |
-| Change how Exulux updates itself | `app/release.py`, `web/scripts/update.js`, `packaging/installer.iss` (`/update=yes`) |
+| Change how Exulux updates itself | `app/release.py` (what to download), `app/patch.py` (only the files that changed, and going back), `packaging/pack.py`, `web/scripts/update.js`, `packaging/installer.iss` (the whole installer, `/update=yes`) |
 | Change how screenshots are read | `app/screenshot.py` (text, items), `app/skill_panel.py` (the Skills panel and its icons) |
 | Correct a campaign reward or a step of the road | `leagues/<id>/campaign.json` |
 | Suggest a skill outside the builds | `leagues/<id>/extras.json`, rules in `app/options.py` |
+| Correct a name or a colour of the loot filter | `leagues/<id>/loot.json`, `app/lootfilter.py` |
 | Correct when something starts to drop | `drops` in `leagues/<id>/campaign.json` |
 | Change a page | the file of the same name in `web/scripts/` |
 | Change colours, sizes or spacing | `web/styles/tokens.css` |

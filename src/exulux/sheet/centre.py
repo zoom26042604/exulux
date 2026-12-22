@@ -16,12 +16,13 @@ from PIL import Image
 from ..paths import POB_SRC
 from ..pob.tree import TreeIndex
 from . import icons as textures
-from .icons import IconStore
+from .icons import IconStore, delivered
 
 FRAME, REWARD, COLUMNS = 216, 188, 6  # cells of the sheets, in pixels
 ART, ART_COLUMNS = 256, 9  # the art behind the groups
 NUMBERS = 3  # the most options a reward has
 STATES = ("Allocated", "CanAllocate", "Normal")  # columns of the frames: taken, suggested next, and not taken. Rows: notable, small
+FIXED = ("ring", "ring-lit", "start", "rewards", "numbers", "clusters")  # pictures that do not depend on the ascendancy
 RING = {"ring": "BGTree", "ring-lit": "BGTreeActive"}  # the lit part points up: the page turns it towards the start of the class
 REWARD_BACK = "art/textures/interface/2d/2dart/uiimages/ingame/passivetree/bonusbg.dds"
 LAST_ACT = 6  # rewards of the interludes have no act in the name of their picture
@@ -49,7 +50,7 @@ class Centre:
         file = POB_SRC / "TreeData" / tree.version / "tree.json"
         text = file.read_bytes()
         raw = json.loads(text)
-        self.icons, self._drawing = icons, threading.Lock()
+        self.assets, self.icons, self._drawing = assets, icons, threading.Lock()
         self.ascendancies = {_slug(a["name"]): a for c in raw["classes"] for a in c.get("ascendancies", []) if a["background"]["image"] in icons.sources}
         self.rewards = sorted((i, n) for i, n in raw["nodes"].items() if n.get("isQuestReward"))
         self.folder = assets / "centre" / hashlib.md5(text).hexdigest()[:12]  # changes with the pictures: the browser can keep them
@@ -81,7 +82,7 @@ class Centre:
 
     def picture(self, name: str) -> Path | None:
         """File of a picture: ring, ring-lit, start, rewards, numbers, clusters, an ascendancy, or the frames of one."""
-        file = self.folder / f"{name}.webp"
+        file = delivered(self.assets, f"{self.data['folder']}/{name}.webp")
         with self._drawing:
             if not file.exists():
                 try:

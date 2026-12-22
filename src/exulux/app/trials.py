@@ -7,6 +7,7 @@ import copy
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from ..sheet.icons import delivered
 from . import character as char
 from . import screenshot, skill_panel
 from .changes import Changes
@@ -26,7 +27,7 @@ class Trials(Changes):
                 return None
             if kind == "skill":
                 file = self.icons.get(gem.get("icon"))
-                return file and self.assets / "icons" / file
+                return file and delivered(self.assets, f"icons/{file}")
         file = self.pictures.get(kind, name)
         if not file and kind == "unique":  # too recent for the source: the picture of its base
             base = next((u["base"] for u in self.item_bank["uniques"] if u["name"] == name), None)

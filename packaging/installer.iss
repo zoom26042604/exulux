@@ -28,6 +28,16 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"
 ; An update starts from a clean folder. Characters are elsewhere, in %LOCALAPPDATA%\Exulux
 [InstallDelete]
 Type: filesandordirs; Name: "{app}\_internal"
+Type: filesandordirs; Name: "{app}\_next"
+Type: filesandordirs; Name: "{app}\_previous"
+Type: files; Name: "{app}\_failed"
+
+; Files brought by small updates (app/patch.py), which the installer does not know
+[UninstallDelete]
+Type: filesandordirs; Name: "{app}\_internal"
+Type: filesandordirs; Name: "{app}\_next"
+Type: filesandordirs; Name: "{app}\_previous"
+Type: files; Name: "{app}\_failed"
 
 [Files]
 Source: "{#Source}\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion

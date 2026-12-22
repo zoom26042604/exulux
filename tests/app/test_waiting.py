@@ -161,3 +161,23 @@ def test_a_page_lets_a_change_go_first_and_is_still_answered(app):
         app.update(id, {"level": 7})
         assert time.monotonic() - before < 4
         assert page.result(20) == ["done"] and len(turns) == 2
+
+
+def test_after_a_click_the_page_asks_first(tmp_path):
+    app = App(tmp_path / "assets", Store(tmp_path / "c.db"), log=tmp_path / "none.txt")
+    try:
+        id, begun = app.create("Gus", "Druid"), []
+        app.select(id)
+        app.ahead.pages = lambda: [lambda: begun.append(time.monotonic())]
+        app.ahead.start()
+        for _ in range(4):  # clicks closer to each other than the calm it waits for
+            time.sleep(.4)
+            app.ahead.look()
+        last, limit = time.monotonic(), time.monotonic() + 10
+        assert not begun
+        while not begun:
+            assert time.monotonic() < limit
+            time.sleep(.05)
+        assert begun[0] - last > .8
+    finally:
+        app.close()

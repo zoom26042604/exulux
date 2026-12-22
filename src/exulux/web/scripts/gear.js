@@ -69,8 +69,8 @@ const bag = {
   },
   right() {
     const wearing = this.wearing(), swaps = this.items().filter(i => i.slot.endsWith("Swap")), plan = app.me.plan;
-    const tools = [["check", "Check an item", "Paste it or show a screenshot: is it better?"], ["uniques", "All uniques", "Search a name or a modifier"], ["forge", "Make a rare", "Choose its modifiers, see what it brings"], ["vendor", "Vendor search", "A text that lights up what you want"], ["filter", "Loot filter", "Shows what the build wants on the ground"]]
-      .filter(([k]) => !plan || !hud.act() || k === "vendor" || k === "filter");
+    const tools = [["check", "Check an item", "Paste it or show a screenshot: is it better?"], ["uniques", "All uniques", "Search a name or a modifier"], ["forge", "Make a rare", "Choose its modifiers, see what it brings"], ["filter", "Loot filter of this build", "Shows what it wants on the ground"]]
+      .filter(([k]) => !plan || !hud.act() || k === "filter");
     return `<h2 class="win-title">Found something?</h2><div class="win-body" data-keep="gear right"><ul class="gr-tools">${tools.map(([k, name, note]) => `<li><button class="gr-tool" data-act="gear-tool" data-v="${value(k)}"><b>${name}</b><small>${note}</small></button></li>`).join("")}</ul>
       ${plan && hud.act() ? `<p class="gr-lead">The gear of an act comes from the complete build.</p>${this.button("hud-act", "Change it in the complete build", 0)}` : ""}
       ${wearing || this.goal() ? `<h2 class="ghead">Second weapon set</h2>${swaps.length ? `<p>The game swaps by itself when you use a skill tied to this set.</p><ul>${swaps.map(i => this.row({ open: this.open(i.slot), pic: equipment.picture(i), name: esc(i.rarity === "UNIQUE" || wearing ? itemName(i) : i.base), rarity: i.rarity, note: esc(equipment.label(i.slot).split(",")[0]) })).join("")}</ul>` : `<p>${wearing ? "Nothing in it." : "This build leaves it free."} <a href="#gems">Skills outside the build</a> can use it.</p>`}` : ""}</div>`;
@@ -161,7 +161,6 @@ const bag = {
     check: () => [items.form(), items.answer()],
     uniques: () => [`<h1 class="win-title">All uniques</h1><p class="win-sub">Every unique Path of Building knows. Choose one to try it on.</p><div class="gr-find">${bag.filters("Name or modifier")}</div><ul class="gr-grid" id="gear-list">${bank.uniques ? bag.uniqueRows() : "<li class=\"loading\">Reading every unique</li>"}</ul>`, `<h2 class="win-title">For one slot</h2><div class="win-body"><p>Open a slot of your inventory, then “Uniques”: Path of Building tries each one on you, and the best comes first.</p></div>`],
     forge: () => forge.page(),
-    vendor: () => loot.vendor(),
     filter: () => loot.filter(),
   },
   // soft: an answer came in the background, so what the player is typing stays

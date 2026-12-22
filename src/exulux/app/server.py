@@ -9,14 +9,15 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 
+from .. import paths
 from ..paths import WEB
 from . import lootfilter
 from .service import App
 
 # Assembly order. main.js starts the application.
-SCRIPTS = ["core", "details", "equipment", "tree", "api", "size", "motion", "panels", "hud", "now", "bench", "plan", "gear", "item", "runes", "forge", "loot", "goal", "gems", "sheet", "screenshot", "campaign", "builds",
+SCRIPTS = ["core", "details", "equipment", "tree", "api", "size", "motion", "panels", "hud", "now", "bench", "plan", "gear", "item", "runes", "forge", "loot", "merchants", "goal", "gems", "sheet", "screenshot", "campaign", "builds",
            "guide", "settings", "update", "main"]
-STYLES = ["tokens", "frame", "pieces", "tree", "campaign", "guide", "now", "gems", "sheet", "gear", "builds", "over"]
+STYLES = ["tokens", "frame", "pieces", "tree", "campaign", "guide", "now", "gems", "sheet", "gear", "tools", "builds", "over"]
 MAX_BODY = 20_000_000
 mimetypes.add_type("image/webp", ".webp")
 mimetypes.add_type("font/woff2", ".woff2")
@@ -36,14 +37,15 @@ GET = {
     "road": lambda app, id: app.road(id),
     "jewels": lambda app, id: app.jewels(id),
     "release": lambda app, id: app.newer(),
-    "filters": lambda app, id: lootfilter.bases() if lootfilter.folder().is_dir() else [],
-    "vendor-search": lambda app, id: app.vendor_search(id),
+    "filters": lambda app, id: {"list": lootfilter.bases() if lootfilter.folder().is_dir() else [], "looks": lootfilter.looks(), "own": bool(app.campaign.loot)},
+    "vendor-search": lambda app, id, act=None: app.vendor_search(id, act),
 }
 POST = {
     "create": lambda app, id, d: {"id": app.create(
         d.get("name"), d.get("class", ""), d.get("text"), d.get("copy"), bool(d.get("plan")), d.get("guide"))},
     "release": lambda app, id, d: app.newer(bool(d.get("now"))),
     "update-start": lambda app, id, d: app.update_program(),
+    "update-restart": lambda app, id, d: app.restart_program(),
     "update-cancel": lambda app, id, d: app.updater.cancel(),
     "select": lambda app, id, d: app.select(id),
     "delete": lambda app, id, d: app.delete(id),
@@ -69,6 +71,7 @@ POST = {
     "screenshot": lambda app, id, d: app.screenshot(d["picture"], d["what"]),
     "teach": lambda app, id, d: app.teach(d["icons"]),
     "step": lambda app, id, d: app.step(id, d["step"], bool(d["done"])),
+    "general-filter": lambda app, id, d: app.general_filter(),
     "loot-filter": lambda app, id, d: app.loot_filter(id, d.get("base")),
     "play": lambda app, id, d: app.play(id, d["play"]),
     "import": lambda app, id, d: app.import_build(id, d["text"]),
@@ -138,7 +141,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._api(lambda: {"quote": self.app.pictures.quote(query.get("ascendancy", [""])[0])})
         if path.startswith("/api/"):
             action = GET.get(path[5:])
-            more = [int(query["act"][0])] if re.fullmatch(r"\d", query.get("act", [""])[0]) and path in ("/api/goal", "/api/goal-uniques", "/api/extras") else []
+            more = [int(query["act"][0])] if re.fullmatch(r"\d", query.get("act", [""])[0]) and path in ("/api/goal", "/api/goal-uniques", "/api/extras", "/api/vendor-search") else []
             return self._api(lambda: action(self.app, id, *more)) if action else self._json(404, {"error": "Unknown request."})
         if path == "/":
             return self._file(WEB, "index.html")
@@ -148,14 +151,17 @@ class Handler(BaseHTTPRequestHandler):
             return self._download(lambda: self.app.export(id))
         if path == "/app/files/builds.json":
             return self._download(lambda: ("exulux-builds.json", self.app.backup()))
+        if path == "/app/files/loot.filter":
+            return self._download(self.app.general_file, "text/plain")
         if found := re.fullmatch(r"/art/(skill|support|unique|base)/(.+)", path):
             file = self.app.picture(*found.groups())
-            return self._file(self.app.assets, file.relative_to(self.app.assets).as_posix()) if file else self._json(404, {"error": "No picture."})
+            return self._picture(file)
         if found := re.fullmatch(r"/centre/([a-z-]+)", path):
             file = self.app.centre.picture(found[1])
-            return self._file(self.app.assets, file.relative_to(self.app.assets).as_posix()) if file else self._json(404, {"error": "No picture."})
+            return self._picture(file)
         if path.startswith("/assets/"):
-            return self._file(self.app.assets, path[8:])
+            ready = (paths.READY / path[8:]).is_file()
+            return self._file(paths.READY if ready else self.app.assets, path[8:])
         self._json(404, {"error": "Unknown page."})
 
     do_HEAD = do_GET
@@ -179,13 +185,19 @@ class Handler(BaseHTTPRequestHandler):
         self._api(lambda: action(self.app, id, data))
         self.app.ahead.look()
 
-    def _download(self, call) -> None:
+    def _download(self, call, kind: str = "application/json") -> None:
         try:
             name, text = call()
         except (ValueError, LookupError) as e:
             return self._json(404, {"error": str(e)})
-        self._send(200, text.encode(), "application/json; charset=utf-8",
+        self._send(200, text.encode(), f"{kind}; charset=utf-8",
                    Content_Disposition=f"attachment; filename*=UTF-8''{quote(name)}")
+
+    def _picture(self, file: Path | None) -> None:
+        if not file:
+            return self._json(404, {"error": "No picture."})
+        root = paths.READY if file.is_relative_to(paths.READY) else self.app.assets
+        self._file(root, file.relative_to(root).as_posix())
 
     def _file(self, root: Path, name: str) -> None:
         root = root.resolve()

@@ -72,13 +72,19 @@ class App(Advice, Trials, Copies, Follow):
         """The version to install, if there is one, and how its installation is going."""
         found = release.newer(self.store, now) or {}
         updated, self._updated = self._updated, None
-        return found | {"update": self.updater.state, "possible": "file" in found and self.updater.possible(), "updated": updated}
+        possible = "file" in found and self.updater.possible()
+        return found | {"update": self.updater.state, "possible": possible, "weight": self.updater.weight(found) if possible else None, "updated": updated}
 
     def update_program(self) -> None:
         found = release.newer(self.store)
         if not found or "file" not in found or not self.updater.possible():
             raise ValueError("This version cannot be installed from here. Open its download page instead.")
-        self.updater.start(found["file"])
+        self.updater.start(found)
+
+    def restart_program(self) -> None:
+        if self.updater.state["step"] != "ready" or not self.updater.restart:
+            raise ValueError("There is nothing to install yet.")
+        self.updater.restart()
 
     def _summary(self, id: int) -> dict:
         s = self.store.state(id)

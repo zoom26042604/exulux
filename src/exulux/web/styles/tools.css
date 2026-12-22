@@ -1,0 +1,12 @@
+/* Loot filter and Merchants: the steps on the left, what to take on the right */
+.tl-side ol { display: grid; gap: 10px; padding-left: 22px; list-style: decimal; }
+.tl-side li::marker { color: var(--gold); font-weight: 600; }
+.tl-side .win-body p { margin-top: 16px; }
+.tl-main { background: none; }
+.tl-main .win-body > * { max-width: 760px; }
+.tl-main .win-body > * + p { margin-top: 16px; }
+.tl-do { display: flex; flex-wrap: wrap; gap: 8px; }
+.tl-do .gbtn { display: inline-grid; place-items: center; text-decoration: none; }
+.tl-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 0 32px; }
+@media (min-width: 1151px) { .tl-main { grid-column: 2 / -1; } }
+@media (max-width: 1150px) { .tl-main, .tl-side { grid-column: 1 / -1; } .tl-main { order: -1; } }

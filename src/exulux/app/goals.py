@@ -63,7 +63,7 @@ class Goals(Core):
             "play": {k: plan.get("play", {}).get(k, "") for k in PLAY}, "named": [s["name"] for s in self._skill_names(plan)]}
 
     def loot_filter(self, id: int, base: str | None) -> dict:
-        """Saves a loot filter that highlights the gear to aim for, act by act, in front of the chosen filter."""
+        """Saves a loot filter that highlights the gear to aim for, act by act: a whole one, or in front of the chosen filter."""
         if not self._plan(self.store.state(id)):
             raise ValueError("Choose a build to follow first, on the Builds page.")
         stages, low = [], 1
@@ -73,16 +73,47 @@ class Goals(Core):
             low = a["levels"][1] + 1
         g = self.goal(id, 0)
         stages.append(self._looked_for(g, "after the campaign", low, None))
-        path = lootfilter.write(g["name"], stages, base or None)
-        return {"path": str(path), "count": sum(len(s["bases"]) + len(s["runes"]) for s in stages)}
+        rest = lootfilter.whole(stages, self.campaign.loot, *self._bases_for(stages)) if base == lootfilter.OWN else None
+        path = lootfilter.write(g["name"], stages, base or None, rest=rest)
+        return {"path": str(path), "count": sum(len(s["bases"]) + len(s["uniques"]) + len(s["runes"]) for s in stages)}
 
-    def vendor_search(self, id: int) -> dict:
-        """Text to paste in the search box of a vendor or the stash: it lights up the items with a modifier the build wants."""
+    def general_filter(self) -> dict:
+        """Saves the filter for all characters in the folder of the game."""
+        return {"path": str(lootfilter.save_general(self.general_file()[1]))}
+
+    def general_file(self) -> tuple[str, str]:
+        """Name and text of one loot filter for all characters: it follows the area, not a build, so nothing has to be calculated."""
+        ends = [a["levels"] for a in self.campaign.acts]
+        stages = [{"label": f"act {a['act']}", "from": a["levels"][0], "to": a["levels"][1], "bases": [], "uniques": []} for a in self.campaign.acts]
+        stages.append({"label": "after the campaign", "from": ends[-1][1] + 1, "to": None, "bases": [], "uniques": []})
+        special, flasks = self._bases_for(stages)
+        return lootfilter.GENERAL, lootfilter.general(lootfilter.whole(stages, self.campaign.loot, special, flasks, every=True))
+
+    def _bases_for(self, stages: list[dict]) -> tuple[list[str], dict[str, int]]:
+        """Adds to each act the kinds of gear its items belong to. Returns the bases found only in maps, and the level of each flask."""
+        bases, classes = self._bases(), self.campaign.loot["classes"]
+        for s in stages:
+            kinds = [bases[n] for n in s["bases"] + s["uniques"] if n in bases]
+            game = {classes.get(f"{k['type']} {k['sub']}") or classes.get(k["type"]) for k in kinds}
+            s["arms"] = sorted(c for c in game if c and c not in ("Body Armours", "Helmets", "Gloves", "Boots", "Amulets", "Rings", "Belts"))
+            s["defences"] = sorted({k["sub"] for k in kinds if k["type"] in ("Body Armour", "Helmet", "Gloves", "Boots") and k["sub"]})
+            s["gem"] = max(1, self.campaign.allows("skillTier", s["from"]))
+        return sorted(n for n, k in bases.items() if k["special"]), {n: k["level"] for n, k in bases.items() if k["type"] == "Flask" and k["sub"]}
+
+    @in_engine
+    def _bases(self) -> dict[str, dict]:
+        """{name: {"type", "sub", "level", "special"}} of every base that drops."""
+        return self.advisor.bases()
+
+    def vendor_search(self, id: int, act: int | None = None) -> dict:
+        """Text to paste in the search box of a vendor or the stash: it lights up the items with a modifier the build wants.
+        Without `act`, for the act the character is in."""
         state = self.store.state(id)
         if not self._plan(state):
             raise ValueError("Choose a build to follow first, on the Builds page.")
         # the gear of the act the character is in: what helps at level 10 is not what the finished build wants
-        act = 0 if state.get("plan") else next((a["act"] for a in self.campaign.acts if state["level"] <= a["levels"][1]), 0)
+        if act is None:
+            act = 0 if state.get("plan") else next((a["act"] for a in self.campaign.acts if state["level"] <= a["levels"][1]), 0)
         items = [i for i in self.goal(id, act)["stage"]["items"] if i.get("rarity") != "UNIQUE" and i.get("class") not in ("Flask", "Charm")]
         return {"act": act, "searches": vendor.searches(items, self._item_classes(), self._mod_lines())}
 
@@ -127,9 +158,11 @@ class Goals(Core):
     def _looked_for(g: dict, label: str, low: int, high: int | None) -> dict:
         items = g["stage"]["items"]
         runes = [r for i in items for r in (i.get("sockets") or {}).get("runes", []) if r != "None"]
+        # Flasks drop all the time: the filter would ring for each of them. A base improved at the bench drops as the plain one
+        found = [(i.get("rarity") == "UNIQUE", i["base"].removeprefix("Runeforged ").removeprefix("Runemastered ")) for i in items
+                 if i.get("base") and not i["slot"].startswith("Flask")]
         return {"label": label, "from": low, "to": high, "runes": runes,
-                # flasks drop all the time: the filter would ring for each of them
-                "bases": [i["base"] for i in items if i.get("base") and not i["slot"].startswith("Flask")]}
+                "bases": [b for unique, b in found if not unique], "uniques": [b for unique, b in found if unique]}
 
     def _stage_state(self, plan: dict, act: int) -> dict:
         """A planned build at the end of an act, or complete (0)."""

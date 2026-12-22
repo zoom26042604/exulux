@@ -10,6 +10,8 @@ from pathlib import Path
 import zstandard
 from PIL import Image
 
+from .. import paths
+
 HEADER = 148  # DDS header (128 bytes) + DX10 extension (20 bytes)
 _BLOCK_BYTES = {71: 8, 72: 8, 98: 16, 99: 16}  # BC1 and BC7: bytes per block of 4x4 pixels
 
@@ -53,6 +55,12 @@ def layer(path: Path, index: int) -> Image.Image:
     return Image.open(io.BytesIO(bytes(head) + d[start:start + first])).convert("RGBA")
 
 
+def delivered(assets: Path, name: str) -> Path:
+    """Where a picture is: delivered with the program, or else its place in `assets`, where it is written the first time."""
+    ready = paths.READY / name
+    return ready if ready.is_file() else assets / name
+
+
 class IconStore:
     """Writes each requested icon once and returns its file name."""
 
@@ -66,6 +74,8 @@ class IconStore:
         if name not in self.sources:
             return None
         path, where = self.sources[name]
+        if not path.is_file():  # installed program: only what the page shows is there, already made
+            return None
         if isinstance(where, int):
             return layer(path, where)
         x, y, w, h, index = where
@@ -76,7 +86,9 @@ class IconStore:
             return None
         if icon not in self.names:
             name = hashlib.md5(icon.encode()).hexdigest()[:12] + ".webp"  # stable: the browser can keep it
-            if not (self.out / name).exists():
-                self.image(icon).save(self.out / name, quality=88)
+            if not delivered(self.out.parent, f"{self.out.name}/{name}").exists():
+                if (im := self.image(icon)) is None:
+                    return None
+                im.save(self.out / name, quality=88)
             self.names[icon] = name
         return self.names[icon]

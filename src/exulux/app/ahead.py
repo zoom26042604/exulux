@@ -6,6 +6,8 @@ from threading import Event, Thread, local
 
 from .worker import Paused
 
+CALM = 1.0  # seconds without a request before going on: after a click, a page asks for several things in a row
+
 
 class Ahead:
     """Asks for the same pages as the player would, one at a time, always behind what the player asks for."""
@@ -52,7 +54,9 @@ class Ahead:
         self._app.behind.on = True  # everything this thread asks waits behind the player
         while True:
             self._look.wait()
-            self._look.clear()
+            while self._look.is_set() and not self._stop:
+                self._look.clear()
+                self._look.wait(CALM)
             if self._stop:
                 return
             for page in self.pages():
@@ -60,7 +64,7 @@ class Ahead:
                     try:
                         page()
                     except Paused:  # the player asked for something: go on after it
-                        self._look.wait(.2)
+                        self._look.wait(CALM)
                         continue
                     except Exception:  # said to the player if this page is opened
                         if not self._stop:
