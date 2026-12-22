@@ -1,8 +1,6 @@
 @layer components {
   /* The tree takes the whole window under the tabs, and the list of what to take lies over its left side */
-  #app:has(#passives) { display: flex; flex-direction: column; height: max(100dvh, 34rem); }
   main:has(#passives) { flex: 1; min-height: 0; padding: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
-  .tree-full:has(#passives) :is(.top, .tabs) { display: none; }
   #passives { --plan: 25rem; position: relative; }
   .tree-view { position: absolute; inset: 0; background: var(--ground-deep); }
   #tree { display: block; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
@@ -37,7 +35,7 @@
   .names .link { display: inline; }
 
   @media (max-width: 60rem) {
-    #app:has(#passives), main:has(#passives) { display: block; height: auto; }
+    main:has(#passives) { display: block; height: auto; }
     .tree-view { position: relative; height: 65vh; min-height: 24rem; }
     .plan { position: static; width: auto; padding: var(--gap-3) var(--edge) var(--gap-5); overflow: visible; }
     .tree-tools, #passives:has(.plan:not([hidden])) .tree-tools { inset: auto 1rem 1rem; }

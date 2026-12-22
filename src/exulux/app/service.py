@@ -23,9 +23,15 @@ class App(Advice, Trials, Copies, Follow):
                            "late": self.league.pob_may_be_late},
                 "characters": characters, "current": current,
                 "classes": sorted({c for c, _ in self.tree.ascendancies.values()}),
-                "conditions": char.CONDITIONS, "enemies": char.ENEMIES, "version": version("exulux"),
+                "conditions": char.CONDITIONS, "enemies": char.ENEMIES, "version": version("exulux"), "size": self.store.get("size", 85),
                 "drops": {k: v for k, v in self.campaign.drops.items() if k in ("supportSockets", "supportTier", "jewels")},
                 "acts": [{k: a[k] for k in ("act", "levels", "focus")} for a in self.campaign.acts]}
+
+    def resize(self, size: int) -> None:
+        """Keeps the size of the interface, in percent. The window of the application keeps nothing by itself."""
+        if type(size) is not int or not 70 <= size <= 130:
+            raise ValueError("The size goes from 70% to 130%.")
+        self.store.set("size", size)
 
     def character(self, id: int) -> dict:
         """Everything the character sheet shows."""

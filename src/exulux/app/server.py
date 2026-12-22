@@ -14,9 +14,11 @@ from . import lootfilter
 from .service import App
 
 # Assembly order. main.js starts the application.
-SCRIPTS = ["core", "details", "numbers", "equipment", "skills", "tree", "api", "now", "bench", "character", "plan", "runes", "item", "bank", "goal", "screenshot", "campaign", "builds",
+SCRIPTS = ["core", "details", "numbers", "equipment", "skills", "tree", "api", "size", "hud", "now", "bench", "character", "plan", "runes", "item", "bank", "goal", "screenshot", "campaign", "builds",
            "characters", "guide", "settings", "update", "main"]
-STYLES = ["tokens", "base", "header", "tabs", "numbers", "equipment", "skills", "tree", "details", "app", "bench", "bank", "road", "goal"]
+STYLES = ["frame", "pieces"]
+# Pages that do not have the new look yet: their styles stay inside them, and the new ones stay out
+OLD_STYLES = ["base", "numbers", "equipment", "skills", "tree", "details", "app", "bench", "bank", "road", "goal"]
 MAX_BODY = 20_000_000
 mimetypes.add_type("image/webp", ".webp")
 mimetypes.add_type("font/woff2", ".woff2")
@@ -47,6 +49,7 @@ POST = {
     "select": lambda app, id, d: app.select(id),
     "delete": lambda app, id, d: app.delete(id),
     "update": lambda app, id, d: app.update(id, d),
+    "size": lambda app, id, d: app.resize(d.get("size")),
     "quest": lambda app, id, d: app.quest(id, d["reward"], d["value"]),
     "take": lambda app, id, d: app.take(id, d.get("nodes"), d.get("node")),
     "refund": lambda app, id, d: app.refund(id, d["node"]),
@@ -78,7 +81,8 @@ POST = {
 def bundle() -> dict[str, str]:
     """Script and style of the application, assembled in order."""
     read = lambda kind, names: "\n".join((WEB / kind / f"{n}.{'js' if kind == 'scripts' else 'css'}").read_text(encoding="utf-8") for n in names)
-    return {"app.js": f"(() => {{\n{read('scripts', SCRIPTS)}\n}})();\n", "app.css": read("styles", STYLES)}
+    return {"app.js": f"(() => {{\n{read('scripts', SCRIPTS)}\n}})();\n", "app.css": "\n".join([
+        read("styles", ["tokens"]), f"@scope (.old) {{\n{read('styles', OLD_STYLES)}\n}}", f"@scope (:root) to (.old) {{\n{read('styles', STYLES)}\n}}"])}
 
 
 class Handler(BaseHTTPRequestHandler):

@@ -19,6 +19,7 @@ views.settings = {
       ${m.plan ? "" : `<section><h2>Follow my game</h2><p class="wide">Exulux reads the game's log file on this computer to see your zone, your level and the passives you take. It keeps none of the chat, sends nothing anywhere, and asks before it changes your character.</p>
         <form data-form="log" class="fields">${on ? "" : `<label>Path of Client.txt, only if the game is not found on its own <input name="path" spellcheck="false" autocomplete="off" placeholder="C:\\Games\\Path of Exile 2\\logs\\Client.txt"></label>`}
         <p>${on ? act("follow", "Stop following", { on: false }) : `<button class="button">Follow my game</button>`}</p></form></section>`}
+      <section><h2>Size of the interface</h2>${size.html()}<p class="hint">The passive tree keeps its own zoom.</p></section>
       <section><h2>Import</h2><p class="wide">Replace the passives, gems and items of ${esc(m.name)} with a Path of Building code, or with the text of a .build file. You can go back from the history.</p>
         <form data-form="import" class="fields"><label>Code or file text <textarea name="text" rows="4" spellcheck="false" required></textarea></label><p><button class="button">Import</button></p></form></section>
       <section><h2>Copy of all my builds</h2><p class="wide">One file with every character and build, to keep safe or to open on another computer.</p>

@@ -35,4 +35,3 @@
     clip-path: polygon(50% 0, 100% 35%, 80% 100%, 20% 100%, 0 35%); }
   .gem-cut.none { color: var(--text-soft); }
 }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

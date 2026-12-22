@@ -613,3 +613,13 @@ def test_a_gem_with_other_supports_later_is_used_from_its_first_entry(app):
     app.store.save(id, state, "Staged")
     assert [s["from"] for s in app.goal(id)["skills"]] == [1]
     app.delete(id)
+
+
+def test_the_size_of_the_interface_is_kept_within_its_limits(app):
+    assert app.overview()["size"] == 85
+    app.resize(100)
+    assert app.overview()["size"] == 100
+    for wrong in (60, 140, "100", None, True):
+        with pytest.raises(ValueError):
+            app.resize(wrong)
+    assert app.overview()["size"] == 100
