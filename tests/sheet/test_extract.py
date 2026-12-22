@@ -25,6 +25,11 @@ def test_sheet_has_stats_gems_and_passives(late):
     assert (late["class"], late["ascendancy"]) == ("Druid", "Oracle")
 
 
+def test_sheet_gives_the_maximum_of_each_resistance(late):
+    for k in ("FireResist", "ColdResist", "LightningResist", "ChaosResist"):
+        assert 75 <= late["stats"][k + "Max"] <= 90 and late["stats"][k] <= late["stats"][k + "Max"]
+
+
 def test_item_missing_from_pob_is_shown_and_flagged(late):
     weapon = next(i for i in late["items"] if i["slot"] == "Weapon 1")
     assert weapon["name"] == "Imaginary Relic" and weapon["missing"]

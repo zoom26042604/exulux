@@ -17,7 +17,6 @@ from ..pob.tree import TreeIndex
 
 STATS = ["CombinedDPS", "TotalDPS", "PoisonDPS", "Life", "EnergyShield", "Mana", "Spirit", "SpiritUnreserved",
          "TotalEHP", "FireResist", "ColdResist", "LightningResist", "ChaosResist", "Armour", "Evasion",
-         "FireResistMax", "ColdResistMax", "LightningResistMax", "ChaosResistMax",
          "CritChance", "Speed", "Str", "Dex", "Int", "ReqStr", "ReqDex", "ReqInt",
          # the rest of the game's character panel
          "LifeUnreserved", "LifeRegenRecovery", "ManaUnreserved", "ManaRegenRecovery", "EnergyShieldRecharge",
@@ -191,6 +190,9 @@ def loaded(eng: PobEngine, b: BuildFile, warnings: list[str]) -> dict:
     if data["ascendancy"] == "None":  # character that has not chosen yet
         data["ascendancy"] = None
     data["stats"] = {k: round(v, 2) for k, v in eng.stats(STATS).items() if math.isfinite(v)}
+    for k in ("FireResist", "ColdResist", "LightningResist", "ChaosResist"):  # PoB has no key for the maximum: only what is missing to reach it
+        if missing := eng.stats(["Missing" + k]):
+            data["stats"][k + "Max"] = data["stats"][k] + missing["Missing" + k]
     data["notes"] = [_note(w) for w in warnings]
     filled = {i["slot"] for i in data["items"]}
     for e in b.items:  # uniques PoB does not know: shown anyway, without their mods
