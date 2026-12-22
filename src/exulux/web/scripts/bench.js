@@ -25,11 +25,24 @@ const bench = {
   who: null, draft: [], skill: 0, target: 0, // target: number of a socket, "skill" (the gem itself) or "new"
   words: "", cut: "", tag: "", triggered: false, lineage: true, list: null, result: null, turn: 0, SHOWN: 60, more: 0,
 
+  saved: null, // the character's gems when the draft was made from them
+  follow: null, // { skill, how }: the change the guide above is making
+
+  // The character's gems can change elsewhere: in the guide above, on the Now page, in the history
   open() {
+    const f = this.follow, moved = this.saved !== JSON.stringify(app.me.skills);
     if (this.who !== app.me.id) this.reset();
+    else if (moved && f && JSON.stringify(this.clean()) !== this.saved) { // gems are being tried: they stay, with the change
+      const list = this.clean();
+      f.how(list);
+      this.draft = list.map(s => ({ ...s, supports: this.five(s.supports) }));
+      this.saved = JSON.stringify(app.me.skills);
+    } else if (moved) this.reset();
+    if (moved && f) this.skill = Math.max(0, this.draft.findIndex(s => s.name === f.skill));
+    if (moved) { this.result = this.list = null; this.target = this.draft.length ? this.free() : "new"; }
   },
   reset() {
-    this.who = app.me.id; this.result = this.list = null; this.target = 0; this.more = 0;
+    this.who = app.me.id; this.saved = JSON.stringify(app.me.skills); this.result = this.list = null; this.target = 0; this.more = 0;
     this.draft = app.me.skills.map(s => ({ name: s.name, level: s.level, supports: this.five(s.supports), ...(s.part && { part: s.part }) }));
     this.skill = Math.min(this.skill, Math.max(0, this.draft.length - 1));
     if (!this.draft.length) this.target = "new";
@@ -41,7 +54,7 @@ const bench = {
   changed() { return JSON.stringify(this.clean()) !== JSON.stringify(app.me.skills); },
   picksSkill() { return typeof this.target !== "number" || this.triggered; },
 
-  html: () => `<section id="gem-shot" class="gem-shot">${shots.gems()}</section><section id="goal-gems"></section><section id="bench" class="bench"><h2 class="away">Gems</h2><div id="rail" class="rail"></div><div id="stage" class="stage"></div>
+  html: () => `<section id="gem-shot" class="gem-shot">${shots.gems()}</section><section id="goal-gems"></section><section id="bench" class="bench"><div class="my-gems"><h2>${app.me.plan ? "Gems of this build" : "Gems on your character"}</h2><p class="hint wide">${app.me.plan ? "Try" : "What you take in the guide shows here. You can also try"} other gems: nothing changes until you choose “Keep these gems”.</p></div><div id="rail" class="rail"></div><div id="stage" class="stage"></div>
     <div id="vault" class="vault"></div></section>`,
 
   rail() {

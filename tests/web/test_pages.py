@@ -165,3 +165,58 @@ def test_a_support_takes_the_place_of_its_lesser_version_then_of_one_the_build_d
         page.locator("#goal-gems").get_by_role("button", name=f"I have it: {name}", exact=True).click()
         settle(page)
         assert follower() == [["Spark", supports]]
+
+
+def guide(page, does, gem):
+    page.locator("#goal-gems").get_by_role("button", name=f"{does}: {gem}", exact=True).click()
+    settle(page)
+
+
+def on_character(page):
+    """The gems shown in the lower part of the page, for the chosen skill."""
+    label = page.get_attribute(".ring .heart", "aria-label").removesuffix(", change this skill")
+    return label, page.eval_on_selector_all(".ring .socket.full", "all => all.map(b => b.getAttribute('aria-label').replace(/^Socket \\d, /, ''))")
+
+
+def test_gems_taken_in_the_guide_show_on_the_character_at_once(page, follower):
+    go(page, "gems")
+    guide(page, "I have it", "Orb of Storms")
+    guide(page, "I have it", "Spark")
+    assert on_character(page) == ("Spark", [])
+    guide(page, "I have it", "Rapid Casting II")
+    assert on_character(page) == ("Spark", ["Rapid Casting II"])
+    assert page.locator("[data-act='bench-keep']").count() == 0  # nothing left to save, and nothing to lose
+    guide(page, "Take out", "Rapid Casting II")
+    assert on_character(page) == ("Spark", []) and follower() == [["Orb of Storms", []], ["Spark", []]]
+    page.click("[data-act='goal-gems']")
+    settle(page)
+    assert sorted(follower()) == [["Orb of Storms", []], ["Spark", ["Controlled Destruction", "Rapid Casting II"]]]
+    assert page.locator("[data-act='bench-keep']").count() == 0
+    assert page.errors == []
+
+
+def test_a_gem_being_tried_stays_when_another_is_taken_in_the_guide(page, follower):
+    follower.set([{"name": "Spark", "supports": []}])
+    page.reload()
+    go(page, "gems")
+    page.fill("#vault-find", "Arcane Surge")
+    page.click("#vault-list [data-act='bench-put']")
+    settle(page)
+    guide(page, "I have it", "Rapid Casting II")
+    assert on_character(page) == ("Spark", ["Arcane Surge", "Rapid Casting II"])
+    assert follower() == [["Spark", ["Rapid Casting II"]]]  # the one being tried is not saved yet
+    page.click("[data-act='bench-keep']")
+    settle(page)
+    assert follower() == [["Spark", ["Arcane Surge", "Rapid Casting II"]]]
+
+
+def test_a_finished_skill_of_the_guide_can_be_changed(page, follower):
+    follower.set([{"name": "Spark", "supports": ["Controlled Destruction", "Rapid Casting II"]}, {"name": "Orb of Storms", "supports": []}])
+    page.reload()
+    go(page, "gems")
+    guide(page, "Change", "Spark")
+    guide(page, "Take out", "Controlled Destruction")
+    assert follower()[0] == ["Spark", ["Rapid Casting II"]]
+    guide(page, "Change", "Orb of Storms")
+    guide(page, "Take out", "Orb of Storms")
+    assert follower() == [["Spark", ["Rapid Casting II"]]]

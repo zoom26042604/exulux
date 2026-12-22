@@ -11,7 +11,7 @@ const goal = {
 
   reset() {
     const key = `${app.me.id} ${app.me.target?.key ?? ""}`;
-    if (this.who !== key) { this.who = key; this.act = null; this.picked = false; this.data.clear(); }
+    if (this.who !== key) { this.who = key; this.act = null; this.picked = false; this.data.clear(); this.editing.clear(); }
     if (app.me.plan) this.data.clear(); // a planned build can have changed since
   },
   async load() {
@@ -113,17 +113,42 @@ const goal = {
     <p class="hint wide">Filters chosen on the website are only here once the game has downloaded them. Save again after you change your build or your filter.</p>`),
 
   // --- Gems page ---
-  // One gem found at a time: first the skill, then each of its supports
-  have: (skill, support) => `<button class="link" data-act="have-gem" data-v="${value({ skill, support })}" aria-label="I have it: ${esc(support ?? skill)}">I have it</button>`,
+  // The guide fills the character: each gem is taken, or taken out, on its own. First the skill, then its supports
+  editing: new Set(), // finished skills whose gems are shown one by one again
+  step: (does, act, skill, support) => `<button class="link" data-act="${act}" data-v="${value({ skill, support })}" aria-label="${does}: ${esc(support ?? skill)}">${does}</button>`,
+  give(list, skill, support) {
+    const mine = list.find(s => s.name === skill);
+    if (!support) { if (!mine) list.push({ name: skill, level: null, supports: [] }); return; }
+    if (!mine || mine.supports.includes(support)) return;
+    const wanted = this.data.get(this.act).skills.find(s => s.name === skill).supports, family = bank.byName.get(support)?.family;
+    // It takes the place of a lesser version of itself or, once the sockets are full, of a support the build does not use
+    let out = family ? mine.supports.find(x => bank.byName.get(x)?.family === family) : undefined;
+    if (!out && mine.supports.length >= wanted.length) out = mine.supports.find(x => !wanted.includes(x));
+    mine.supports = [...mine.supports.filter(x => x !== out), support];
+    return out;
+  },
+  remove(list, skill, support) {
+    const i = list.findIndex(s => s.name === skill);
+    if (i < 0) return;
+    if (support) list[i].supports = list[i].supports.filter(x => x !== support); else list.splice(i, 1);
+  },
+  // Saves the change, and makes it in the gems being tried below too
+  fill(skill, how, done) {
+    const list = app.me.skills.map(s => ({ ...s, supports: [...s.supports] })), out = how(list);
+    bench.follow = { skill, how };
+    return change("skills", { skills: list }, `${done}${out ? `, in the place of ${out}` : ""}`).finally(() => { bench.follow = null; });
+  },
   gemRows(g) {
     const have = new Map(app.me.skills.map(s => [s.name, s]));
     return g.skills.map(s => {
       const mine = have.get(s.name), missing = s.supports.filter(x => !mine?.supports.includes(x));
       const note = (s.from > 1 ? `<small>from level ${s.from}${s.key ? "" : ", no key needed"}</small>` : s.key ? "" : "<small>no key needed</small>") + (app.me.plan ? "" : !mine ? "<small class=\"down\">to get</small>" : missing.length ? `<small class="down">${plural(missing.length, "support")} to add</small>` : "<small class=\"up\">ready</small>");
-      const named = !app.me.plan && mine ? missing : [], small = s.supports.filter(x => !named.includes(x));
-      return `<li><button data-gem="${esc(s.name)}">${gemPicture(s.name)}<span><b>${esc(s.name)}</b>${note}</span></button>${app.me.plan || mine ? "" : `<p class="have">${this.have(s.name)}</p>`}
-        ${small.length ? `<p class="with">${small.map(x => `<button data-gem="${esc(x)}" aria-label="${esc(x)}"${!app.me.plan && missing.includes(x) ? " class=\"missing\"" : ""}>${gemPicture(x)}</button>`).join("")}</p>` : ""}
-        ${named.length ? `<ul class="to-get">${named.map(x => `<li><button data-gem="${esc(x)}">${gemPicture(x)}<span>${esc(x)}</span></button>${this.have(s.name, x)}</li>`).join("")}</ul>` : ""}</li>`;
+      const mineToo = !app.me.plan && mine, open = mineToo && (missing.length || this.editing.has(s.name));
+      const line = x => `<li><button data-gem="${esc(x)}">${gemPicture(x)}<span>${esc(x)}</span></button>${missing.includes(x) ? this.step("I have it", "have-gem", s.name, x) : this.step("Take out", "drop-gem", s.name, x)}</li>`;
+      return `<li><button data-gem="${esc(s.name)}">${gemPicture(s.name)}<span><b>${esc(s.name)}</b>${note}</span></button>
+        ${app.me.plan ? "" : `<p class="have">${!mine ? this.step("I have it", "have-gem", s.name) : open ? this.step("Take out", "drop-gem", s.name) : this.step("Change", "edit-gem", s.name)}</p>`}
+        ${!s.supports.length ? "" : open ? `<ul class="to-get">${s.supports.map(line).join("")}</ul>`
+          : `<p class="with">${s.supports.map(x => `<button data-gem="${esc(x)}" aria-label="${esc(x)}"${!app.me.plan && missing.includes(x) ? " class=\"missing\"" : ""}>${gemPicture(x)}</button>`).join("")}</p>`}</li>`;
     }).join("");
   },
   // What can be found by then. The orb names follow the number of sockets
@@ -184,7 +209,7 @@ const goal = {
       const g = await this.load();
       if (!g || !$("goal-gems")) return;
       const same = JSON.stringify(g.skills.map(s => [s.name, s.supports])) === JSON.stringify(app.me.skills.map(s => [s.name, s.supports]));
-      box.innerHTML = `${head()}${this.limits(g.limits)}${this.growth(g)}${this.keys(g)}${this.lacks(g)}<ul class="road-gems goal-gems">${this.gemRows(g)}</ul>${app.me.plan || same ? "" : `<p class="row">${act("goal-gems", "I have all of these")}<small>This replaces the gems of your character.</small></p>`}${this.play(g)}`;
+      box.innerHTML = `${head()}${this.limits(g.limits)}${this.growth(g)}${this.keys(g)}${this.lacks(g)}${app.me.plan ? "" : `<p class="hint wide">Say what you have here, and it goes on your character.</p>`}<ul class="road-gems goal-gems">${this.gemRows(g)}</ul>${app.me.plan || same ? "" : `<p class="row">${act("goal-gems", "I have all of these")}<small>This replaces the gems of your character.</small></p>`}${this.play(g)}`;
     } catch (e) { box.innerHTML = `${head()}<p class="down">${esc(e.message)}</p>`; }
   },
 };
@@ -214,16 +239,9 @@ actions.play = async (v, form) => {
   } catch (e) { say(e.message, true); }
 };
 actions["goal-found"] = slot => look(() => { finder.slot = slot; finder.mode = "paste"; finder.view = "list"; finder.slots(); });
-actions["have-gem"] = ({ skill, support }) => {
-  const list = app.me.skills.map(s => ({ ...s, supports: [...s.supports] })), mine = list.find(s => s.name === skill);
-  if (!support) return change("skills", { skills: [...list, { name: skill, level: null, supports: [] }] }, `You have ${skill}`);
-  const wanted = goal.data.get(goal.act).skills.find(s => s.name === skill).supports, family = bank.byName.get(support)?.family;
-  // It takes the place of a lesser version of itself or, once the sockets are full, of a support the build does not use
-  let out = family ? mine.supports.find(x => bank.byName.get(x)?.family === family) : undefined;
-  if (!out && mine.supports.length >= wanted.length) out = mine.supports.find(x => !wanted.includes(x));
-  mine.supports = [...mine.supports.filter(x => x !== out), support];
-  return change("skills", { skills: list }, `You have ${support}${out ? `, in the place of ${out}` : ""}`);
-};
+actions["have-gem"] = ({ skill, support }) => goal.fill(skill, list => goal.give(list, skill, support), `You have ${support ?? skill}`);
+actions["drop-gem"] = ({ skill, support }) => goal.fill(skill, list => goal.remove(list, skill, support), `${support ?? skill} taken out`);
+actions["edit-gem"] = ({ skill }) => { goal.editing.add(skill); return goal.showGems(); };
 actions["goal-gems"] = () => change("skills", { skills: goal.data.get(goal.act).skills }, "These gems are now on your character");
 
 // Opens the passive tree on a jewel socket
