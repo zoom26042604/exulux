@@ -36,7 +36,7 @@ const live = {
       app.live = now;
       if (app.view === "now" && was !== !!now.on) return draw(true); // the block moves to the top once on
       if ($("live")) $("live").innerHTML = this.html();
-      $("zone").textContent = now.scene ? `In ${now.scene}` : "";
+      $("zone").textContent = zone();
     } catch { /* the next try will tell if the server has stopped */ }
   },
 };

@@ -135,6 +135,8 @@ const plan = {
   },
   // Passives between the character and this one
   cost(id) {
+    const step = [...this.route?.route ?? [], ...this.route?.nearby ?? [], ...this.route?.ascendancy ?? []].find(s => s.id === id);
+    if (step) return step.path.length;
     const from = new Map([[id, 0]]), queue = [id];
     while (queue.length) { const i = queue.shift(); if (state.alloc.has(i)) return from.get(i); for (const j of tree.links.get(i) ?? []) if (!from.has(j)) { from.set(j, from.get(i) + 1); queue.push(j); } }
     return 0;
@@ -154,6 +156,7 @@ const plan = {
   card() {
     const box = $("ps-card");
     box.hidden = this.pin === null;
+    if (this.narrow()) box.style.transform = "";
     if (this.pin !== null) box.innerHTML = `${act("ps-close", "×", undefined, "ps-x")}${this.text(this.pin, true)}<div class="ps-acts">${this.buttons(this.pin)}</div>`;
     box.querySelector(".ps-x")?.setAttribute("aria-label", "Close");
     document.querySelectorAll("#ps-list [data-act=\"ps-open\"]").forEach(b => b.setAttribute("aria-pressed", +b.dataset.v === this.pin));
@@ -188,7 +191,10 @@ const plan = {
   // Passives of the build at this act
   shown() { const sets = this.sets(); return sets[this.place(sets)] ?? []; },
   paint() {
-    const sets = this.sets(), at = this.place(sets), ascendancy = this.ascendancy(), key = JSON.stringify([app.me.id, ascendancy, sets, [...state.alloc.keys()]]);
+    const sets = this.sets(), at = this.place(sets);
+    // In the act the character plays, the way drawn is the one of the list: what to take next from where it is
+    if (this.live() && this.route) sets[at] = [...this.route.route, ...this.route.ascendancy].flatMap(s => s.path.map(n => n.id));
+    const ascendancy = this.ascendancy(), key = JSON.stringify([app.me.id, ascendancy, sets, [...state.alloc.keys()]]);
     if (this.drawn?.key !== key) {
       const pictures = new Map(stage().nodes.map(n => [n.id, n.icon]));
       for (const a of this.road?.acts ?? []) for (const s of [...a.build?.passives ?? [], ...a.build?.ascendancy ?? []]) if (s.icon) pictures.set(s.id, s.icon);

@@ -11,7 +11,7 @@ from exulux.app.service import App
 from exulux.app.store import Store
 
 SAMPLE = Path(__file__).parents[1] / "fixtures" / "builds" / "sample" / "late.build"
-TABS = ["now", "campaign", "passives", "gems", "gear", "character", "builds", "guide", "settings"]
+TABS = ["now", "campaign", "character", "gear", "gems", "passives", "builds", "guide", "settings"]
 WAIT = 60  # seconds: the first calculation of a page takes several, more on a busy computer
 # A block that could not be drawn shows its error instead of its content (`fill` in api.js), so the page itself does not fail
 BROKEN = "() => [...document.querySelectorAll('#main p.down:only-child')].filter(p => /undefined|null|not a function|not defined/.test(p.textContent)).map(p => p.textContent)"
@@ -51,7 +51,7 @@ def page(browser, site):
     page.on("pageerror", lambda e: page.errors.append(str(e)))
     page.on("response", lambda r: page.errors.append(f"{r.status} {r.url}") if "/api/" in r.url and r.status >= 400 else None)
     page.goto(site)
-    page.wait_for_selector("nav.tabs")
+    page.wait_for_selector(".tabs a")
     yield page
     page.close()
 
@@ -131,7 +131,7 @@ def follower(page):
     call("update", {"id": id, "level": 90})
     call("select", {"id": id})
     page.reload()
-    page.wait_for_selector("nav.tabs")
+    page.wait_for_selector(".tabs a")
     skills = lambda: [[s["name"], s["supports"]] for s in call(f"character?id={id}")["skills"]]
     skills.set = lambda skills: call("skills", {"id": id, "skills": skills})
     yield skills
@@ -233,4 +233,63 @@ def test_the_gear_page_offers_uniques_and_the_gems_page_extra_skills(page):
         boxes = page.eval_on_selector_all("#extras li", "all => all.flatMap(li => [...li.querySelectorAll(':scope > p')].map(p => [p.getBoundingClientRect().top - li.firstElementChild.getBoundingClientRect().bottom, p.clientWidth]))")
         assert boxes and all(under >= 0 and wide >= 180 for under, wide in boxes), boxes
     assert extra and not {x.lower() for x in extra} & {x.lower() for x in page.locator("#goal-gems > .goal-gems > li > button b").all_inner_texts()}
+    assert page.errors == []
+
+
+def test_the_act_chosen_under_the_page_is_the_one_every_page_shows(page):
+    go(page, "gems")
+    page.click('.stop[data-v="3"]')
+    settle(page)
+    for tab in ("gear", "passives", "settings"):
+        go(page, tab)
+        assert page.get_attribute('.stop[data-v="3"]', "aria-checked") == "true"
+    assert page.inner_text('[data-of="CombinedDPS"]').startswith("of ")  # Ada follows a build: its number is beside hers
+    page.focus('.stop[data-v="3"]')
+    page.keyboard.press("ArrowRight")
+    settle(page)
+    assert page.evaluate("document.activeElement.dataset.v") == "4"
+    assert page.errors == []
+
+
+def test_the_size_of_the_interface_is_kept(page):
+    go(page, "settings")
+    assert page.inner_text("#size output") == "85%"
+    page.click('#size [aria-label="Larger"]')
+    settle(page)
+    page.reload()
+    page.wait_for_selector("#size output")
+    assert page.inner_text("#size output") == "90%"
+    assert page.evaluate("getComputedStyle(document.querySelector('.top')).zoom") == "0.9"
+    page.click('#size [aria-label="Smaller"]')
+    settle(page)
+    assert page.errors == []
+
+
+def test_passive_opened_from_the_list_shows_beside_the_tree(page):
+    go(page, "passives")
+    page.click('.stop[data-v="1"]')
+    settle(page)
+    assert page.inner_text("#ps-title") == "Act 1"
+    page.locator('#ps-list [data-act="ps-open"]').first.click()
+    page.wait_for_selector("#ps-card.on")
+    assert page.inner_text("#ps-card h3") == page.locator("#ps-list .ps-row b").first.inner_text()
+    page.keyboard.press("Escape")
+    page.wait_for_selector("#ps-card", state="hidden")
+    page.fill("#ps-find", "maximum life")
+    assert int(page.inner_text("#ps-found").split()[0]) > 5
+    assert page.errors == []
+
+
+def test_campaign_choice_is_made_on_the_tree(page):
+    go(page, "passives")
+    page.locator("#ps-list button", has_text="Venom Draught").click()
+    option = page.locator("#ps-card .opt", has_text="Mana Regeneration Rate")
+    option.click()
+    page.wait_for_selector('#ps-card .opt[aria-pressed="true"]:has-text("Mana Regeneration Rate")')
+    settle(page)
+    rewards = page.evaluate("fetch('/api/overview').then(r => r.json()).then(o => fetch('/api/character?id=' + o.current)).then(r => r.json()).then(c => c.quests)")
+    assert rewards["venom-draught"] == 2
+    page.locator("#ps-list button", has_text="25% increased Mana Regeneration Rate").wait_for()
+    page.click("#ps-card >> text=I do not have it yet")
+    settle(page)
     assert page.errors == []
