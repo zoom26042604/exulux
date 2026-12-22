@@ -2,7 +2,7 @@
 
 Versions follow [SemVer](https://semver.org): something new raises the middle number, a fix or new game data raises the last one. They do not follow the versions of the game.
 
-## Unreleased
+## 2.1.2 (2026-12-22)
 
 - Following the game: the level of a character whose name has accents was not read if you had typed the name without them.
 
