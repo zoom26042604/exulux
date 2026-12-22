@@ -62,7 +62,7 @@ Also write the `campaign.json` of the new league. Without it, the application wo
 ## Layout
 
 ```
-leagues/<id>/          league.json (dates, patches, tree and PoB versions), campaign.json (rewards, and the road act by act), extras.json (skills worth trying outside a build)
+leagues/<id>/          league.json (dates, patches, tree and PoB versions), campaign.json (rewards, and the road act by act), extras.json (skills worth trying outside a build), loot.json (item names the loot filter needs)
 src/exulux/
   pob/                 Path of Building: installation, engine, passive tree
   builds/              .build files, import, share codes, tiers, values, runes, comparison between PoB versions
@@ -88,6 +88,7 @@ vendor/, output/       downloaded or generated, never tracked
 | Change how screenshots are read | `app/screenshot.py` (text, items), `app/skill_panel.py` (the Skills panel and its icons) |
 | Correct a campaign reward or a step of the road | `leagues/<id>/campaign.json` |
 | Suggest a skill outside the builds | `leagues/<id>/extras.json`, rules in `app/options.py` |
+| Correct a name or a colour of the loot filter | `leagues/<id>/loot.json`, `app/lootfilter.py` |
 | Correct when something starts to drop | `drops` in `leagues/<id>/campaign.json` |
 | Change a page | the file of the same name in `web/scripts/` |
 | Change colours, sizes or spacing | `web/styles/tokens.css` |

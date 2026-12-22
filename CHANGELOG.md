@@ -4,6 +4,9 @@ Versions follow [SemVer](https://semver.org): something new raises the middle nu
 
 ## Unreleased
 
+- New Loot filter page: one filter for all your characters, which follows the area you are in. Download it, save it in the game's folder or copy its text.
+- New Merchants page: the texts to paste in the search box of a merchant, for your build and the act you choose. They were in Inventory before.
+- Loot filter: Exulux writes a whole filter of its own for a build, which changes with each act. It shows the build's gear first, then currency, uniques, gems and gear of the kind the build wears, and hides the rest once the campaign is over. You can still keep the filter you use behind the build's lines.
 - The installer is 39 MB instead of 140 MB, and the first start is faster: Exulux comes with its pictures already made.
 - Updates only download what changed, a few MB most of the time. If the new version does not start, the one before comes back by itself.
 - A download that was cut goes on where it stopped.

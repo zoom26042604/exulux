@@ -1,5 +1,5 @@
 // Application frame: character header, navigation, and dispatch of actions.
-const TABS = [["now", "Now"], ["campaign", "Campaign"], ["character", "Character"], ["gear", "Inventory"], ["gems", "Skills"], ["passives", "Passives"], ["builds", "Builds"], ["guide", "Guide"], ["settings", "Settings"]];
+const TABS = [["now", "Now"], ["campaign", "Campaign"], ["character", "Character"], ["gear", "Inventory"], ["gems", "Skills"], ["passives", "Passives"], ["builds", "Builds"], ["loot", "Loot filter"], ["merchants", "Merchants"], ["guide", "Guide"], ["settings", "Settings"]];
 const newVersion = () => app.release?.version ? act("update-show", `Exulux ${esc(app.release.version)} is out`, undefined, "link") : "";
 // True for pages shown without a character header
 const alone = () => !app.me;
@@ -16,7 +16,7 @@ function frame() {
   return `<a class="skip" href="#main">Skip to the page</a><header class="top">
     <a class="who" href="#builds" title="All characters">${m.art ? `<img src="${ASSETS}/art/${esc(m.art)}" alt="" width="40" height="40">` : ""}<span><b>${esc(m.name)}</b><small>${esc(s.ascendancy || s.class)}, level ${m.level}<span id="zone">${esc(zone())}</span></small></span></a>
     ${m.level < 100 && !m.plan ? `<button class="btn" id="up" data-act="level" data-v="${m.level + 1}" aria-label="I am level ${m.level + 1}" title="I am level ${m.level + 1}">+1</button>` : ""}
-    <nav class="tabs" aria-label="Pages"><ul>${TABS.slice(0, -2).map(tab).join("")}</ul><ul>${TABS.slice(-2).map(tab).join("")}</ul></nav></header>
+    <nav class="tabs" aria-label="Pages"><ul>${TABS.slice(0, -4).map(tab).join("")}</ul><ul>${TABS.slice(-4).map(tab).join("")}</ul></nav></header>
     <main id="main" class="stage" tabindex="-1">${view.html()}</main>${hud.html()}`;
 }
 

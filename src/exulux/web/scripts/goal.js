@@ -40,6 +40,7 @@ actions["goal-act"] = async act => {
   if (app.view === "passives") await plan.showAct();
   if (app.view === "gems") await goal.showGems();
   if (app.view === "gear") await bag.load();
+  if (app.view === "merchants") await merchants.draw();
 };
 // Opens the passive tree on a jewel socket
 actions["goal-socket"] = id => { plan.asked = id; location.hash = "#passives"; };

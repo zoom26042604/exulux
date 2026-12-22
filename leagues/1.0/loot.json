@@ -1,0 +1,90 @@
+{
+ "about": "Names the loot filter made by Exulux needs. classes: from a type of Path of Building (and its subtype) to the class a filter knows. great and good: the currency to notice, our own choice for a character that finds its gear. supplies: small once the campaign is over. A name the game does not know can stop a filter from loading: check them each league, and after a patch that renames items.",
+ "sources": [
+  "https://www.pathofexile.com/item-filter/about",
+  "names checked in the NeverSink filter 1.0.1a of 2026-12-18, made after patch 1.0.0c"
+ ],
+ "checked": "2026-12-22",
+ "classes": {
+  "Bow": "Bows",
+  "Crossbow": "Crossbows",
+  "Dagger": "Daggers",
+  "One Hand Mace": "One Hand Maces",
+  "Two Hand Mace": "Two Hand Maces",
+  "One Hand Sword": "One Hand Swords",
+  "Two Hand Sword": "Two Hand Swords",
+  "Spear": "Spears",
+  "Staff": "Staves",
+  "Staff Warstaff": "Quarterstaves",
+  "Talisman": "Talismans",
+  "Wand": "Wands",
+  "Sceptre": "Sceptres",
+  "Trap": "Traps",
+  "Focus": "Foci",
+  "Quiver": "Quivers",
+  "Shield Armour": "Tower Shields",
+  "Shield Armour/Energy Shield": "Crest Shields",
+  "Shield Armour/Evasion": "Targes",
+  "Shield Evasion": "Bucklers",
+  "Body Armour": "Body Armours",
+  "Helmet": "Helmets",
+  "Gloves": "Gloves",
+  "Boots": "Boots",
+  "Amulet": "Amulets",
+  "Ring": "Rings",
+  "Belt": "Belts"
+ },
+ "quest": [
+  "Quest Items",
+  "Instance Local Items",
+  "Vault Keys",
+  "Pinnacle Keys"
+ ],
+ "maps": [
+  "Waystones",
+  "Map Fragments",
+  "Tablet",
+  "Expedition Logbook"
+ ],
+ "currency": [
+  "Stackable Currency",
+  "Omen",
+  "Incubators"
+ ],
+ "great": [
+  "Mirror of Kalandra",
+  "Hinekora's Lock",
+  "Divine Orb",
+  "Fracturing Orb",
+  "Perfect Chaos Orb",
+  "Perfect Exalted Orb",
+  "Perfect Jeweller's Orb"
+ ],
+ "good": [
+  "Chaos Orb",
+  "Greater Chaos Orb",
+  "Exalted Orb",
+  "Greater Exalted Orb",
+  "Orb of Annulment",
+  "Orb of Chance",
+  "Orb of Alchemy",
+  "Regal Orb",
+  "Greater Regal Orb",
+  "Perfect Regal Orb",
+  "Vaal Orb",
+  "Gemcutter's Prism",
+  "Artificer's Orb",
+  "Lesser Jeweller's Orb",
+  "Greater Jeweller's Orb"
+ ],
+ "supplies": [
+  "Scroll of Wisdom",
+  "Orb of Transmutation",
+  "Orb of Augmentation",
+  "Transmutation Shard",
+  "Regal Shard",
+  "Artificer's Shard",
+  "Alchemy Shard",
+  "Chance Shard"
+ ]
+}
