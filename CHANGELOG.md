@@ -6,6 +6,7 @@ Versions follow [SemVer](https://semver.org): something new raises the middle nu
 
 - The gear of each act is gear you find without trading: ordinary rings, amulets and belts that vendors sell or monsters drop, never a base of the Atlas such as Biostatic Ring or Corona Amulet, and two to four good modifiers on each item, those that help the most. The complete build keeps its own gear.
 - The skill bar has eight places, not seven.
+- An item that came with the effect of a rune but not its socket lost that effect when a socket was added. Exulux now finds the rune back.
 
 ## 1.8.1 (2026-12-22)
 

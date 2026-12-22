@@ -663,6 +663,8 @@ function A.sockets(slotName, names)
   for _, n in ipairs(names) do
     if not valid[n] then return json.encode({ error = "“" .. tostring(n) .. "” does not go in this item." }) end
   end
+  local unknown = poe2_unknown_rune(item)
+  if unknown then return json.encode({ error = "No rune Path of Building knows gives “" .. unknown .. "”, so changing the sockets would lose it. Copy the item again from the game." }) end
   return json.encode({ raw = poe2_with_runes(item, names):BuildRaw() })
 end
 
