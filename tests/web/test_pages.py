@@ -296,6 +296,17 @@ def test_an_item_is_checked_worn_corrected_and_taken_off(page):
     assert page.errors == []
 
 
+def test_an_item_read_in_a_picture_is_compared_at_once(page):
+    page.route("**/api/screenshot", lambda r: r.fulfill(json={"text": FOUND, "doubt": []}))  # what Windows would have read
+    go(page, "gear")
+    page.click("[data-act='gear-tool'][data-v='\"check\"']")
+    page.set_input_files("[data-shot-file]", {"name": "item.png", "mimeType": "image/png", "buffer": b"picture"})
+    page.wait_for_selector("#gear-mid .item-card")
+    settle(page)
+    assert "Doom Paw" in page.inner_text("#gear-mid") and page.locator("#gear-right [data-act='equip']").count() == 1
+    assert page.errors == []
+
+
 def test_every_tool_of_the_inventory_opens_and_goes_back(page):
     go(page, "gear")
     for tool in ("check", "uniques", "forge", "vendor", "filter"):

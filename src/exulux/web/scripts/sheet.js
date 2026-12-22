@@ -115,7 +115,7 @@ const sheet = {
       <p class="ch-note">${p.spent} of ${p.earned} passive points spent, and ${p.ascendancy} of 8 ascendancy points.</p>
       <h3 class="ghead">Advice favours</h3><div class="ch-stack">${FOCUS.map(([k, t]) => `<button class="gbtn" data-act="sheet-set" data-v="${value({ focus: k })}" aria-pressed="${m.focus === k}">${t}</button>`).join("")}</div>
       ${set("enemy", "Numbers are counted against", Object.entries(app.over.enemies), m.enemy)}
-      ${set("penalty", "Resistance penalty from the campaign", [0, -10, -20, -30, -40, -50, -60].map(x => [String(x), `${fmt(x)}%`]), String(m.penalty))}<p class="ch-note">Change it until the resistances here match the ones in the game.</p>
+      ${set("penalty", "Resistance penalty from the campaign", [0, -10, -20, -30, -40, -50, -60].map(x => [String(x), `${fmt(x)}%`]), String(m.penalty))}<p class="ch-note">It follows your level, 10% more after each act. Change it if the resistances do not match the ones in the game.</p>
       <h3 class="ghead">When you fight, usually</h3><div class="ch-ticks">${Object.entries(app.over.conditions).map(([k, t]) => `<label><input type="checkbox" id="when-${k}" data-when="${k}"${m.conditions.includes(k) ? " checked" : ""}><span>${esc(t)}</span></label>`).join("")}</div>
       <p class="ch-note">Passives and items that need one of these count for nothing until you tick it.</p>`;
   },

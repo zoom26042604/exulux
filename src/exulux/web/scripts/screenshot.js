@@ -43,7 +43,7 @@ const shots = {
     const list = names => names.map(n => [n, n]);
     return `<li><div class="read-name">${gemPicture(s.name)}<b>${esc(s.name)}</b><label>Level <input type="number" min="1" max="40" data-read-level="${i}" value="${s.level ?? ""}" placeholder="?"></label></div>
       ${s.boosted ? `<p class="gm-dim">The game shows ${s.shown} in blue: bonuses are included. Type the level of the gem itself, or leave it empty.</p>` : ""}
-      ${s.cut ? "<p class=\"gm-dim\">Its sockets are cut off in this picture, so its supports stay as they are.</p>" : s.supports.length ? `<ul>${s.supports.map((x, k) => `<li class="${x.sure ? "" : "unsure"}">
+      ${s.cut ? "<p class=\"gm-dim\">Its sockets do not show in this picture, so its supports stay as they are.</p>" : s.supports.length ? `<ul>${s.supports.map((x, k) => `<li class="${x.sure ? "" : "unsure"}">
         ${x.seen ? `<img src="data:image/png;base64,${x.seen}" alt="In your screenshot" width="44" height="44">` : ""}<span class="read-found">${x.pick ? gemPicture(x.pick) : ""}</span>
         <select data-read="${i},${k}" aria-label="Support ${k + 1} of ${esc(s.name)}">${options(list(x.options), x.pick)}${
           s.others.length ? `<optgroup label="Others">${options(list(s.others.filter(n => !x.options.includes(n))), x.pick)}</optgroup>` : ""}<option value=""${x.pick ? "" : " selected"}>Leave it empty</option></select></li>`).join("")}</ul>`

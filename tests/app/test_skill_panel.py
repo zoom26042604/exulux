@@ -28,7 +28,7 @@ ICONS = {
 def panel(scale=1.0, height=560) -> bytes:
     im = Image.new("RGB", (900, 560), "#15120f")
     d = ImageDraw.Draw(im)
-    for name, supports in {"Spark": ["Cross", "Moon", None], "Frost Bomb": [], "Entangle": ["Bars"]}.items():
+    for name, supports in {"Spark": ["Cross", "Moon", None], "Frost Bomb": [None], "Entangle": ["Bars"]}.items():
         for i, support in enumerate(supports):
             x, y = LEFT + 46 + 80 * i, ROWS[name] + 62
             d.ellipse((x - 20, y - 20, x + 20, y + 20), fill="#c8a050")
@@ -77,6 +77,12 @@ def test_icons_are_recognised(text, tmp_path):
 def test_sockets_cut_by_the_edge_are_not_guessed(text):
     text()
     last = skill_panel.read(panel(height=542), {"Spark", "Frost Bomb", "Entangle"})[-1]
+    assert last["name"] == "Entangle" and last["cut"] and not last["icons"]
+
+
+def test_sockets_hidden_by_the_edge_are_not_empty_ones(text):
+    text()
+    last = skill_panel.read(panel(height=524), {"Spark", "Frost Bomb", "Entangle"})[-1]  # only the top of the ring shows
     assert last["name"] == "Entangle" and last["cut"] and not last["icons"]
 
 
