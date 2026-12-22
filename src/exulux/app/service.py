@@ -11,7 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from functools import wraps
 from importlib.metadata import version
 from pathlib import Path
-from threading import Lock
+from threading import Lock, get_ident
 from typing import Any
 
 from ..builds.build_file import BuildFile
@@ -44,7 +44,7 @@ def _in_engine(f):
     """PoB has a single global state: everything that touches it goes through the same thread."""
     @wraps(f)
     def run(self, *args, **kwargs):
-        return self._thread.submit(_then_free, f, self, *args, **kwargs).result()
+        return self._ask(f, self, *args, **kwargs)
     return run
 
 
@@ -73,7 +73,9 @@ class App:
         self.campaign = Campaign.load(self.league)
         self._default_log, self._log_searched = log, log is not None
         self._thread, self._pictures_lock = ThreadPoolExecutor(1), Lock()
+        self._engine_thread: int | None = None
         self._memo: dict[tuple, Any] = {}
+        self._memo_lock = Lock()
         data = json.dumps([self.campaign.rewards, self.campaign.acts, self.campaign.drops], sort_keys=True)  # changes with a data update
         self._disk = DiskCache(assets / "results.db", f"{version('exulux')} {self.league.id} {self.league.pob_commit} "
                                                       f"{hashlib.md5(data.encode()).hexdigest()} {_code_date()}")
@@ -90,6 +92,7 @@ class App:
 
     @_in_engine
     def _start(self) -> None:
+        self._engine_thread = get_ident()
         self.engine, self.tree = PobEngine(), TreeIndex(self.league.tree_version)
         self.engine.run("newBuild()")
         self.icons = write_assets(self.assets, self.engine, self.tree)
@@ -107,6 +110,12 @@ class App:
         self.areas = {(a["act"], a["name"]): a for a in self.workshop.areas()}
         self.links, self.starts = self.advisor.links()
         self.sid = {v: k for k, v in self.tree.by_string_id.items()}
+
+    def _ask(self, f, *args, **kwargs) -> Any:
+        """Runs `f` in PoB's thread, after what it is already doing. From that thread, runs it at once: waiting for itself would never end."""
+        if get_ident() == self._engine_thread:
+            return f(*args, **kwargs)
+        return self._thread.submit(_then_free, f, *args, **kwargs).result()
 
     def close(self) -> None:
         self._thread.shutdown()
@@ -135,23 +144,41 @@ class App:
         return self._loaded[1]
 
     def _remember(self, state: dict, what: str, compute) -> Any:
+        """A result already known comes back at once, even while PoB calculates something else."""
+        value = self._known(self._result_key(state, what))
+        return copy.deepcopy(self._ask(self._compute, state, what, compute) if value is None else value)
+
+    def _result_key(self, state: dict, what: str) -> tuple:
         target = self._target(state)  # advice also changes when the target build changes
-        key = (self._key(state), what, target and target["key"])
-        if key not in self._memo:
-            value = self._disk.get(key)
-            if value is None:
-                value = compute()
-                self._disk.put(key, value)
+        return self._key(state), what, target and target["key"]
+
+    def _known(self, key: tuple) -> Any:
+        with self._memo_lock:
+            value = self._memo.get(key)
+        if value is None and (value := self._disk.get(key)) is not None:
+            self._keep(key, value)
+        return value
+
+    def _keep(self, key: tuple, value: Any) -> None:
+        with self._memo_lock:
             while len(self._memo) >= MEMORY:
                 self._memo.pop(next(iter(self._memo)))
             self._memo[key] = value
-        return copy.deepcopy(self._memo[key])
+
+    def _compute(self, state: dict, what: str, compute) -> Any:
+        key = self._result_key(state, what)  # the target build may have changed, or the result been found, while waiting for PoB
+        value = self._known(key)
+        if value is None:
+            value = compute()
+            self._disk.put(key, value)
+            self._keep(key, value)
+        return value
 
     # --- reading ----------------------------------------------------------
     def _picture(self, ascendancy: str | None, class_name: str) -> str | None:
         look = ascendancy or class_name
         if look not in self._art:
-            self._art[look] = write_art(ascendancy or "", class_name, self.assets, self.icons)
+            self._art[look] = self._ask(write_art, ascendancy or "", class_name, self.assets, self.icons)
         return self._art[look]
 
     def _summary(self, id: int) -> dict:
@@ -162,7 +189,6 @@ class App:
                 "art": self._picture(ascendancy, s["class"]), "aim": target and target["name"],
                 "last": self.store.history(id, 1)[0]["at"]}
 
-    @_in_engine
     def overview(self) -> dict:
         characters = [self._summary(c["id"]) for c in self.store.characters(self.league.id)]
         current = self.store.get("current")
@@ -176,7 +202,6 @@ class App:
                 "drops": {k: v for k, v in self.campaign.drops.items() if k in ("supportSockets", "supportTier", "jewels")},
                 "acts": [{k: a[k] for k in ("act", "levels", "focus")} for a in self.campaign.acts]}
 
-    @_in_engine
     def character(self, id: int) -> dict:
         """Everything the character sheet shows."""
         state = self.store.state(id)
@@ -213,7 +238,6 @@ class App:
                         "supports": [self._gem(x) for x in _support_ids(s)]} | ({"part": s["part"]} if s.get("part") else {}))
         return out
 
-    @_in_engine
     def advice(self, id: int) -> dict:
         """Passives and gems: what to take now."""
         state = self.store.state(id)
@@ -222,7 +246,6 @@ class App:
             state, char.to_build(self.store.state(target["plan"]), self.campaign))) if target else []
         return self._remember(state, "route", lambda: self._route(state)) | {"gems": gems}
 
-    @_in_engine
     def route(self, id: int) -> dict:
         """Passives only, in the order to take them."""
         state = self.store.state(id)
@@ -310,7 +333,6 @@ class App:
         cards = gem_cards(self.engine, names, self.icons, self.pictures)
         return [e | {"cards": {n: cards[n] for n in (e["skill"], *e["add"], *e["remove"]) if n in cards}} for e in out]
 
-    @_in_engine
     def road(self, id: int) -> dict:
         """The campaign act by act: where to go, what to take, and what the build needs at each act."""
         state = self.store.state(id)
@@ -388,7 +410,6 @@ class App:
                 # flasks drop all the time: the filter would ring for each of them
                 "bases": [i["base"] for i in items if i.get("base") and not i["slot"].startswith("Flask")]}
 
-    @_in_engine
     def goal(self, id: int, act: int = 0) -> dict | None:
         """What the build should look like at the end of an act, or when complete (0): gear, gems, passives and numbers."""
         plan = self._plan(self.store.state(id))
@@ -555,7 +576,6 @@ class App:
         self.store.state(id)
         self.store.set(f"road:{id}", sorted(set(self.store.get(f"road:{id}", [])) - {step} | ({step} if done else set())))
 
-    @_in_engine
     def gear(self, id: int) -> list[dict]:
         state = self.store.state(id)
 
@@ -832,6 +852,7 @@ class App:
         state["play"] = {k: play.get(k, "").strip() for k in PLAY if play.get(k, "").strip()}
         self.store.save(id, state, "How to play")
 
+    @_in_engine
     def update(self, id: int, values: dict) -> None:
         """Simple settings: name, level, penalty, priority, combat situation, target build."""
         def edit(state):

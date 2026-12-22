@@ -2,6 +2,12 @@
 
 Versions follow [SemVer](https://semver.org): something new raises the middle number, a fix or new game data raises the last one. They do not follow the versions of the game.
 
+## Unreleased
+
+- Pages already calculated, and the list of characters, open at once while Path of Building calculates something else. They used to wait for it to finish.
+- Changing the level or another setting during a calculation waits for its turn. It could change the build being calculated, and give wrong numbers.
+- The file of your characters has a format number. An older Exulux will refuse a file written in a newer format, instead of risking damage to it.
+
 ## 1.7.1 (2026-12-21)
 
 - The vendor search is also on the Now page, and follows the act the character is in: at level 10 it looks for what helps in act 1, not for what the finished build wants.
