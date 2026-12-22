@@ -55,6 +55,12 @@
   .tree-which { position: absolute; left: 50%; top: var(--gap-2); translate: -50% 0; display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0 1rem; padding: .375rem .75rem; background: var(--ground); }
   .tree-which[hidden] { display: none; }
   .tree-which .chosen { color: var(--gold-bright); }
+  .gains { display: flex; flex-wrap: wrap; gap: 0 .75rem; font-variant-numeric: tabular-nums; }
+  .gains small { color: var(--text-soft); }
+  #extras { margin-top: var(--gap-3); }
+  #extras > ul { margin-top: var(--gap-2); }
+  #extras li > p { padding-left: 4rem; margin-top: .25rem; }
+  @media (max-width: 30rem) { #extras li > p { padding-left: 0; } }
   .loot { margin-top: var(--gap-2); }
   .play { margin-top: var(--gap-3); }
   .fights { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr)); gap: var(--gap-3) var(--gap-5); }

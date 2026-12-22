@@ -220,3 +220,17 @@ def test_a_finished_skill_of_the_guide_can_be_changed(page, follower):
     guide(page, "Change", "Orb of Storms")
     guide(page, "Take out", "Orb of Storms")
     assert follower() == [["Spark", ["Rapid Casting II"]]]
+
+
+def test_the_gear_page_offers_uniques_and_the_gems_page_extra_skills(page):
+    go(page, "gear")
+    offered = page.locator("[data-instead] .UNIQUE")
+    assert offered.count() and page.locator("[data-instead] .gains").first.inner_text()
+    go(page, "gems")
+    extra = page.locator("#extras li b").all_inner_texts()
+    for width in (320, 1440):  # each text under its skill, wide enough to read
+        page.set_viewport_size({"width": width, "height": 900})
+        boxes = page.eval_on_selector_all("#extras li", "all => all.flatMap(li => [...li.querySelectorAll(':scope > p')].map(p => [p.getBoundingClientRect().top - li.firstElementChild.getBoundingClientRect().bottom, p.clientWidth]))")
+        assert boxes and all(under >= 0 and wide >= 180 for under, wide in boxes), boxes
+    assert extra and not {x.lower() for x in extra} & {x.lower() for x in page.locator("#goal-gems > .goal-gems > li > button b").all_inner_texts()}
+    assert page.errors == []

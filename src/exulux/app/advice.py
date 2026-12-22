@@ -8,13 +8,13 @@ from ..builds.importer import load_into_engine
 from ..sheet.assets import gem_cards
 from . import character as char
 from .core import in_engine, support_ids
-from .goals import Goals
+from .options import Options
 
 ROUTE_POINTS = 12, 40  # shortest and longest suggested route
 ROUTE_AHEAD = 10  # points shown after the ones to spend now
 
 
-class Advice(Goals):
+class Advice(Options):
     def advice(self, id: int) -> dict:
         """Passives and gems: what to take now."""
         state = self.store.state(id)

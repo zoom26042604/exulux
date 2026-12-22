@@ -4,6 +4,8 @@ Versions follow [SemVer](https://semver.org): something new raises the middle nu
 
 ## 1.8.0 (2026-12-22)
 
+- “Gear to aim for” shows, under each rare, the uniques that are as good by that act or make you much faster, with what they change and the lines Path of Building does not count. A unique of a build has a rare to take its place.
+- The Gems page suggests skills outside the build: to move faster, for bosses and to stay alive. Some go in the second weapon set, such as Pounce with a talisman, to run maps as a Werewolf.
 - Path of Building 0.27.0: it knows the new and changed uniques of 1.0, and calculates Toxic Growth, Necrotic Poison and Plague Bearer better.
 - The guide of the Gems page fills your character: “I have it” on each skill gem and each support, one at a time as you find them, and “Take out” to go back. A support takes the place of its lesser version. The gems on your character, below, follow at once, and what you are trying there is kept.
 - The Now page fits on about one screen: passives, gems and gear side by side. A gem for a later level is folded under “Later”. The Character, Gems and Gear pages are shorter too, and what you unfold stays open.

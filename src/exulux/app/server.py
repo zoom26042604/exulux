@@ -31,6 +31,8 @@ GET = {
     "live": lambda app, id: app.live(id),
     "bank": lambda app, id: app.bank(),
     "goal": lambda app, id, act=0: app.goal(id, act),
+    "goal-uniques": lambda app, id, act=0: app.goal_uniques(id, act),
+    "extras": lambda app, id, act=0: app.extras(id, act),
     "road": lambda app, id: app.road(id),
     "release": lambda app, id: app.newer(),
     "filters": lambda app, id: lootfilter.bases() if lootfilter.folder().is_dir() else [],
@@ -130,7 +132,7 @@ class Handler(BaseHTTPRequestHandler):
         id = int(query["id"][0]) if re.fullmatch(r"\d+", query.get("id", [""])[0]) else 0
         if path.startswith("/api/"):
             action = GET.get(path[5:])
-            more = [int(query["act"][0])] if re.fullmatch(r"\d", query.get("act", [""])[0]) and path == "/api/goal" else []
+            more = [int(query["act"][0])] if re.fullmatch(r"\d", query.get("act", [""])[0]) and path in ("/api/goal", "/api/goal-uniques", "/api/extras") else []
             return self._api(lambda: action(self.app, id, *more)) if action else self._json(404, {"error": "Unknown request."})
         if path == "/":
             return self._file(WEB, "index.html")

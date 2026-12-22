@@ -35,9 +35,7 @@ class Goals(Core):
             raise ValueError("This act does not exist.")
 
         def compute() -> dict:
-            state = self._at_act(plan, act) if act else copy.deepcopy(plan)
-            if not act:
-                state["build"]["skills"] = [s for s in state["build"]["skills"] if self._in_use(s, state["level"])]
+            state = self._stage_state(plan, act)
             reach, before = self.campaign.reach(act), self.campaign.reach(act - 1)
             limits = {"sockets": self.campaign.allows("supportSockets", reach), "others": self.campaign.allows("supportSockets", before),
                       "tier": self.campaign.allows("supportTier", reach)} if act and self.campaign.drops else None
@@ -129,6 +127,14 @@ class Goals(Core):
         return {"label": label, "from": low, "to": high, "runes": runes,
                 # flasks drop all the time: the filter would ring for each of them
                 "bases": [i["base"] for i in items if i.get("base") and not i["slot"].startswith("Flask")]}
+
+    def _stage_state(self, plan: dict, act: int) -> dict:
+        """A planned build at the end of an act, or complete (0)."""
+        if act:
+            return self._at_act(plan, act)
+        state = copy.deepcopy(plan)
+        state["build"]["skills"] = [s for s in state["build"]["skills"] if self._in_use(s, state["level"])]
+        return state
 
     def _at_act(self, plan: dict, act: int) -> dict:
         """A planned build, cut down to what a character has at the end of an act."""

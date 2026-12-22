@@ -11,8 +11,8 @@ from ..league import League
 
 
 class Campaign:
-    def __init__(self, rewards: list[dict], acts: list[dict] | None = None, drops: dict | None = None):
-        self.rewards, self.acts, self.drops = rewards, acts or [], drops or {}
+    def __init__(self, rewards: list[dict], acts: list[dict] | None = None, drops: dict | None = None, extras: list[dict] | None = None):
+        self.rewards, self.acts, self.drops, self.extras = rewards, acts or [], drops or {}, extras or []
         for a in self.acts:
             seen: dict[str, int] = {}
             for s in a["steps"]:  # a zone can come back later in the act
@@ -22,9 +22,11 @@ class Campaign:
 
     @classmethod
     def load(cls, league: League) -> Campaign:
-        file = league.folder / "campaign.json"
-        data = json.loads(file.read_text(encoding="utf-8")) if file.exists() else {}
-        return cls(data.get("rewards", []), data.get("acts"), data.get("drops"))
+        def read(name: str) -> dict:
+            file = league.folder / name
+            return json.loads(file.read_text(encoding="utf-8")) if file.exists() else {}
+        data = read("campaign.json")
+        return cls(data.get("rewards", []), data.get("acts"), data.get("drops"), read("extras.json").get("skills"))
 
     # --- what can be found, and when ---------------------------------------
     def allows(self, kind: str, level: int) -> int:

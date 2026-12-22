@@ -61,7 +61,45 @@ const goal = {
       ${runes.length ? `<p class="runes">${[...new Set(runes)].map(r => `${i.sockets.art?.[r] ? `<img src="${ASSETS}/items/${esc(i.sockets.art[r])}" alt="">` : ""}${esc(r)}${runes.filter(x => x === r).length > 1 ? " ×2" : ""}`).join(" ")}</p>` : ""}
       ${i.trade ? `<p><a class="link" href="${esc(i.trade)}" target="_blank" rel="noopener">Search the trade site</a></p>` : ""}
       ${i.slot.startsWith("Jewel ") ? `<p>${act("goal-socket", "Show the socket on the tree", +i.slot.slice(6), "link")}</p>` : ""}
-      ${app.me.plan ? "" : `<p class="worn">${mine ? `You wear <b class="${mine.rarity}">${esc(itemName(mine))}</b>` : "You wear nothing here yet."} ${act("goal-found", mine ? "Replace it" : "Add what I found", i.slot, "link")}</p>`}</div></li>`;
+      ${app.me.plan ? "" : `<p class="worn">${mine ? `You wear <b class="${mine.rarity}">${esc(itemName(mine))}</b>` : "You wear nothing here yet."} ${act("goal-found", mine ? "Replace it" : "Add what I found", i.slot, "link")}</p>`}<div data-instead="${esc(i.slot)}"></div></div></li>`;
+  },
+
+  // What can take the place of the item to aim for: uniques as good as the rare, or a rare when the build has a unique
+  gains: x => [["dps", "damage"], ["ehp", "survival"], ["speed", "movement speed"]].map(([k, label]) => [Math.round((x[k] ?? 0) * 100), label]).filter(([n]) => n)
+    .map(([n, label]) => `<span class="${n > 0 ? "up" : "down"}">${n > 0 ? "+" : "\u2212"}${Math.abs(n)}% ${label}</span>`).join(" "),
+  instead(slot, u) {
+    const mods = lines => `<ul class="goal-mods">${lines.map(l => `<li class="mod">${esc(l)}</li>`).join("")}</ul>`;
+    const rare = u.rares[slot];
+    return (u.uniques[slot] ?? []).map(x => fold(`unique ${x.name}`, `Or <b class="UNIQUE">${esc(x.name)}</b>`, `${mods(x.lines)}
+        ${x.uncounted.length ? `<p class="hint">Path of Building does not count: ${esc(x.uncounted.join(". "))}.</p>` : ""}`)
+        + `<p class="gains">${this.gains(x)} <small>${esc([x.base, x.level > 1 ? `level ${x.level}` : "", x.fresh ? "new this league" : "", x.source ?? ""].filter(Boolean).join(", "))}</small></p>`).join("")
+      + (rare?.lines.length ? fold(`rare ${slot}`, `Or a rare <b class="RARE">${esc(rare.base)}</b>`, mods(rare.lines)) + `<p class="gains">${this.gains(rare)}</p>` : "");
+  },
+  async showInstead() {
+    const act = this.act, u = await request(`goal-uniques?id=${app.me.id}&act=${act}`).catch(() => null); // the gear stays useful without it
+    if (!u || act !== this.act) return;
+    for (const box of document.querySelectorAll("[data-instead]")) box.innerHTML = this.instead(box.dataset.instead, u);
+  },
+
+  // Skills worth trying besides the build. They are never part of what the build asks for
+  KINDS: { speed: "To move faster", bosses: "For bosses", safety: "To stay alive" },
+  extra(x, e) {
+    const more = [["Str", "Strength"], ["Dex", "Dexterity"], ["Int", "Intelligence"]].filter(([k]) => x.lacks[k]).map(([k, n]) => `${x.lacks[k]} more ${n}`);
+    const notes = [
+      x.swap ? `Put ${x.weapon === "Shield" ? "any one-handed weapon and a Shield" : `any ${x.weapon}`} in your second weapon set, and tick only Weapon Set II for this skill in the skill panel: the game swaps by itself.` : "",
+      x.holds.length ? `It takes the place of the ${x.holds.join(" and ")} the build has there.` : "",
+      x.swap && e.spirit.length ? "The Spirit of your main weapon does not count while you hold the other set." : "",
+      x.spirit ? `Reserves ${x.spirit} Spirit, which this build has left.` : "",
+      x.key && e.keys[1] && e.keys[0] >= e.keys[1] ? `Your ${e.keys[1]} keys are all used: it takes the place of another skill.` : "",
+      more.length ? `You need ${more.join(" and ")}.` : ""].filter(Boolean);
+    return `<li><button data-gem="${esc(x.skill)}">${gemPicture(x.skill)}<span><b>${esc(x.skill)}</b><small>${this.KINDS[x.for]}${x.level > 1 ? `, from level ${x.level}` : ""}</small></span></button>
+      <p>${x.dps ? `${this.gains({ dps: x.dps })}. ` : ""}${esc(x.why)} ${esc(x.how)}</p>${notes.length ? `<p class="hint">${esc(notes.join(" "))}</p>` : ""}</li>`;
+  },
+  async showExtras() {
+    const act = this.act, e = await request(`extras?id=${app.me.id}&act=${act}`).catch(() => null);
+    if (!e || act !== this.act || !$("extras")) return;
+    Object.assign(B.gems, e.gems);
+    $("extras").innerHTML = e.extras.length ? `<h3>Outside the build</h3><p class="hint wide">Ideas to try. The build works without them, and its numbers do not count them.</p><ul class="road-gems goal-gems">${e.extras.map(x => this.extra(x, e)).join("")}</ul>` : "";
   },
 
   gear(g) {
@@ -81,6 +119,7 @@ const goal = {
       const g = await this.load();
       if (g && $("goal-gear")) {
         box.innerHTML = `${finder.head()}${this.tabs()}<div id="goal-gear">${this.gear(g)}</div>${finder.slot ? "" : `<section class="loot" id="vendor"></section><section class="loot" id="loot"></section>`}`; finder.slots();
+        this.showInstead();
         if (!finder.slot) { fill("vendor", "vendor-search", r => this.vendor(r)); fill("loot", "filters", list => this.loot(list)); }
       }
     } catch (e) { if ($("goal-gear")) $("goal-gear").innerHTML = `<p class="down">${esc(e.message)}</p>`; }
@@ -209,7 +248,8 @@ const goal = {
       const g = await this.load();
       if (!g || !$("goal-gems")) return;
       const same = JSON.stringify(g.skills.map(s => [s.name, s.supports])) === JSON.stringify(app.me.skills.map(s => [s.name, s.supports]));
-      box.innerHTML = `${head()}${this.limits(g.limits)}${this.growth(g)}${this.keys(g)}${this.lacks(g)}${app.me.plan ? "" : `<p class="hint wide">Say what you have here, and it goes on your character.</p>`}<ul class="road-gems goal-gems">${this.gemRows(g)}</ul>${app.me.plan || same ? "" : `<p class="row">${act("goal-gems", "I have all of these")}<small>This replaces the gems of your character.</small></p>`}${this.play(g)}`;
+      box.innerHTML = `${head()}${this.limits(g.limits)}${this.growth(g)}${this.keys(g)}${this.lacks(g)}${app.me.plan ? "" : `<p class="hint wide">Say what you have here, and it goes on your character.</p>`}<ul class="road-gems goal-gems">${this.gemRows(g)}</ul>${app.me.plan || same ? "" : `<p class="row">${act("goal-gems", "I have all of these")}<small>This replaces the gems of your character.</small></p>`}${this.play(g)}<div id="extras"></div>`;
+      this.showExtras();
     } catch (e) { box.innerHTML = `${head()}<p class="down">${esc(e.message)}</p>`; }
   },
 };

@@ -66,7 +66,7 @@ class Core:
         self._thread, self._pictures_lock = Worker(), Lock()
         self._memo: dict[tuple, Any] = {}
         self._memo_lock = Lock()
-        data = json.dumps([self.campaign.rewards, self.campaign.acts, self.campaign.drops], sort_keys=True)  # changes with a data update
+        data = json.dumps([self.campaign.rewards, self.campaign.acts, self.campaign.drops, self.campaign.extras], sort_keys=True)  # changes with a data update
         self._disk = DiskCache(assets / "results.db", f"{version('exulux')} {self.league.id} {self.league.pob_commit} "
                                                       f"{hashlib.md5(data.encode()).hexdigest()} {_code_date()}")
         self._wordings: screenshot.Wordings | None = None
