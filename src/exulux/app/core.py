@@ -23,6 +23,7 @@ from ..sheet.centre import Centre
 from . import character as char
 from . import release, screenshot
 from .advisor import Advisor
+from .ahead import Ahead, Behind
 from .campaign import Campaign
 from .diskcache import DiskCache
 from .store import Store
@@ -65,6 +66,7 @@ class Core:
         self.campaign = Campaign.load(self.league)
         self._default_log, self._log_searched = log, log is not None
         self._thread, self._pictures_lock = Worker(), Lock()
+        self.ahead, self.behind = Ahead(self), Behind()
         self._memo: dict[tuple, Any] = {}
         self._memo_lock = Lock()
         data = json.dumps([self.campaign.rewards, self.campaign.acts, self.campaign.drops, self.campaign.extras], sort_keys=True)  # changes with a data update
@@ -114,9 +116,10 @@ class Core:
         """Runs `f` in PoB's thread, after what it is already doing. From that thread, runs it at once: waiting for itself would never end."""
         if self._thread.inside():
             return f(*args, **kwargs)
-        return self._thread.submit(_then_free, f, *args, page=page, **kwargs).result()
+        return self._thread.submit(_then_free, f, *args, page=page, ahead=self.behind.on, **kwargs).result()
 
     def close(self) -> None:
+        self.ahead.stop()
         self._thread.shutdown()
         self._disk.close()
 
@@ -136,6 +139,7 @@ class Core:
     def _load(self, state: dict) -> list[str]:
         key = self._key(state)
         if not self._loaded or self._loaded[0] != key:
+            self._thread.give_way()
             self._loaded = None
             self._loaded = (key, load_into_engine(self.engine, char.to_build(state, self.campaign), self.tree))
         return self._loaded[1]

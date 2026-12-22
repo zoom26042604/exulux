@@ -60,6 +60,7 @@ def cmd_play(args: argparse.Namespace) -> None:
     print(f"Exulux: {url}  (Ctrl+C to stop it)")
     if not args.no_open:
         webbrowser.open(url)
+    app.ahead.start()
     try:
         server.serve_forever()
     except KeyboardInterrupt:

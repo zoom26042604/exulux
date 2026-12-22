@@ -85,6 +85,45 @@ def test_road_loads_the_whole_build_once(app, monkeypatch):
     plan = app.create("Long road", "Druid", plan=True)
     app.update(plan, {"level": 70})
     loaded, load = [], app.engine.load_xml
-    monkeypatch.setattr(app.engine, "load_xml", lambda *args: (loaded.append(1), load(*args))[1])
+    monkeypatch.setattr(app.engine, "load_xml", lambda *args, **how: (loaded.append(1), load(*args, **how))[1])
     app.road(plan)
     assert 0 < len(loaded) <= len(app.campaign.acts) + 1
+
+
+def test_what_is_calculated_in_advance_gives_way_and_ends_up_known(tmp_path):
+    app = App(tmp_path / "assets", Store(tmp_path / "c.db"), log=tmp_path / "none.txt")
+    try:
+        plan = app.create("Ahead", "Druid", plan=True)
+        id = app.create("Dora", "Druid", guide={"plan": plan})
+        app.select(id)
+        asked, wait = [], threading.Event()
+        compute = app._compute
+
+        def slow(state, what, f):  # the player asks for something as soon as the first act is on its way
+            if app._thread._ahead and what.startswith("goal") and not asked:
+                asked.append(app._thread.submit(lambda: wait.set() or "changed"))
+            return compute(state, what, f)
+        app._compute = slow
+        app.ahead.start()
+        assert wait.wait(60) and asked[0].result(10) == "changed"
+        state, limit = app.store.state(id), time.monotonic() + 90
+        while app._known(app._result_key(state, "gear")) is None:  # the last page of the list
+            assert time.monotonic() < limit, "the pages were not calculated in advance"
+            time.sleep(.1)
+        loaded, load = [], app.engine.load_xml
+        app.engine.load_xml = lambda *args, **how: (loaded.append(1), load(*args, **how))[1]
+        for page in (lambda: app.character(id), lambda: app.goal(id, 1), lambda: app.goal(id, 0), lambda: app.goal(id, 6), lambda: app.gear(id)):
+            page()
+        assert not loaded  # every page opens at once
+    finally:
+        app.close()
+
+
+def test_closing_does_not_wait_for_what_is_calculated_in_advance(tmp_path):
+    app = App(tmp_path / "assets", Store(tmp_path / "c.db"), log=tmp_path / "none.txt")
+    app.select(app.create("Ends", "Druid", plan=True))
+    app.ahead.start()
+    time.sleep(.5)
+    before = time.monotonic()
+    app.close()
+    assert time.monotonic() - before < 5
