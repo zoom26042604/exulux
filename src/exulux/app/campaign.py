@@ -43,6 +43,11 @@ class Campaign:
         top = next((a["levels"][1] for a in self.acts if a["act"] == act), 0)
         return max(1, top - 1)
 
+    def base_level(self, act: int) -> int:
+        """Highest level of a base to count on in an act: a player who does not trade needs time to find it, or to see it at a vendor."""
+        top = next((a["levels"][1] for a in self.acts if a["act"] == act), 0)
+        return max(1, top - self.drops.get("bases", {}).get("margin", 0))
+
     def spirit(self, act: int) -> int:
         """Spirit from the permanent rewards, up to the end of an act."""
         return sum(int(m[1]) for r in self.rewards if r["act"] <= act for line in r.get("mods", []) if (m := re.fullmatch(r"\+(\d+) to Spirit", line)))

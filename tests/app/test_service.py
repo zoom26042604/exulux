@@ -365,6 +365,20 @@ def test_runes_change_the_numbers_and_stay_on_the_item(app, id):
         app.runes(id, "Gloves", 4)
 
 
+def test_a_rune_without_a_recorded_socket_keeps_its_effect(app, id):
+    """Some exports give the effect of a rune and not its socket: it used to go away with the first socket added."""
+    worn = lambda: next(i for i in app.character(id)["stage"]["items"] if i["slot"] == "Gloves")
+    text = "Rarity: RARE\nTest Grip\nLinen Wraps\nItem Level: 60\nImplicits: 1\n{enchant}{rune}%s\n+50 to maximum Life"
+    app.equip(id, "Gloves", text % "+30 to maximum Life")
+    assert worn()["sockets"]["runes"] == ["Lesser Body Rune"]
+    app.sockets(id, "Gloves", ["Lesser Body Rune", "None"])
+    assert worn()["implicits"].count("+30 to maximum Life") == 1 and worn()["sockets"]["count"] == 2
+    app.equip(id, "Gloves", text % "+31 to maximum Life")  # no rune gives this value
+    with pytest.raises(ValueError, match="would lose it"):
+        app.sockets(id, "Gloves", ["None"])
+    assert "+31 to maximum Life" in worn()["implicits"]
+
+
 def test_runes_of_a_pasted_item_are_recognised(app, id):
     text = GLOVES.replace("--------\nItem Level: 55\n", "--------\nSockets: S\n--------\nItem Level: 55\n--------\n+30 to maximum Life (rune)\n")
     found = app.compare(id, text)["item"]
@@ -495,10 +509,33 @@ def test_each_act_only_asks_for_what_can_drop_by_then(tmp_path):
         assert acts[5]["Snipe"][-1] == "Window of Opportunity II"
         skills = {s["name"]: s for s in app.goal(plan, 2)["skills"]}
         assert skills["Ice Shot"]["from"] >= 14 and skills["Ice Shot"]["key"] and not skills["Herald of Ice"]["key"]
-        assert app.goal(plan, 2)["keys"] == 7
+        assert app.goal(plan, 2)["keys"] == 8
         offered = {s["name"] for s in app.supports(plan, app.character(plan)["skills"], 0)}
         assert "Rapid Attacks I" in offered or "Heavy Projectiles I" in offered
         assert not offered & {"Poison I", "Bleed I", "Pin II"}  # retired in 1.0
+    finally:
+        app.close()
+
+
+def test_each_act_only_asks_for_gear_found_without_trading(tmp_path):
+    """No base of the Atlas, no base of the last levels of the act, and few good modifiers. The complete build keeps its own."""
+    log = tmp_path / "Client.txt"
+    log.write_text("", encoding="utf-8")
+    app = App(tmp_path / "assets", Store(tmp_path / "c.db"), active_league(), log)
+    try:
+        plan = app.create("Plan", "Ranger", plan=True)
+        app.update(plan, {"level": 90})
+        life = ["+60 to maximum Life", "+30% to Fire Resistance", "+30% to Cold Resistance", "+30% to Lightning Resistance"]
+        for slot, base, lines in (("Ring 1", "Biostatic Ring", life), ("Ring 2", "Sapphire Ring", life), ("Amulet", "Corona Amulet", life),
+                                  ("Belt", "Forking Belt", life), ("Boots", "Rawhide Boots", [*life, "20% increased Movement Speed"])):
+            app.equip(plan, slot, "\n".join(["Rarity: RARE", "Test", base, "Item Level: 80", *lines]))
+        for act, most in ((1, 2), (3, 3), (6, 4)):
+            items = {i["slot"]: i for i in app.goal(plan, act)["stage"]["items"]}
+            assert not {i["base"] for i in items.values()} & {"Biostatic Ring", "Corona Amulet", "Forking Belt"}
+            assert items["Ring 2"]["base"] == "Sapphire Ring"
+            assert all(1 <= len(i["mods"]) <= most for i in items.values())
+            assert any("Movement Speed" in m["line"] for m in items["Boots"]["mods"])
+        assert {"Biostatic Ring", "Corona Amulet", "Forking Belt"} <= {i["base"] for i in app.goal(plan)["stage"]["items"]}
     finally:
         app.close()
 

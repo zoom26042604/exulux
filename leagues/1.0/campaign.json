@@ -27,8 +27,16 @@
   "charmSlots": [[1, 1], [21, 2], [30, 3]],
   "itemSockets": [[1, 1], [16, 4]],
   "jewels": [[20, 1]],
+  "itemMods": [[1, 2], [16, 3], [45, 4]],
+  "itemModsAbout": "Useful modifiers to count on, on one item bought from a vendor or picked up, without trading. Our own choice, not a rule of the game.",
+  "bases": {
+   "margin": 3,
+   "special": ["/FourRingB", "/FourAmuletB", "/FourBeltB", "/FourRingLake", "/FourAmuletLake", "/FourAmuletDelirium", "/FourRing12$", "/FourRing13", "/FourRingBase$"],
+   "about": "Bases no act asks for, as patterns of Path of Building's ids. B and Breach: only from the Genesis Tree of Breach, on the Atlas. The others: no source found that they drop in the campaign. margin: a base that needs one of the last levels of an act belongs to the next act.",
+   "sources": ["https://senseos.gg/guides/path-of-exile-2/poe2-breach-and-genesis-tree/", "https://metaroad.gg/poe2/walkthroughs/poe2-genesis-tree-breach", "https://maxroll.gg/poe2/getting-started/comprehensive-league-start-leveling-guide"]
+  },
   "runeTier": [[5, 1], [31, 2], [52, 3], [65, 4]],
-  "skillBar": [[1, 7]],
+  "skillBar": [[1, 8]],
   "skillBarAbout": "Keys for skills you press, counted in game by the player. Persistent skills (Spirit) are switched on in the skill panel and take no key."
  },
  "acts": [
