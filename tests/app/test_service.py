@@ -181,7 +181,7 @@ def test_game_log_proposes_then_applies(app, id):
     other = next(s for s, n in app.tree.by_string_id.items() if n not in {p["id"] for p in path}
                  and not (app.links.get(n, set()) & (set(app.starts) | {p["id"] for p in path})))
     with log.open("a", encoding="utf-8") as f:
-        for text in ["[SCENE] Set Source [Grounds]", ": You have received 2 Passive Skill Points.", ": Ada (Druid) is now level 9",
+        for text in ["[SCENE] Set Source [Grounds]", ": You have received 2 Passive Skill Points.", ": Ádá (Druid) is now level 9",
                      *(f"Successfully allocated passive skill id: {s}, name: X" for s in [*(p["sid"] for p in path), other])]:
             f.write(f"2026/12/19 12:00:00 1 a [INFO Client 1] {text}\n")
     live = app.live(id)

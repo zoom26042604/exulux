@@ -79,7 +79,7 @@ class Follow(Changes):
         ids = lambda names: [self.tree.by_string_id[i] for i in names if i in self.tree.by_string_id]
         refunded = [n for n in ids(found.refunded) if n in have]
         new = char.connected((have | self._starts_of(state)) - set(refunded), [n for n in ids(found.allocated) if n not in have], self.links)
-        level = {n.casefold(): v for n, v in found.levels.items()}.get(state["name"].casefold(), 0)
+        level = game_log.level_of(state["name"], found.levels) or 0
         reached = [n for n in found.areas if n <= max(level, state["level"]) + ABOVE]
         penalty = min((self.campaign.penalty(n) for n in reached), default=0)
         node = lambda n: self._named(self.sid[n]) | {"attribute": bool(self.tree.nodes[str(n)].get("isAttribute"))}
