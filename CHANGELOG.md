@@ -10,6 +10,7 @@ Versions follow [SemVer](https://semver.org): something new raises the middle nu
 - Inventory: the inventory of the game, for what you wear and for what to aim for. Open an item to see what to look for, the uniques and the runes that fit it, and paste an item from anywhere on the page to know if it is better.
 - An item whose text gives its rarity twice, as some imported builds do, now has its name and its picture.
 - Skills: your gems with their sockets in a line, supports you can drag, and the build act by act beside them.
+- Planned builds left out the resistance penalty of the campaign, so their resistances and effective hit pool were too high. Each act now counts its own penalty, and a new planned build starts with the one of the endgame, -60%. For a build saved before, set “Resistance penalty from the campaign” to -60% in its settings.
 
 ## 1.8.2 (2026-12-22)
 
