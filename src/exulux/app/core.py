@@ -89,7 +89,7 @@ class Core:
         self.centre = Centre(self.assets, self.icons, self.tree)
         self.centre.place(self.campaign.rewards)
         self.pictures = GameArt(self.assets / "items")
-        self.advisor, self.workshop = Advisor(self.engine), Workshop(self.engine)
+        self.advisor, self.workshop = Advisor(self.engine, self.campaign.drops.get("bases", {}).get("special")), Workshop(self.engine)
         gems = self.advisor.gems()
         # Several gems can have one name: the gem the player finds, not the one a unique triggers, and else always the same one
         self.gem_ids: dict[tuple[str, bool], str] = {}

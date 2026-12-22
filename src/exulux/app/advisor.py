@@ -335,6 +335,18 @@ end
 -- below the best that drops by then, never better than in the build. Nothing if a unique or a charm asks for more.
 local function shape(line) return (line:gsub("%(%-?[%d%.]+%-%-?[%d%.]+%)", "#"):gsub("%d[%d%.]*", "#")) end
 
+local JEWELLERY = { Ring = true, Amulet = true, Belt = true }
+local special, ids = {}, nil
+
+-- Bases that do not drop in the campaign, as patterns of their ids
+function A.setSpecial(patterns) special = json.decode(patterns) end
+
+local function rare(base)
+  if not ids then ids = {} for key, b in pairs(data.itemBases) do ids[b] = key end end
+  for _, p in ipairs(special) do if (ids[base] or ""):find(p) then return true end end
+  return false
+end
+
 -- Best base of the same kind a character of this level can wear
 local function topBase(base, level)
   local best, top
@@ -342,14 +354,14 @@ local function topBase(base, level)
     local l = b.req and b.req.level or 0
     if b.type == base.type and (b.subType or "") == (base.subType or "") and l <= level and not b.hidden and b.name
       and not b.name:find("Rune") and not key:find("Unique") and not key:find("Demigod") and not key:find("Verisium")
-      and (not top or l > top or l == top and b.name < best) then best, top = b.name, l end
+      and not rare(b) and (not top or l > top or l == top and b.name < best) then best, top = b.name, l end
   end
   return best
 end
 
 local function earlier(base, level)
   local wanted = base.req and base.req.level or 0
-  if wanted <= level then return base.name end
+  if wanted <= level and not rare(base) then return base.name end
   if base.type == "Charm" or base.type == "Jewel" then return end
   return topBase(base, level)
 end
@@ -358,8 +370,7 @@ end
 function A.topBase(slotName, level)
   local item = build.itemsTab.items[build.itemsTab.slots[slotName].selItemId]
   if not item or not item.base then return end
-  local jewellery = ({ Ring = true, Amulet = true, Belt = true })[item.base.type]
-  return json.encode(jewellery and item.base.name or topBase(item.base, level))
+  return json.encode(JEWELLERY[item.base.type] and item.base.name or topBase(item.base, level))
 end
 
 -- `sockets`: how many it can have. `best`: 1 for the lesser runes, 2 for the plain ones, 3 for the greater ones, 4 for the perfect ones
@@ -378,7 +389,7 @@ local function earlierRunes(item, runes, level, sockets, best)
   return out
 end
 
-function A.earlier(slotName, level, sockets, best)
+function A.earlier(slotName, level, sockets, best, baseLevel)
   local slot = build.itemsTab.slots[slotName]
   local item = slot and build.itemsTab.items[slot.selItemId]
   if not item or not item.base then return end
@@ -386,7 +397,7 @@ function A.earlier(slotName, level, sockets, best)
     local needs = math.max(item.requirements and item.requirements.level or 0, item.base.req and item.base.req.level or 0)
     return needs <= level and json.encode({ raw = item:BuildRaw() }) or nil
   end
-  local name = earlier(item.base, level)
+  local name = earlier(item.base, baseLevel)
   if not name then return end
   if item.rarity ~= "RARE" then return json.encode({ raw = poe2_whole("Rarity: NORMAL\n" .. name .. "\nItem Level: " .. level) }) end
   local text = { "Rarity: RARE", item.title or "Goal", name, "Item Level: " .. level }
@@ -417,6 +428,74 @@ function A.earlier(slotName, level, sockets, best)
   local has = poe2_sockets(item)
   if has and has.count > 0 then out = poe2_with_runes(out, earlierRunes(out, has.runes, level, sockets, best)) end
   return json.encode({ raw = out:BuildRaw() })
+end
+
+-- Slots whose ring, amulet or belt has a base no one can count on by then
+function A.outOfReach(baseLevel)
+  local out = arr()
+  for name, slot in pairs(build.itemsTab.slots) do
+    local item = build.itemsTab.items[slot.selItemId]
+    if item and item.rarity == "RARE" and item.base and JEWELLERY[item.base.type] and earlier(item.base, baseLevel) ~= item.base.name then out[#out + 1] = name end
+  end
+  table.sort(out)
+  return json.encode(out)
+end
+
+-- What the character would lack to use its gems and items, and to hold its persistent skills
+local function lacking(o)
+  local n = math.max(0, -finite(o.SpiritUnreserved))
+  for _, k in ipairs({ "Str", "Dex", "Int" }) do n = n + math.max(0, finite(o["Req" .. k]) - finite(o[k])) end
+  return n
+end
+
+-- A rare of the loaded build as a player finds it without trading: at most `count` modifiers, those that bring the most, and,
+-- with `swap`, the ordinary base that helps the most. Movement speed always stays: the numbers do not count it.
+-- Puts it on, for the next slot to be judged with it: the caller calculates again.
+function A.selfFound(slotName, count, baseLevel, swap, weight)
+  local slot = build.itemsTab.slots[slotName]
+  local item = slot and build.itemsTab.items[slot.selItemId]
+  if not item or not item.base or item.rarity ~= "RARE" then return end
+  local calc, base = build.calcsTab:GetMiscCalculator()
+  local start = lacking(base)
+  local function score(try)
+    local out = calc({ repSlotName = slotName, repItem = try }, false)
+    return gain(base, out, weight).score - 10 * math.max(0, lacking(out) - start)
+  end
+  local changed = false
+  if swap then
+    local names, best = {}, nil
+    for key, b in pairs(data.itemBases) do
+      if b.type == item.base.type and b.name and not b.hidden and not rare(b) and (b.req and b.req.level or 0) <= baseLevel
+        and not key:find("Unique") and not key:find("Demigod") and not key:find("Verisium") then names[#names + 1] = b.name end
+    end
+    table.sort(names)
+    for _, name in ipairs(names) do
+      local text = { "Rarity: RARE", item.title or "Goal", name, "Item Level: " .. (item.itemLevel or build.characterLevel) }
+      for _, l in ipairs(item.explicitModLines) do text[#text + 1] = poe2_shown(l) end
+      local try = new("Item"):Item(poe2_whole(table.concat(text, "\n")))
+      local s = score(try)
+      if not best or s > best.score + 1e-9 then best = { score = s, item = try } end
+    end
+    if best then item, changed = best.item, true end
+  end
+  while #item.explicitModLines > count do
+    local best
+    for i = #item.explicitModLines, 1, -1 do
+      if not poe2_shown(item.explicitModLines[i]):find("Movement Speed") then
+        local try = new("Item"):Item(item:BuildRaw())
+        table.remove(try.explicitModLines, i)
+        try = new("Item"):Item(try:BuildRaw())
+        local s = score(try)
+        if not best or s > best.score + 1e-9 then best = { score = s, item = try } end
+      end
+    end
+    if not best then break end
+    item, changed = best.item, true
+  end
+  if not changed then return end
+  build.itemsTab:AddItem(item, true)
+  slot:SetSelItemId(item.id)
+  return json.encode({ raw = item:BuildRaw() })
 end
 
 local KEYS = { "CombinedDPS", "TotalEHP", "Life", "EnergyShield", "Mana", "Spirit", "Armour", "Evasion", "FireResist", "ColdResist",
@@ -615,9 +694,10 @@ def call(lua, name: str, *args):
 
 
 class Advisor:
-    def __init__(self, engine: PobEngine):
+    def __init__(self, engine: PobEngine, special_bases: list[str] | None = None):
         self.engine = engine
         self._lua = engine.run(_LUA)
+        self._call("setSpecial", json.dumps(special_bases or []))
 
     def _call(self, name: str, *args):
         return call(self._lua, name, *args)
@@ -637,9 +717,20 @@ class Advisor:
         found = [g for s in [*GEAR_SLOTS, *self._call("jewels")] if (g := self._call("gear", s, weight))]
         return sorted(found, key=lambda g: -g["score"])
 
-    def earlier(self, slot: str, level: int, sockets: int, best_rune: int) -> str | None:
+    def earlier(self, slot: str, level: int, sockets: int, best_rune: int, base_level: int) -> str | None:
         """Text of the loaded build's item as a character of this level could have it."""
-        found = self._call("earlier", slot, level, sockets, best_rune)
+        found = self._call("earlier", slot, level, sockets, best_rune, base_level)
+        return found and found["raw"]
+
+    def out_of_reach(self, base_level: int) -> set[str]:
+        """Slots whose ring, amulet or belt has a base no one can count on by then."""
+        return set(self._call("outOfReach", base_level))
+
+    def self_found(self, slot: str, mods: int, base_level: int, swap: bool, weight: float) -> str | None:
+        """Text of the item of the loaded build as a player finds it without trading, now worn. Nothing if it does not change."""
+        found = self._call("selfFound", slot, mods, base_level, swap, weight)
+        if found:
+            self.engine.recalc()
         return found and found["raw"]
 
     def compare(self, text: str, weight: float) -> dict | None:
