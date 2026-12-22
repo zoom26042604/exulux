@@ -124,6 +124,13 @@ def test_only_connected_passives_are_kept():
     assert char.connected({1}, [3, 2, 8, 9], links) == [2, 3]
 
 
+@pytest.mark.parametrize("name, levels, level", [
+    ("Nangnastr", {"nángnástr": 10}, 10), ("NÁNGNÁSTR", {"nángnástr": 10}, 10), ("Nángnástr", {"na\u0301ngna\u0301str": 10}, 10),
+    ("Bjorn", {"Bjørn": 5}, 5), ("Ada", {"Ádá": 40, "ada": 7}, 7), ("Ádá", {"Ada": 7, "ÁDÁ": 40}, 40), ("Ada", {"Bob": 9}, None), ("Ada", {}, None)])
+def test_level_is_found_whatever_the_accents_of_the_name(name, levels, level):
+    assert game_log.level_of(name, levels) == level
+
+
 def test_equip_replaces_the_same_slot_only():
     state = char.new("Ada", "Druid")
     char.equip(state, "Ring 1", "first")

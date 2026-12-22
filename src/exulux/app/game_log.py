@@ -6,6 +6,7 @@ before the colon, while messages from the game start with ": ".
 from __future__ import annotations
 
 import re
+import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -15,6 +16,7 @@ _SCENE = re.compile(r"\[SCENE\] Set Source \[(.+)\]$")
 _PASSIVE = re.compile(r"Successfully (un)?allocated passive skill id: ([^\s,]+), name: ")
 _LEVEL = re.compile(r": (\S+) \(([^)]+)\) is now level (\d+)$")
 _POINTS = re.compile(r": You have received (\d+) Passive Skill Points?\.$")
+_LETTERS = str.maketrans({"ø": "o", "đ": "d", "ð": "d", "ł": "l", "ı": "i", "æ": "ae", "œ": "oe", "þ": "th"})  # letters that are not an accent on another
 _NOT_A_ZONE = re.compile(r"^(\(null\)|\(unknown\)|Act \d+)$")
 
 
@@ -60,6 +62,21 @@ def read(file: Path, start: int = 0, stop: int | None = None) -> Changes:
     out.allocated = [k for k, on in net.items() if on]
     out.refunded = [k for k, on in net.items() if not on]
     return out
+
+
+def _plain(name: str) -> str:
+    """Without accents or capitals: few players type them again in Exulux."""
+    letters = unicodedata.normalize("NFKD", name.casefold())
+    return "".join(c for c in letters if not unicodedata.combining(c)).translate(_LETTERS)
+
+
+def level_of(name: str, levels: dict[str, int]) -> int | None:
+    """Last level announced for this character. The exact name first: a party can have both Ada and Ádá."""
+    for same in (lambda n: unicodedata.normalize("NFC", n).casefold(), _plain):
+        found = {same(n): v for n, v in levels.items()}
+        if same(name) in found:
+            return found[same(name)]
+    return None
 
 
 def find() -> Path | None:
