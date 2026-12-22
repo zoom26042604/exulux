@@ -100,7 +100,7 @@ def test_our_own_filter_takes_the_place_of_another_one(tmp_path):
     out = lootfilter.write("Test", STAGES, lootfilter.OWN, tmp_path, rest="Show # rest").read_text(encoding="utf-8")
     assert out.index("gear of act 1") < out.index("Show # rest") and "a whole filter" in out
     assert "# TYPE:     0-SOFT" in out.split("\n\n")[0].split("\n")  # FilterBlade refuses it otherwise
-    assert {"label", "text", "border", "ground"} == set(lootfilter.looks()[0])
+    assert {"name", "label", "text", "border", "ground"} == set(lootfilter.looks()[0])
 
 
 def test_the_filter_for_all_characters_takes_no_side(tmp_path, monkeypatch):
@@ -116,6 +116,6 @@ def test_the_filter_for_all_characters_takes_no_side(tmp_path, monkeypatch):
     assert "build" not in text
     (tmp_path / "Exulux.filter").write_text("mine", encoding="utf-8")
     monkeypatch.setattr(lootfilter, "folder", lambda: tmp_path)
-    file = lootfilter.write_general(text)
+    file = lootfilter.save_general(lootfilter.general(text))
     assert file.name == "Exulux for all.filter" and "# TYPE:     0-SOFT" in file.read_text(encoding="utf-8").split("\n\n")[0].split("\n")
     assert (tmp_path / "Exulux.filter").read_text(encoding="utf-8") == "mine"

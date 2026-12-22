@@ -4,7 +4,8 @@ Versions follow [SemVer](https://semver.org): something new raises the middle nu
 
 ## Unreleased
 
-- Loot filter for all your characters: one filter for every class, which follows the area you are in.
+- New Loot filter page: one filter for all your characters, which follows the area you are in. Download it, save it in the game's folder or copy its text.
+- New Merchants page: the texts to paste in the search box of a merchant, for your build and the act you choose. They were in Inventory before.
 - Loot filter: Exulux writes a whole filter of its own for a build, which changes with each act. It shows the build's gear first, then currency, uniques, gems and gear of the kind the build wears, and hides the rest once the campaign is over. You can still keep the filter you use behind the build's lines.
 
 ## 2.0.1 (2026-12-22)

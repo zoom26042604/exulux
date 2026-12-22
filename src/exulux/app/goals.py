@@ -78,12 +78,16 @@ class Goals(Core):
         return {"path": str(path), "count": sum(len(s["bases"]) + len(s["uniques"]) + len(s["runes"]) for s in stages)}
 
     def general_filter(self) -> dict:
-        """Saves one loot filter for all characters: it follows the area, not a build, so nothing has to be calculated."""
+        """Saves the filter for all characters in the folder of the game."""
+        return {"path": str(lootfilter.save_general(self.general_file()[1]))}
+
+    def general_file(self) -> tuple[str, str]:
+        """Name and text of one loot filter for all characters: it follows the area, not a build, so nothing has to be calculated."""
         ends = [a["levels"] for a in self.campaign.acts]
         stages = [{"label": f"act {a['act']}", "from": a["levels"][0], "to": a["levels"][1], "bases": [], "uniques": []} for a in self.campaign.acts]
         stages.append({"label": "after the campaign", "from": ends[-1][1] + 1, "to": None, "bases": [], "uniques": []})
         special, flasks = self._bases_for(stages)
-        return {"path": str(lootfilter.write_general(lootfilter.whole(stages, self.campaign.loot, special, flasks, every=True)))}
+        return lootfilter.GENERAL, lootfilter.general(lootfilter.whole(stages, self.campaign.loot, special, flasks, every=True))
 
     def _bases_for(self, stages: list[dict]) -> tuple[list[str], dict[str, int]]:
         """Adds to each act the kinds of gear its items belong to. Returns the bases found only in maps, and the level of each flask."""
@@ -101,13 +105,15 @@ class Goals(Core):
         """{name: {"type", "sub", "level", "special"}} of every base that drops."""
         return self.advisor.bases()
 
-    def vendor_search(self, id: int) -> dict:
-        """Text to paste in the search box of a vendor or the stash: it lights up the items with a modifier the build wants."""
+    def vendor_search(self, id: int, act: int | None = None) -> dict:
+        """Text to paste in the search box of a vendor or the stash: it lights up the items with a modifier the build wants.
+        Without `act`, for the act the character is in."""
         state = self.store.state(id)
         if not self._plan(state):
             raise ValueError("Choose a build to follow first, on the Builds page.")
         # the gear of the act the character is in: what helps at level 10 is not what the finished build wants
-        act = 0 if state.get("plan") else next((a["act"] for a in self.campaign.acts if state["level"] <= a["levels"][1]), 0)
+        if act is None:
+            act = 0 if state.get("plan") else next((a["act"] for a in self.campaign.acts if state["level"] <= a["levels"][1]), 0)
         items = [i for i in self.goal(id, act)["stage"]["items"] if i.get("rarity") != "UNIQUE" and i.get("class") not in ("Flask", "Charm")]
         return {"act": act, "searches": vendor.searches(items, self._item_classes(), self._mod_lines())}
 

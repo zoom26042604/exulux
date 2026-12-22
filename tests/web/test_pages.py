@@ -11,7 +11,7 @@ from exulux.app.service import App
 from exulux.app.store import Store
 
 SAMPLE = Path(__file__).parents[1] / "fixtures" / "builds" / "sample" / "late.build"
-TABS = ["now", "campaign", "character", "gear", "gems", "passives", "builds", "guide", "settings"]
+TABS = ["now", "campaign", "character", "gear", "gems", "passives", "builds", "loot", "merchants", "guide", "settings"]
 WAIT = 60  # seconds: the first calculation of a page takes several, more on a busy computer
 # A block that could not be drawn shows its error instead of its content (`fill` in api.js), so the page itself does not fail
 BROKEN = "() => [...document.querySelectorAll('#main p.down:only-child')].filter(p => /undefined|null|not a function|not defined/.test(p.textContent)).map(p => p.textContent)"
@@ -307,9 +307,39 @@ def test_an_item_read_in_a_picture_is_compared_at_once(page):
     assert page.errors == []
 
 
+def test_the_loot_filter_is_downloaded(page):
+    go(page, "loot")
+    assert page.locator("#lt-looks li").count() > 5 and "you wear" not in page.inner_text("#lt-looks")
+    with page.expect_download() as got:
+        page.click("#main a[download]")
+    assert got.value.suggested_filename == "Exulux for all.filter"
+    text = Path(got.value.path()).read_text(encoding="utf-8")
+    assert "# TYPE:     0-SOFT" in text and "Divine Orb" in text and page.errors == []
+
+
+def test_merchants_follow_the_chosen_act(page):
+    go(page, "merchants")
+    assert page.locator(".gr-search input").count() > 0
+    for box in page.locator(".gr-search input").all():
+        assert 0 < len(box.input_value()) <= 250
+    page.click(".stop >> nth=1")
+    settle(page)
+    assert "act 2" in page.inner_text("#mc-text") and page.errors == []
+
+
+@pytest.mark.parametrize("width", [320, 768, 1151, 1300, 1440])
+def test_the_tabs_never_cover_each_other(page, width):
+    page.set_viewport_size({"width": width, "height": 900})
+    boxes = page.eval_on_selector_all(".who, #up, nav.tabs a", "all => all.map(e => e.getBoundingClientRect()).map(r => [r.left, r.top, r.right, r.bottom])")
+    for i, a in enumerate(boxes):
+        assert a[0] >= 0 and a[2] <= width
+        for b in boxes[i + 1:]:
+            assert a[2] <= b[0] + 1 or b[2] <= a[0] + 1 or a[3] <= b[1] + 1 or b[3] <= a[1] + 1, (a, b)
+
+
 def test_every_tool_of_the_inventory_opens_and_goes_back(page):
     go(page, "gear")
-    for tool in ("check", "uniques", "forge", "vendor", "filter"):
+    for tool in ("check", "uniques", "forge", "filter"):
         page.click(f"[data-act='gear-tool'][data-v='\"{tool}\"']")
         settle(page)
         assert len(page.inner_text("#gear-mid")) > 40, tool

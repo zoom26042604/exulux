@@ -10,6 +10,7 @@ import uuid
 from pathlib import Path
 
 NAME = "Exulux"
+GENERAL = f"{NAME} for all.filter"
 NO_FOLDER = "The folder of Path of Exile 2 was not found in your Documents. Start the game once, then try again."
 # FilterBlade only opens a filter that has this comment near its top; its simulator then shows what ours does. The game ignores it
 MARK = "# TYPE:     0-SOFT\n"
@@ -48,11 +49,11 @@ SHOWN = [("build", "Gear and runes of the build"), ("great", "The best currency"
 
 
 def looks() -> list[dict]:
-    """[{"label", "text", "border", "ground"}]: the colours of our own filter, for the page."""
+    """[{"name", "label", "text", "border", "ground"}]: the colours of our own filter, for the page."""
     def colour(lines: list[str], what: str) -> str:
         r, g, b, a = next(x for x in lines if x.startswith(what)).split()[1:]
         return f"rgb({r} {g} {b} / {int(a) / 255:.2f})"
-    return [{"label": label, **{k: colour(STYLE if name == "build" else LOOKS[name], what) for k, what in
+    return [{"name": name, "label": label, **{k: colour(STYLE if name == "build" else LOOKS[name], what) for k, what in
                                 (("text", "SetTextColor"), ("border", "SetBorderColor"), ("ground", "SetBackgroundColor"))}} for name, label in SHOWN]
 
 
@@ -221,13 +222,17 @@ def _defences(kind: str) -> list[str]:
     return [f"Base{name.replace(' ', '')} {'> 0' if name in has else '0'}" for name in ("Armour", "Evasion", "Energy Shield")]
 
 
-def write_general(rest: str) -> Path:
-    """Writes the filter for every character. It has its own file, so the one of a build stays."""
+def general(rest: str) -> str:
+    return f"# {NAME}: one filter for all your characters. Made by Exulux.\n{MARK}\n{rest}"
+
+
+def save_general(text: str) -> Path:
+    """Saves the filter for every character. It has its own file, so the one of a build stays."""
     where = folder()
     if not where.is_dir():
         raise ValueError(NO_FOLDER)
-    target = where / f"{NAME} for all.filter"
-    target.write_text(f"# {NAME}: one filter for all your characters. Made by Exulux.\n{MARK}\n{rest}", encoding="utf-8")
+    target = where / GENERAL
+    target.write_text(text, encoding="utf-8")
     return target
 
 

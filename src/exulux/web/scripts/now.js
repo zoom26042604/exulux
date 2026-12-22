@@ -132,7 +132,7 @@ const now = {
       this.gear = gear; this.draw();
       if (!goal.follows()) return;
       const found = await read("vendor-search");
-      if (fresh()) { this.vendor = found.searches.length ? fold("vendor", "Vendor search", `<p>Paste it in the search box of a vendor or of your stash: what this build wants lights up.</p>${loot.searches(found)}`) : ""; this.draw(); }
+      if (fresh()) { this.vendor = found.searches.length ? fold("vendor", "Vendor search", `<p>Paste it in the search box of a vendor or of your stash: what this build wants lights up.</p>${merchants.searches(found)}`) : ""; this.draw(); }
     } catch (e) { if (fresh()) say(e.message, true); }
   },
   async showAct() {
