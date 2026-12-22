@@ -380,3 +380,70 @@ def test_a_gem_can_be_dragged_into_a_socket_and_back_to_the_list(page):
     settle(page)
     assert page.locator(".gm-entry").first.locator(".slot-ring.has").evaluate_all("all => all.map(b => b.dataset.gem)") == before
     assert page.errors == []
+
+
+def test_a_build_is_created_renamed_copied_and_deleted(page):
+    go(page, "builds")
+    names = lambda: page.locator("#bd-list li b").all_inner_texts()
+    before = names()
+    mine = page.inner_text(".who b")
+    page.click("#bd-list >> text=New build")
+    page.fill("#create [name=name]", "Fresh")
+    page.check('#create [value="Witch"]', force=True)
+    page.click("text=Create the build")
+    page.wait_for_function("document.querySelector('.who b')?.textContent === 'Fresh'")
+    go(page, "builds")
+    assert "Fresh" in names()
+    page.click("#bd-sheet summary >> text=Rename")
+    page.fill("[data-form=rename] [name=name]", "Fresher")
+    page.click("[data-form=rename] button")
+    page.wait_for_function("document.querySelector('.who b')?.textContent === 'Fresher'")
+    page.click("text=Make a copy")
+    page.wait_for_function("document.querySelector('.who b')?.textContent === 'Fresher copy'")
+    for name in ("Fresher copy", "Fresher"):
+        if page.inner_text(".who b") != name:
+            page.locator("#bd-list li button", has_text=name).click()
+            page.click("#bd-sheet >> text=Open this build")
+            page.wait_for_function("name => document.querySelector('.who b')?.textContent === name", arg=name)
+            go(page, "builds")
+        if not page.locator("[data-form=delete] [name=confirm]").is_visible():
+            page.click("#bd-sheet summary >> text=Delete")
+        page.fill("[data-form=delete] [name=confirm]", name)
+        page.click("text=Delete for good")
+        page.wait_for_function("name => document.querySelector('.who b') && document.querySelector('.who b').textContent !== name", arg=name)
+        settle(page)
+    if page.inner_text(".who b") != mine:
+        page.locator("#bd-list li button", has_text=mine).click()
+        page.click("#bd-sheet >> text=Open this character")
+        page.wait_for_function("name => document.querySelector('.who b')?.textContent === name", arg=mine)
+        settle(page)
+        go(page, "builds")
+    assert names() == before
+    assert page.errors == []
+
+
+def test_first_launch_asks_who_you_play(page):
+    over = page.evaluate("fetch('/api/overview').then(r => r.json())")
+    page.route("**/api/overview", lambda r: r.fulfill(json=over | {"current": None, "characters": []}))
+    page.reload()
+    page.wait_for_selector("#create")
+    assert page.inner_text("h1") == "Who are you playing?" and page.locator("nav.tabs").count() == 0
+    page.check('#create [value="Witch"]', force=True)
+    assert "witch" in page.get_attribute("#bd-art", "src")
+    page.click("text=Read how it works")
+    page.wait_for_selector(".gd-list")
+    page.click("text=Create a character")
+    page.wait_for_selector("#create")
+    assert page.errors == []
+
+
+def test_jewels_a_build_could_use_show_on_its_tree(page):
+    go(page, "passives")
+    found = page.evaluate("fetch('/api/overview').then(r => r.json()).then(o => fetch('/api/jewels?id=' + o.current)).then(r => r.json())")
+    wanted = found["sockets"] + found["near"]
+    assert wanted
+    page.click(f'#ps-list [data-act="ps-open"][data-v="{wanted[0]["node"]}"]')
+    page.wait_for_selector("#ps-card.on")
+    text = page.inner_text("#ps-card")
+    assert wanted[0]["base"] in text and "undefined" not in text and page.locator("#ps-card li").count() == len(wanted[0]["mods"])
+    assert page.errors == []

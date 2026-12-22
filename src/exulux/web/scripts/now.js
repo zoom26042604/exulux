@@ -93,9 +93,9 @@ const now = {
       ${this.gear ? this.replace(this.gear) : wait("Calculating every slot")}<div id="nw-vendor">${this.vendor ?? ""}</div>`;
   },
   about(a) {
-    const name = app.me.target?.name, p = this.data?.advice?.progress;
+    const name = app.me.target?.name, p = this.data?.advice?.progress, back = heroes().find(c => c.class === app.me.class);
     return `${app.over.league.late ? `<p class="down">A game patch came out after Path of Building's data, so some numbers may be out of date.</p>` : ""}
-      <p>${app.me.plan ? "You are looking at a planned build." : name ? `${esc(app.me.name)} follows ${esc(name)}.${p ? ` You have ${p.have} of its ${p.all} passives.` : ""}` : `No build to follow: these are the strongest passives around you. <a href="#builds">Choose a build</a> to know what to take, act by act.`}</p>
+      <p>${app.me.plan ? `You are looking at a planned build.${back ? ` ${act("open", `Back to ${esc(back.name)}`, { id: back.id }, "nw-link")}` : ""}` : name ? `${esc(app.me.name)} follows ${esc(name)}.${p ? ` You have ${p.have} of its ${p.all} passives.` : ""}` : `No build to follow: these are the strongest passives around you. <a href="#builds">Choose a build</a> to know what to take, act by act.`}</p>
       <div id="live">${live.html()}</div>
       ${a?.focus.length ? `<h3 class="ghead">Do not miss</h3><dl class="cp-focus">${a.focus.map(f => `<dt>${esc(f.what)}</dt><dd>${esc(f.why)}</dd>`).join("")}</dl>` : ""}`;
   },

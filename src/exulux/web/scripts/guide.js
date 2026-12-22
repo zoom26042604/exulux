@@ -3,12 +3,12 @@ const GUIDE = (() => {
   const to = (page, label) => `<a href="#${page}">${label}</a>`, p = (...lines) => lines.map(l => `<p>${l}</p>`).join("");
   return [
     ["Start", "From a name to a first plan", `<ol>
-      <li><b>Create your character</b> on the ${to("characters", "characters page")}, with the same name as in game. If you already have it in Path of Building, start from its code.</li>
+      <li><b>Create your character</b> in ${to("builds", "Builds")}, with the same name as in game. If you already have it in Path of Building, start from its code.</li>
       <li><b>Give it your items.</b> Point at an item in game, press Ctrl+C, and paste it in ${to("gear", "Inventory")}. Then choose “Wear it”. Uniques are in the list there, ready to pick.</li>
       <li><b>Set your gems</b> in ${to("gems", "Skills")}, or read them from a screenshot of your skills.</li>
       <li><b>Take your passives</b> on the tree in ${to("passives", "Passives")}. Click one to open it, and take the whole way to it.</li>
       <li><b>Tick what you have done</b> in ${to("campaign", "Campaign")}. Rewards change your numbers and your passive points.</li>
-      <li><b>Aim for a build</b>, chosen in ${to("builds", "Builds")}. From then on, ${to("now", "Now")} tells you what to take next.</li></ol>`],
+      <li><b>Follow a build</b>, chosen in ${to("builds", "Builds")}. From then on, ${to("now", "Now")} tells you what to take next.</li></ol>`],
     ["While you play", "Following the game, checking what drops", p("Turn on “Follow my game” and Exulux reads the game's log file: your zone, your level and the passives you take. You confirm each change.",
       "Items, gems and runes are not in that file, so add them yourself.",
       `Found something? Paste it in ${to("gear", "Inventory")} before you throw it away. You see what you would win and lose, and whether you would still have the attributes your gems and items need.`)],
@@ -31,7 +31,7 @@ const GUIDE = (() => {
       <li><b>Import one.</b> In Path of Building for Path of Exile 2, open Import/Export Build, choose Generate, then Copy. Many guides give that code too, or a .build file for the game's Build Planner.</li>
       <li><b>Copy yours.</b> Start from your own character, then change the tree, gems and items freely. Your character does not move.</li>
       <li><b>Start from nothing</b>, and take passives one by one.</li></ul>
-      ${p("A build made for the endgame is a poor guide at level 20. If its author gives one for each act, import each, and change your aim as you go.")}<p><a class="gbtn" href="#builds">Go to Builds</a></p>`],
+      ${p("A build made for the endgame is a poor guide at level 20. If its author gives one for each act, import each, and change the one you follow as you go.")}<p><a class="gbtn" href="#builds">Go to Builds</a></p>`],
     ["Make a build better", "What to try first", p("Open the build, then look at what Passives suggests and at “What to look for” in Inventory. Path of Building tries each option on your build, and Exulux sorts the results.",
       `In ${to("settings", "Settings")}, say what matters to you: damage, survival, or both. Also tick what usually happens in your fights, such as shocked enemies. Passives that need it count for nothing otherwise.`)],
     ["Runes and sockets", "Free power in your items", p(`Click an item in ${to("character", "Character")} and choose “Runes”. Give it the sockets it has in game, then a rune for each. Runes are sorted by what they bring you, compared with an empty socket.`,

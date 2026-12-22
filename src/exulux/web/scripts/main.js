@@ -2,15 +2,14 @@
 const TABS = [["now", "Now"], ["campaign", "Campaign"], ["character", "Character"], ["gear", "Inventory"], ["gems", "Skills"], ["passives", "Passives"], ["builds", "Builds"], ["guide", "Guide"], ["settings", "Settings"]];
 const newVersion = () => app.release?.version ? act("update-show", `Exulux ${esc(app.release.version)} is out`, undefined, "link") : "";
 // True for pages shown without a character header
-const alone = () => app.view === "characters" || !app.me;
+const alone = () => !app.me;
 // The guide also works before the first character
 const reading = () => !app.me && app.view === "guide";
 const zone = () => app.live?.scene ? `, in ${app.live.scene}` : "";
 
 function frame() {
   if (alone()) {
-    if (reading()) return `<main id="main" class="stage" tabindex="-1">${views.guide.html()}</main>`;
-    return `<div class="old"><main id="main" tabindex="-1">${app.me || app.release?.version ? `<p class="row">${app.me ? act("open", `Back to ${esc(app.me.name)}`, { id: app.me.id }, "link") : ""}${newVersion()}</p>` : ""}${views.characters.html()}</main></div>`;
+    return `<main id="main" class="stage" tabindex="-1">${views[reading() ? "guide" : "characters"].html()}</main>`;
   }
   const m = app.me, s = stage(), l = app.over.league, view = views[app.view], hero = m.plan && heroes().find(c => c.class === m.class);
   const tab = ([id, label]) => `<li><a href="#${id}"${id === app.view ? ' aria-current="page"' : ""}>${label}</a></li>`;
@@ -18,7 +17,7 @@ function frame() {
   const notes = [hero ? act("open", `Back to ${esc(hero.name)}`, { id: hero.id }, "link") : "", newVersion(),
     l.late ? `<strong class="down">A game patch came out after Path of Building's data, so some numbers may be out of date.</strong>` : ""].filter(Boolean);
   return `<a class="skip" href="#main">Skip to the page</a><header class="top">
-    <a class="who" href="#characters" title="All characters">${m.art ? `<img src="${ASSETS}/art/${esc(m.art)}" alt="" width="40" height="40">` : ""}<span><b>${esc(m.name)}</b><small>${esc(s.ascendancy || s.class)}, level ${m.level}<span id="zone">${esc(zone())}</span></small></span></a>
+    <a class="who" href="#builds" title="All characters">${m.art ? `<img src="${ASSETS}/art/${esc(m.art)}" alt="" width="40" height="40">` : ""}<span><b>${esc(m.name)}</b><small>${esc(s.ascendancy || s.class)}, level ${m.level}<span id="zone">${esc(zone())}</span></small></span></a>
     ${m.level < 100 && !m.plan ? `<button class="btn" id="up" data-act="level" data-v="${m.level + 1}" aria-label="I am level ${m.level + 1}" title="I am level ${m.level + 1}">+1</button>` : ""}
     <nav class="tabs" aria-label="Pages"><ul>${TABS.slice(0, -2).map(tab).join("")}</ul><ul>${TABS.slice(-2).map(tab).join("")}</ul></nav></header>
     ${view.wide ? `<main id="main" class="stage" tabindex="-1">${view.html()}</main>` : `<div class="old"><main id="main" tabindex="-1">${notes.length ? `<p class="row">${notes.join("")}</p>` : ""}${view.html()}</main></div>`}${hud.html()}`;
@@ -30,7 +29,7 @@ function draw(keep) {
   details.hide(true);
   $("app").innerHTML = frame();
   document.title = alone() ? "Exulux" : `${app.me.name}, ${TABS.find(([id]) => id === app.view)[1]}`;
-  document.body.toggleAttribute("data-fits", reading() || !alone() && !!views[app.view].wide); // a page as high as the window: only its panels scroll
+  document.body.toggleAttribute("data-fits", alone() || !!views[app.view].wide); // a page as high as the window: only its panels scroll
   if (reading()) views.guide.show();
   if (alone()) return;
   const view = views[app.view];
@@ -58,7 +57,7 @@ async function refresh() {
   draw(same);
 }
 
-const asked = () => views[location.hash.slice(1)] ? location.hash.slice(1) : "now";
+const asked = () => { const id = location.hash.slice(1); return id === "characters" ? "builds" : views[id] ? id : "now"; };
 addEventListener("hashchange", () => {
   if (location.hash === "#main") return;
   app.view = asked(); rollEditor.open = false;
