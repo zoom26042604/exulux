@@ -495,7 +495,7 @@ def test_each_act_only_asks_for_what_can_drop_by_then(tmp_path):
         assert acts[5]["Snipe"][-1] == "Window of Opportunity II"
         skills = {s["name"]: s for s in app.goal(plan, 2)["skills"]}
         assert skills["Ice Shot"]["from"] >= 14 and skills["Ice Shot"]["key"] and not skills["Herald of Ice"]["key"]
-        assert app.goal(plan, 2)["keys"] == 7
+        assert app.goal(plan, 2)["keys"] == 8
         offered = {s["name"] for s in app.supports(plan, app.character(plan)["skills"], 0)}
         assert "Rapid Attacks I" in offered or "Heavy Projectiles I" in offered
         assert not offered & {"Poison I", "Bleed I", "Pin II"}  # retired in 1.0

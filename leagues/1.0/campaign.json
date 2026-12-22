@@ -28,7 +28,7 @@
   "itemSockets": [[1, 1], [16, 4]],
   "jewels": [[20, 1]],
   "runeTier": [[5, 1], [31, 2], [52, 3], [65, 4]],
-  "skillBar": [[1, 7]],
+  "skillBar": [[1, 8]],
   "skillBarAbout": "Keys for skills you press, counted in game by the player. Persistent skills (Spirit) are switched on in the skill panel and take no key."
  },
  "acts": [
