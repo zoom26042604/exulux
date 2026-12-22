@@ -1,0 +1,111 @@
+"""Every page of the interface, opened in Edge: the engine of the application's own window, already part of Windows 11."""
+import threading
+import time
+from pathlib import Path
+
+import pytest
+from playwright.sync_api import sync_playwright
+
+from exulux.app.server import make_server
+from exulux.app.service import App
+from exulux.app.store import Store
+
+SAMPLE = Path(__file__).parents[1] / "fixtures" / "builds" / "sample" / "late.build"
+TABS = ["now", "campaign", "passives", "gems", "gear", "character", "builds", "guide", "settings"]
+WAIT = 60  # seconds: the first calculation of a page takes several, more on a busy computer
+# A block that could not be drawn shows its error instead of its content (`fill` in api.js), so the page itself does not fail
+BROKEN = "() => [...document.querySelectorAll('#main p.down:only-child')].filter(p => /undefined|null|not a function|not defined/.test(p.textContent)).map(p => p.textContent)"
+
+
+@pytest.fixture(scope="module")
+def site(tmp_path_factory):
+    folder = tmp_path_factory.mktemp("web")
+    app = App(folder / "assets", Store(folder / "c.db"), log=folder / "none.txt")
+    app.newer = lambda now=False: {}  # no question to GitHub about new versions
+    text = SAMPLE.read_text(encoding="utf-8")
+    plan = app.create("Plan", text=text, plan=True)
+    app.select(app.create("Ada", text=text, guide={"plan": plan}))
+    server = make_server(app, 0)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{server.server_address[1]}/"
+    server.shutdown()
+    app.close()
+
+
+@pytest.fixture(scope="module")
+def browser():
+    with sync_playwright() as p:
+        browser = p.chromium.launch(channel="msedge")
+        yield browser
+        browser.close()
+
+
+@pytest.fixture
+def page(browser, site):
+    page = browser.new_page(viewport={"width": 1440, "height": 900})
+    page.set_default_timeout(WAIT * 1000)
+    page.errors, page.asked = [], set()
+    page.on("request", lambda r: page.asked.add(r) if "/api/" in r.url else None)
+    page.on("requestfinished", page.asked.discard)
+    page.on("requestfailed", page.asked.discard)
+    page.on("pageerror", lambda e: page.errors.append(str(e)))
+    page.on("response", lambda r: page.errors.append(f"{r.status} {r.url}") if "/api/" in r.url and r.status >= 400 else None)
+    page.goto(site)
+    page.wait_for_selector("nav.tabs")
+    yield page
+    page.close()
+
+
+def settle(page):
+    """Waits for the end of what the page asked: an answer often leads to another question."""
+    limit, quiet = time.monotonic() + WAIT, 0
+    while quiet < 3:
+        assert time.monotonic() < limit, f"still waiting for {[r.url for r in page.asked] or page.inner_text('#main .loading')}"
+        page.wait_for_timeout(50)
+        quiet = 0 if page.asked or page.locator("#main .loading").count() else quiet + 1
+
+
+def go(page, tab):
+    page.evaluate("tab => { location.hash = tab; }", tab)
+    page.wait_for_selector(f'nav.tabs a[href="#{tab}"][aria-current="page"]')
+    settle(page)
+
+
+@pytest.mark.parametrize("tab", TABS)
+def test_page_is_drawn_without_error_at_every_width(page, tab):
+    go(page, tab)
+    assert len(page.inner_text("#main").strip()) > 40
+    assert page.evaluate(BROKEN) == [] and page.errors == []
+    for width in (1440, 768, 320):
+        page.set_viewport_size({"width": width, "height": 900})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), f"{tab} is wider than a {width} px window"
+
+
+def test_every_tab_of_the_menu_is_tested(page):
+    assert page.eval_on_selector_all("nav.tabs a", "links => links.map(a => a.hash.slice(1))") == TABS
+
+
+def test_a_section_opened_or_closed_stays_so_after_another_page(page):
+    seen = set()
+    for tab in TABS:
+        go(page, tab)
+        for key in page.eval_on_selector_all("#main details[data-fold]", "all => all.map(d => d.dataset.fold)"):
+            seen.add(key)
+            section = f'details[data-fold="{key}"]'
+            before = page.eval_on_selector(section, "d => d.open")
+            page.click(f"{section} > summary")
+            go(page, "guide")
+            go(page, tab)
+            assert page.eval_on_selector(section, "d => d.open") is not before, key
+    assert {"vendor", "loot", "history"} <= seen
+    assert page.errors == []
+
+
+def test_character_page_lists_the_stats(page):
+    go(page, "character")
+    assert page.locator("#all-stats dt").count() > 20
+
+
+def test_list_of_gems_scrolls_by_itself(page):
+    go(page, "gems")
+    assert page.eval_on_selector("#vault-list", "l => l.scrollHeight > l.clientHeight && getComputedStyle(l).overflowY === 'auto'")
