@@ -2,7 +2,7 @@
 
 Versions follow [SemVer](https://semver.org): something new raises the middle number, a fix or new game data raises the last one. They do not follow the versions of the game.
 
-## Unreleased
+## 2.0.1 (2026-12-22)
 
 - Changing page while Exulux opened, created or deleted a character could stop with an error. It now waits for the new character.
 - Exulux opens faster: the portraits of the classes are no longer made again at each start.
