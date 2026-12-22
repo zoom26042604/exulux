@@ -253,7 +253,10 @@ views.gems = {
       try { await bank.load(); } catch (e) { if ($("gem-left")) $("gem-left").innerHTML = `<h1 class="win-title">Skills</h1><p class="down">${esc(e.message)}</p>`; return; }
     }
     if (!$("gem-left")) return;
-    aims.open(); bench.open();
+    aims.open();
+    if (bench.asked) aims.on = !app.me.skills.some(s => s.name === bench.asked); // not on the character yet: the build has it
+    if (bench.asked && aims.on) { aims.skill = bench.asked; aims.gem = null; }
+    bench.open();
     return aims.aiming() ? aims.show() : bench.ask();
   },
   start() {

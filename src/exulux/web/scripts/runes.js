@@ -61,7 +61,7 @@ actions["put-rune"] = name => {
 actions["choose-rune"] = slot => {
   equipment.chosen = slot; runeEditor.open = true;
   runeEditor.index = Math.max(0, equipment.find(slot).sockets.runes.indexOf("None"));
-  location.hash = "character";
+  if (app.view === "gear") actions["edit-runes"](true); else location.hash = "gear";
   setTimeout(() => $("rolls")?.scrollIntoView({ block: "center" }), 50);
 };
 // Empty socket on a worn item: often the easiest gain

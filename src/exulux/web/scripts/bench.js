@@ -26,6 +26,7 @@ const bench = {
   words: "", cut: "", tag: "", triggered: false, lineage: true, list: null, result: null, turn: 0, SHOWN: 60, more: 0,
 
   saved: null, // the character's gems when the draft was made from them
+  asked: null, // name of the skill another page wants to open here
   follow: null, // { skill, how }: the change the guide above is making
 
   // The character's gems can change elsewhere: in the guide above, on the Now page, in the history
@@ -40,6 +41,9 @@ const bench = {
     } else if (moved) this.reset();
     if (moved && f) this.skill = Math.max(0, this.draft.findIndex(s => s.name === f.skill));
     if (moved) { this.result = this.list = null; this.target = this.draft.length ? this.free() : "new"; }
+    const i = this.draft.findIndex(s => s.name === this.asked);
+    if (i >= 0) { this.aim(i, "skill"); this.target = this.free(); }
+    this.asked = null;
   },
   reset() {
     this.who = app.me.id; this.saved = JSON.stringify(app.me.skills); this.result = this.list = null; this.target = 0; this.more = 0;

@@ -97,13 +97,26 @@ def test_a_section_opened_or_closed_stays_so_after_another_page(page):
             go(page, "guide")
             go(page, tab)
             assert page.eval_on_selector(section, "d => d.open") is not before, key
-    assert {"vendor", "loot", "history"} <= seen
+    assert {"vendor", "loot", "left-out"} <= seen
     assert page.errors == []
 
 
 def test_character_page_lists_the_stats(page):
     go(page, "character")
     assert page.locator("#all-stats dt").count() > 20
+
+
+def test_character_page_saves_a_reward_and_keeps_its_history(page):
+    go(page, "character")
+    page.locator("[data-act=sheet-reward]:visible").first.click()
+    settle(page)
+    assert page.locator("[data-act=sheet-reward]:visible").first.get_attribute("aria-pressed") == "true"
+    page.get_by_role("button", name="History").click()
+    page.locator(".ch-past [data-act=restore]").first.click()
+    settle(page)
+    page.get_by_role("button", name="Rewards").click()
+    assert page.locator("[data-act=sheet-reward]:visible").first.get_attribute("aria-pressed") == "false"
+    assert page.errors == []
 
 
 def test_list_of_gems_scrolls_by_itself(page):

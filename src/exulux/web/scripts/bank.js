@@ -160,7 +160,7 @@ const look = change => { change(); finder.more = 0; details.hide(true); return f
 const top = () => $("finder").scrollIntoView({ block: "start" });
 actions["find-slot"] = slot => look(() => { finder.slot = slot; finder.view = "list"; finder.slots(); });
 actions["find-mode"] = mode => look(() => { finder.mode = mode; finder.view = "list"; finder.words = ""; finder.slots(); });
-actions["find-details"] = () => { equipment.chosen = finder.slot; location.hash = "character"; };
+actions["find-details"] = () => { equipment.choose(finder.slot); $("equipment").scrollIntoView({ block: "start" }); };
 actions["find-more"] = () => { finder.more += 96; finder.list(); };
 actions["find-back"] = () => look(() => { finder.view = "list"; finder.forge = null; items.text = ""; items.found = null; });
 actions["find-unique"] = async key => {
@@ -182,14 +182,15 @@ actions["forge-drop"] = id => { finder.forge.mods = finder.forge.mods.filter(m =
 actions["forge-swap"] = ([from, to]) => { finder.forge.mods = finder.forge.mods.map(m => m === from ? to : m); return finder.craft(); };
 
 views.gear = {
-  html: finder.html,
+  html: () => wearing.html() + finder.html(),
   async show() {
-    finder.slots();
+    wearing.show(); finder.slots();
     try { await bank.load(); } catch (e) { return say(e.message, true); }
     if (!$("finder")) return;
     finder.view === "list" ? finder.rank() : finder.panel();
   },
   start() {
+    wearing.start();
     const root = $("finder");
     root.addEventListener("input", e => {
       if (e.target.id === "find-words") { finder.words = e.target.value; finder.more = 0; finder.list(); }

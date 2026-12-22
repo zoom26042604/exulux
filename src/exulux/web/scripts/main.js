@@ -35,7 +35,7 @@ function draw(keep) {
   view.start?.(); view.show?.(keep); hud.start();
   if (!keep) return;
   scrollTo(0, y);
-  const same = focus?.act && panels.find(document, { act: focus.act, v: focus.v });
+  const same = (focus?.act || on?.matches("select, input[id]")) && panels.find(document, { act: focus.act, v: focus.v, id: on.id });
   if (same) return same.focus({ preventScroll: true });
   const key = focus && ["act", "rewardCheck", "stagePick"].find(k => focus[k]);
   if (key) [...document.querySelectorAll(`[data-${key.replace(/[A-Z]/g, c => "-" + c.toLowerCase())}]`)].find(e => e.dataset[key] === focus[key])?.focus({ preventScroll: true });
@@ -60,7 +60,7 @@ const asked = () => views[location.hash.slice(1)] ? location.hash.slice(1) : "no
 addEventListener("hashchange", () => {
   if (location.hash === "#main") return;
   app.view = asked(); rollEditor.open = false;
-  if (app.view !== "character") runeEditor.open = false;
+  if (app.view !== "gear") runeEditor.open = false;
   draw(); scrollTo(0, 0);
 });
 document.addEventListener("click", e => {
