@@ -9,6 +9,7 @@ from pathlib import Path
 
 from ..paths import DATA
 
+VERSION = 1  # format of the file, kept in its user_version. Files up to Exulux 1.7.1 say 0, and are the same as 1
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS character (
   id INTEGER PRIMARY KEY, league TEXT NOT NULL, name TEXT NOT NULL, state TEXT NOT NULL);
@@ -25,7 +26,12 @@ class Store:
         file.parent.mkdir(parents=True, exist_ok=True)
         self.file = file
         with closing(self._open()) as db, db:
+            saved = db.execute("PRAGMA user_version").fetchone()[0]
+            if saved > VERSION:
+                raise RuntimeError("Your characters were saved by a newer version of Exulux. Install the latest version to open them. Nothing was changed.")
             db.executescript(_SCHEMA)
+            if saved < VERSION:
+                db.execute(f"PRAGMA user_version = {VERSION}")
 
     def _open(self) -> sqlite3.Connection:
         db = sqlite3.connect(self.file)

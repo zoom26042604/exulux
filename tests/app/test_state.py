@@ -1,11 +1,14 @@
 """Parts of the application that do not need PoB: storage, campaign, game log."""
 
+import sqlite3
+from contextlib import closing
+
 import pytest
 
 from exulux.app import character as char
 from exulux.app import game_log
 from exulux.app.campaign import Campaign
-from exulux.app.store import Store
+from exulux.app.store import VERSION, Store
 from exulux.league import all_leagues
 
 CAMPAIGN = Campaign([
@@ -33,6 +36,31 @@ def test_store_keeps_history_and_goes_back(tmp_path):
     assert store.history(id) == []
     with pytest.raises(LookupError):
         store.state(id)
+
+
+def _format(file, new=None):
+    with closing(sqlite3.connect(file)) as db:
+        if new is not None:
+            db.execute(f"PRAGMA user_version = {new}")
+        return db.execute("PRAGMA user_version").fetchone()[0]
+
+
+def test_characters_saved_before_the_format_had_a_number_are_kept(tmp_path):
+    file = tmp_path / "c.db"
+    id = Store(file).create("1.0", char.new("Ada", "Druid"), "Created")
+    _format(file, 0)  # as every version up to 1.7.1 left it
+    assert Store(file).state(id)["name"] == "Ada"
+    assert _format(file) == VERSION
+
+
+def test_characters_of_a_newer_exulux_are_left_alone(tmp_path):
+    file = tmp_path / "c.db"
+    Store(file)
+    _format(file, VERSION + 1)
+    before = file.read_bytes()
+    with pytest.raises(RuntimeError, match="newer version of Exulux"):
+        Store(file)
+    assert file.read_bytes() == before
 
 
 def test_settings(tmp_path):
