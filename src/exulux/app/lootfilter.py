@@ -11,6 +11,8 @@ from pathlib import Path
 
 NAME = "Exulux"
 NO_FOLDER = "The folder of Path of Exile 2 was not found in your Documents. Start the game once, then try again."
+# FilterBlade only opens a filter that has this comment near its top; its simulator then shows what ours does. The game ignores it
+MARK = "# TYPE:     0-SOFT\n"
 OWN = "own"  # the choice of a whole filter, instead of the file of another one
 # White items of the right base are only marked: they drop often, and are worth an orb only now and then
 QUIET = ["SetTextColor 64 224 208 255", "SetBorderColor 64 224 208 255"]
@@ -225,7 +227,7 @@ def write_general(rest: str) -> Path:
     if not where.is_dir():
         raise ValueError(NO_FOLDER)
     target = where / f"{NAME} for all.filter"
-    target.write_text(f"# {NAME}: one filter for all your characters. Made by Exulux.\n\n{rest}", encoding="utf-8")
+    target.write_text(f"# {NAME}: one filter for all your characters. Made by Exulux.\n{MARK}\n{rest}", encoding="utf-8")
     return target
 
 
@@ -243,7 +245,7 @@ def write(build: str, stages: list[dict], base: str | None, where: Path | None =
     head = (f"# {NAME}: the gear to aim for in {build}, act by act. Made by Exulux; save it again after you change the build.\n"
             f"# Then: {'a whole filter for this build' if rest else 'the filter ' + _name_or(base, where) if base else 'the game shows everything else as usual'}.\n")
     target = where / f"{NAME}.filter"
-    target.write_text(f"{head}\n{blocks(stages)}\n\n{kept}", encoding="utf-8")
+    target.write_text(f"{head}{MARK if rest else ''}\n{blocks(stages)}\n\n{kept}", encoding="utf-8")
     return target
 
 
