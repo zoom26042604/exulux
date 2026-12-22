@@ -50,3 +50,30 @@ def test_an_address_with_a_space_is_valid(monkeypatch):
 
     monkeypatch.setattr(art.urllib.request, "urlopen", fake)
     assert real_download("Art/The Auspex.webp") == b"auspex" and asked == [art.URL + "Art/The%20Auspex.webp"]
+
+
+def test_quote_of_an_ascendancy(tmp_path, monkeypatch):
+    table = {"a": {"characters": [{"name": "Oracle", "flavour_text": "There are many paths\r\nto achieve your goals...", "flavour_text_colour": "199,213,255"}]}}
+    monkeypatch.setattr(art, "download", lambda path: json.dumps(table).encode())
+    pictures = art.GameArt(tmp_path / "out", tmp_path / "cache")
+    assert pictures.quote("Oracle") == {"text": "There are many paths to achieve your goals...", "colour": "199,213,255"}
+    assert pictures.quote("Unknown") is None
+
+
+def test_no_quote_without_network(tmp_path):
+    assert art.GameArt(tmp_path / "out", tmp_path / "cache").quote("Oracle") is None
+
+
+def test_no_picture_is_downloaded_when_the_player_turned_it_off(tmp_path, monkeypatch):
+    asked = []
+
+    def fake(path):
+        asked.append(path)
+        raise OSError
+
+    monkeypatch.setattr(art, "download", fake)
+    pictures = art.GameArt(tmp_path / "out", tmp_path / "cache")
+    pictures.allow(False)
+    assert pictures.get("base", "Iron Ring") is None and pictures.quote("Oracle") is None and not asked
+    pictures.allow(True)
+    assert pictures.get("base", "Iron Ring") is None and asked

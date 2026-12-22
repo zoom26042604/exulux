@@ -24,7 +24,10 @@ class Goals(Core):
         if plan and acts:
             for act, needs in zip(acts, self._remember(plan, "road", lambda: self._needs(plan))):
                 act["build"] = needs
-        return {"acts": acts, "done": self.store.get(f"road:{id}", []), "name": plan and plan["name"], "own": bool(state.get("plan"))}
+        return {"acts": acts, "done": self.store.get(f"road:{id}", []), "name": plan and plan["name"], "own": bool(state.get("plan")),
+                # The complete build: its passives, and the options it takes among the campaign rewards
+                "passives": [self.tree.by_string_id[p["id"]] for p in plan["build"]["passives"] if p["id"] in self.tree.by_string_id] if plan else [],
+                "quests": plan["quests"] if plan else {}}
 
     def goal(self, id: int, act: int = 0) -> dict | None:
         """What the build should look like at the end of an act, or when complete (0): gear, gems, passives and numbers."""
@@ -160,7 +163,8 @@ class Goals(Core):
         """A planned build at the end of an act, with these passives: level, rewards, skills and gear of then."""
         past = [a for a in self.campaign.acts if a["act"] <= act] or self.campaign.acts[:1]
         level = min(past[-1]["levels"][1], plan["level"])
-        state = copy.deepcopy(plan) | {"level": level, "penalty": max(past[-1].get("penalty", 0), plan["penalty"])}
+        penalty = next((a.get("penalty", 0) for a in reversed(past) if a["levels"][0] <= level), 0)  # the act's, whatever the build was saved with
+        state = copy.deepcopy(plan) | {"level": level, "penalty": penalty}
         state["quests"] = {r: v for r, v in plan["quests"].items() if self.campaign.by_id.get(r, {}).get("act", 0) <= act}
         build = state["build"]
         build["passives"] = [p for p in build["passives"] if p["id"] in taken]

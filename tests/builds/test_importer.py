@@ -4,7 +4,7 @@ import json
 import pytest
 
 from exulux.builds.build_file import BuildFile, parse_gem_text
-from exulux.builds.importer import load_into_engine, to_pob_xml
+from exulux.builds.importer import game_text, load_into_engine, to_pob_xml
 from exulux.paths import ROOT
 
 SAMPLE = ROOT / "tests/fixtures/builds/sample"
@@ -114,3 +114,7 @@ def test_unique_unknown_to_pob_is_read_from_its_text(engine, tree, tmp_path):
     item = engine.run("local i = build.itemsTab.items[build.itemsTab.slots.Helmet.selItemId] "
                       "return i.title .. '|' .. i.rarity .. '|' .. i.armourData.Armour")
     assert item == "Imaginary Crown|UNIQUE|146"  # (97 + 28) x 1.17, as in the game: quality left at 0
+
+
+def test_a_rarity_written_twice_is_not_taken_for_the_name():
+    assert game_text("Rarity: UNIQUE\nRarity: UNIQUE\nPlaguefinger\nGauze Wraps") == "Rarity: UNIQUE\nPlaguefinger\nGauze Wraps"

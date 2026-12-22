@@ -1,0 +1,49 @@
+/* The shared pieces of every page: panels, sockets, buttons, lists. Flat surfaces, no frame, no line between two things. */
+.win{position:relative;background:var(--panel);border-radius:var(--r);padding:20px 12px 12px;color:var(--text);min-height:0;display:flex;flex-direction:column}
+.win-body{flex:1;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent;padding:4px 12px 16px}
+.win-title{margin:0 0 12px;padding:0 12px;font:650 22px/1.2 var(--ui);letter-spacing:-.015em;color:var(--text)}
+.win-sub{font:400 15px/1.4 var(--ui);color:var(--soft);padding:0 12px;margin:-6px 0 12px}
+/* The window you came for sits on the page itself, the two beside it are raised */
+.bagwin,.gm-cut,.ch-main,.cp-main,.tablewin{background:none}
+
+.stone,.slab{background:none}
+.well{background:var(--well);border-radius:var(--r)}
+
+/* One number and what it is */
+.niche{position:relative;display:grid;justify-items:start;align-content:start;gap:2px;padding:14px 16px;background:var(--panel);border-radius:var(--r);font:400 15px/1.3 var(--ui);color:var(--soft)}
+.niche>b{order:3;font:600 26px/1.15 var(--ui);letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--text)}
+.niche>svg,.niche>img{width:28px;height:28px;margin-bottom:6px}
+
+/* A socket: thin ring, dark hole. .on has a gem, .lock is not open yet */
+.slot-ring{position:relative;aspect-ratio:1;width:100%;border-radius:50%;display:grid;place-items:center;background:var(--well);box-shadow:inset 0 0 0 1.5px var(--line);transition:box-shadow var(--quick)}
+.slot-ring.lock{background:none;box-shadow:inset 0 0 0 1px var(--raised)}
+.slot-ring img{width:84%;height:84%;border-radius:50%;object-fit:cover}
+button.slot-ring:not(:disabled):hover{box-shadow:inset 0 0 0 2px var(--soft)}
+
+/* Button; .on is chosen */
+.gbtn{min-height:44px;padding:6px 16px;font:500 15px/1.2 var(--ui);color:var(--text);text-align:center;background:var(--raised);border-radius:var(--r);transition:background var(--quick),color var(--quick)}
+.gbtn:hover{background:var(--line)}.gbtn.on,.gbtn[aria-pressed=true],.gbtn[aria-current]{color:var(--void);background:var(--gold)}
+.gbtn:disabled{color:var(--soft);background:var(--raised);opacity:.6;cursor:default}
+/* The number of an act, at the left of a row */
+.tag{display:inline-grid;place-items:center;min-width:28px;height:24px;padding:0 7px;font:600 14px/1 var(--ui);color:var(--soft);background:var(--raised);border-radius:var(--r)}
+
+/* Lists of numbers */
+.ghead{font:600 17px/1.3 var(--ui);color:var(--text);margin:24px 0 8px}
+.glist{margin:0}.glist>div{display:flex;justify-content:space-between;gap:12px;padding:5px 0;font:400 15px/1.35 var(--ui)}
+.glist dt{color:var(--soft)}.glist dd{margin:0;color:var(--text);font-variant-numeric:tabular-nums;text-align:right}
+.key{text-decoration:underline;text-decoration-color:var(--soft);text-underline-offset:3px}
+.gsearch{display:flex;align-items:center;gap:8px;padding:0 12px}.gsearch input{background:none;border:0;margin:0;min-height:44px;color:var(--text)}
+
+/* Tooltip of a passive */
+.ptip{width:min(430px,94vw);background:var(--well);border-radius:var(--r);color:var(--magic);text-align:left;padding-bottom:8px}
+.ptip>h3{padding:14px 16px 4px;font:600 19px/1.25 var(--ui);color:var(--text)}
+.ptip>p,.ptip>ul{padding:6px 16px;max-width:none}.ptip>.how{color:var(--soft)}
+.ptip .opt{display:grid;grid-template-columns:26px 1fr;gap:10px;align-items:center;padding:8px 10px;margin:0 6px 4px;background:var(--panel);border-radius:var(--r);color:var(--soft)}
+.ptip .opt.on{color:var(--text);background:var(--raised)}.ptip .opt i{font:600 14px/24px var(--ui);text-align:center;color:var(--soft);background:var(--raised);border-radius:var(--r)}.ptip .opt.on i{color:var(--void);background:var(--gold)}
+
+/* The picture of a gem fills its place. Without a picture, the colour of its attribute */
+.gem-art{display:block;width:100%;height:100%;object-fit:cover;border-radius:50%}
+.gem-cut{display:block;width:100%;height:100%;border-radius:inherit;background:var(--tint,var(--line));opacity:.55}
+
+/* What the player types in */
+input:not([type=checkbox],[type=radio],[type=range],[type=file],.gsearch input),select,textarea{min-height:44px;padding:8px 12px;font:400 16px/1.4 var(--ui);color:var(--text);background:var(--raised);border:0;border-radius:var(--r)}

@@ -1,10 +1,10 @@
 /* All shared values. The ground is neutral: colour is only used to say something (rarity, tier, attribute, element). */
-@layer tokens, base, components;
 
 /* A font by Jos Buivenga (exljbris) -> www.exljbris.com */
 @font-face { font-family: Fontin; src: url(/assets/fonts/fontin-regular.ttf); font-weight: 400; font-display: swap; }
 @font-face { font-family: Fontin; src: url(/assets/fonts/fontin-bold.ttf); font-weight: 700; font-display: swap; }
 @font-face { font-family: "Fontin SmallCaps"; src: url(/assets/fonts/fontin-smallcaps.ttf); font-display: swap; }
+@font-face { font-family: Hanken; src: url(/assets/fonts/hanken-grotesk.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
 /* Fallback font when Fontin is not installed (see README) */
 @font-face { font-family: "Alegreya Sans"; src: url(/assets/fonts/alegreya-sans-400.woff2) format("woff2"); font-weight: 400; font-display: swap; }
 @font-face { font-family: "Alegreya Sans"; src: url(/assets/fonts/alegreya-sans-700.woff2) format("woff2"); font-weight: 700; font-display: swap; }
@@ -12,30 +12,27 @@
 @layer tokens {
   :root {
     color-scheme: dark;
-    --ground: oklch(.2 .004 70);
-    --ground-deep: oklch(.145 .003 70);
-    --panel-high: oklch(.31 .007 70);
-    --text: oklch(.9 .012 80);
-    --text-soft: oklch(.73 .012 80);
-    --tree-idle: oklch(.36 .006 70);
-    --tree-idle-big: oklch(.44 .008 70);
-    --tree-later: oklch(.45 .06 150);
-
-    --gold: oklch(.74 .085 78);
-    --gold-bright: oklch(.92 .1 92);
-    --up: oklch(.8 .11 145);
-    --down: oklch(.74 .13 35);
+    /* Surfaces, from the darkest: depth comes from lightness only */
+    --well: oklch(.13 .005 265); --void: oklch(.155 .005 265); --panel: oklch(.19 .006 265); --raised: oklch(.25 .008 265); --line: oklch(.36 .01 265); --field: oklch(.56 .01 265);
+    --text: oklch(.95 .004 90); --soft: oklch(.74 .01 265);
+    --gold: oklch(.84 .09 88); --gold-bright: oklch(.9 .08 90); /* what is chosen */
+    --up: oklch(.8 .13 145); --down: oklch(.72 .15 28);
     --str: oklch(.74 .13 28); --dex: oklch(.8 .13 140); --int: oklch(.75 .1 250);
     /* The game's colours, unique and magic slightly lighter to stay readable */
-    --rare: oklch(.9 .13 102); --unique: oklch(.7 .13 50); --magic: oklch(.71 .14 282); --normal: oklch(.83 0 0);
-    --fire: oklch(.7 .17 35); --cold: oklch(.77 .1 235); --lightning: oklch(.87 .14 95); --chaos: oklch(.7 .16 335);
+    --rare: oklch(.9 .13 100); --unique: oklch(.7 .13 48); --magic: oklch(.73 .11 275); --normal: oklch(.85 0 0);
+    --fire: oklch(.72 .16 38); --cold: oklch(.77 .1 235); --lightning: oklch(.88 .14 98); --chaos: oklch(.72 .15 330);
+    --tree-idle: oklch(.36 .006 70); --tree-idle-big: oklch(.44 .008 70); --tree-later: oklch(.45 .06 150);
 
-    --display: "Fontin SmallCaps", "Alegreya Sans", Constantia, serif;
-    --body: Fontin, "Alegreya Sans", Constantia, serif;
-    --s: .875rem; --m: 1rem; --l: 1.25rem; --xl: 1.625rem; --xxl: clamp(2.25rem, 1.7rem + 2.2vw, 3.5rem);
-
-    --gap-1: .375rem; --gap-2: .75rem; --gap-3: 1.25rem; --gap-4: 2rem; --gap-5: clamp(2.75rem, 2rem + 2.5vw, 4.25rem);
-    --edge: max(1rem, (100vw - 80rem) / 2);
-    --bar: 3.25rem;
+    --ui: Hanken, "Segoe UI", sans-serif;
+    --game: Fontin, "Alegreya Sans", Constantia, serif; /* the quote in the middle of the tree */
+    --r: 4px; --out: cubic-bezier(.2, .8, .2, 1); --quick: 140ms; --calm: 240ms;
+    --z: .85; --vh: 100vh; --top: 64px; --hud: 104px; --side: 392px; /* size.js and hud.js set the first two and --hud */
   }
 }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+@keyframes dots { 0% { content: "."; } 33% { content: ".."; } 66% { content: "..."; } }
+.still *, .still ::before, .still ::after { animation: none !important; transition: none !important; } /* motion.js */
+::view-transition { pointer-events: none; }
+::view-transition-group(*) { animation-duration: var(--calm); animation-timing-function: var(--out); }
+::view-transition-old(root) { animation-duration: 90ms; }
+::view-transition-new(root) { animation-duration: 200ms; }

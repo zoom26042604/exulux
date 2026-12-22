@@ -148,6 +148,7 @@ def read(data: bytes, skills: set[str]) -> list[dict]:
         for i in range(SOCKETS):
             socket = _socket(picture, left + (FIRST + STEP * i) * scale, y, scale)
             if not socket:
+                cut = cut or not i  # not even an empty one: the edge of the panel hides them, so nothing is known
                 break
             x, at, short = socket
             cut, r = cut or short, round(22 * scale)

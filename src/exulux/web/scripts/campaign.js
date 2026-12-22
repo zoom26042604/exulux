@@ -1,94 +1,91 @@
-// "Campaign": the road act by act. Each step is a node of a path, as in the passive tree; permanent rewards are the notable ones.
+// "Campaign": where to go in the act, what to pick up for good, and what the last boss does. Ticking a reward changes the numbers.
 const road = {
-  act: null, who: null, data: null,
+  who: null, data: null,
+  // The complete build comes after the last act: it shows that one
+  act() { const at = goal.act ?? goal.mine(); return this.data.acts.find(a => a.act === at) ?? this.data.acts.at(-1); },
   reward: id => app.me.rewards.find(r => r.id === id),
+  got: r => app.me.quests[r.id] !== undefined,
   done: s => s.reward ? app.me.quests[s.reward] !== undefined : road.data.done.includes(s.id),
-  nowIn: () => (road.data.acts.find(a => app.me.level <= a.levels[1]) ?? road.data.acts.at(-1)).act,
 
-  tabs() {
-    return `<div class="act-tabs" role="group" aria-label="Acts">${this.data.acts.map(a => {
-      const done = a.steps.filter(this.done).length;
-      return `<button data-act="road-act" data-v="${a.act}" aria-pressed="${a.act === this.act}"><b>Act ${a.act}</b><small>Level ${a.levels[0]} to ${a.levels[1]}</small>
-        <small class="${done === a.steps.length ? "up" : ""}">${done} of ${a.steps.length} done</small></button>`;
-    }).join("")}</div>`;
+  gift(r) {
+    const from = `${r.turnIn ? `<small>Handed in at ${esc(r.turnIn)}.</small>` : ""}${r.unconfirmed ? "<small>Not confirmed by a second source.</small>" : ""}`;
+    if (!r.options) return `<p class="cp-gift">${esc(rewardGain(r))}</p>${from}`;
+    const order = r.options.map((o, k) => [r.order?.[k] ?? k, o, k]).sort((a, b) => a[0] - b[0]), mine = app.me.quests[r.id]; // the numbers the game writes on the tree
+    return `<div class="ptip cp-pick" role="group" aria-label="${esc(r.who)}">${order.map(([at, o, k]) => `<button class="opt${mine === k ? " on" : ""}" data-act="ps-option" data-v="${value({ reward: r.id, value: mine === k ? false : k })}" aria-pressed="${mine === k}"><i>${at + 1}</i><span>${o.map(esc).join("<br>")}</span></button>`).join("")}</div>${from}`;
+  },
+  // One place of the road, or a reward the road does not mention
+  step({ title, note = [], text, reward, id, done, next, here }) {
+    const name = `step-${esc(reward?.id ?? id)}`, tick = reward?.options ? `<i class="cp-dot" aria-hidden="true"></i>`
+      : `<input class="cp-dot" type="checkbox" id="${name}" ${reward ? `data-reward-check="${reward.id}"` : `data-step="${esc(id)}"`}${done ? " checked" : ""}>`;
+    const head = `${esc(title)}${note.length ? ` <small>${note.join(", ")}</small>` : ""}${here ? ` <small class="cp-here">you are here</small>` : ""}`;
+    return `<li class="cp-step${done ? " done" : ""}${next ? " next" : ""}${reward ? " prized" : ""}">${tick}<div><h3>${reward?.options ? head : `<label for="${name}">${head}</label>`}</h3><p>${esc(text)}</p>${reward ? this.gift(reward) : ""}</div></li>`;
   },
 
-  // The options of a reward. An empty value: not taken yet
-  choices(r) {
-    const got = app.me.quests[r.id];
-    return `<fieldset><legend class="away">${esc(r.who)}</legend>${[["", "Not yet"], ...r.options.map((o, i) => [i, o.join(", ")])].map(([v, label]) =>
-      `<label><input type="radio" name="${r.id}" data-reward-pick="${r.id}" value="${v}"${(got ?? "") === v ? " checked" : ""}><span class="${v === "" ? "" : "mod"}">${esc(label)}</span></label>`).join("")}</fieldset>`;
+  acts(now) {
+    return `<h3 class="ghead">All the acts</h3><ul class="cp-acts">${this.data.acts.map(a => {
+      const n = a.steps.filter(this.done).length;
+      return `<li><button data-act="road-act" data-v="${a.act}" aria-current="${a === now}"><b>Act ${a.act}</b><small class="${n === a.steps.length ? "all" : ""}">${n} of ${a.steps.length} done</small></button></li>`;
+    }).join("")}</ul>`;
   },
-
-  step(s, next) {
-    const r = s.reward && this.reward(s.reward), done = this.done(s), here = app.live?.scene === s.area, id = `step-${esc(s.id)}`;
-    const tick = r?.options ? `<i class="node"></i>` : `<input class="node" type="checkbox" id="${id}" ${r ? `data-reward-check="${r.id}"` : `data-step="${esc(s.id)}"`}${done ? " checked" : ""} aria-label="${esc(`${s.area}: ${s.do}`)}">`;
-    const where = `<b>${esc(s.area)}</b>${s.level ? `<small>level ${s.level}</small>` : ""}${s.optional ? "<small>optional</small>" : ""}${here ? "<small class=\"up\">you are here</small>" : ""}`;
-    return `<li class="${[r && "prize", done && "done", s === next && "next"].filter(Boolean).join(" ")}"><span class="mark">${tick}</span>
-      <div>${r?.options ? `<p class="where">${where}</p>` : `<label class="where" for="${id}">${where}</label>`}
-        <p>${esc(s.do)}</p>${!r ? "" : r.options ? this.choices(r) : `<p class="mod">${esc(rewardGain(r))}${r.turnIn ? `<small> handed in at ${esc(r.turnIn)}</small>` : ""}</p>`}${
-        r?.unconfirmed ? "<small>Not confirmed by a second source</small>" : ""}</div></li>`;
+  about(a) {
+    const gone = a.build?.gone ?? [];
+    return `<h3 class="ghead">Focus on this first</h3><dl class="cp-focus">${a.focus.map(f => `<dt>${esc(f.what)}</dt><dd>${esc(f.why)}</dd>`).join("")}</dl>
+      <h3 class="ghead">Last boss: ${esc(a.boss.name)}</h3><p>${esc(a.boss.tip)}</p>
+      ${gone.length ? `<h3 class="ghead">Gems you can put away</h3><p>${gone.map(esc).join(", ")}</p>` : ""}${this.acts(a)}`;
   },
-
-  build(a) {
-    const b = a.build;
-    if (!b) return `<h3>Your build</h3><p>Aim for a build, and this column will tell you which passives, gems and items to get in each act.</p><p><a class="button" href="#builds">Choose a build</a></p>`;
-    const taken = p => !this.data.own && p.path.every(n => state.alloc.has(n));
-    return `<h3>${this.data.own ? "This build" : esc(this.data.name)} in act ${a.act}</h3>
-      ${b.gems.length ? `<h4>Gems to get</h4><ul class="road-gems">${b.gems.map(g => `<li><button data-gem="${esc(g.name)}">${gemPicture(g.name)}<span><b>${esc(g.name)}</b><small>${g.new ? `new, from level ${g.level}` : "add these supports"}</small></span></button>
-        ${g.supports.length ? `<p class="with">${g.supports.map(x => `<button data-gem="${esc(x)}" aria-label="${esc(x)}">${gemPicture(x)}</button>`).join("")}</p>` : ""}</li>`).join("")}</ul>` : ""}${b.gone.length ? `<p>You no longer need ${b.gone.map(esc).join(" and ")}.</p>` : ""}
-      <h4>Passives, in this order</h4>${b.passives.length ? `<ol class="road-passives">${b.passives.map(p => `<li><button class="step" data-node="${p.id}">${p.icon ? `<img src="${icon(p.icon)}" alt="" width="64" height="64">` : "<i></i>"}
-        <span><b>${esc(p.name)}</b><small>${plural(p.cost, "point")}${taken(p) ? ", <span class=\"up\">taken</span>" : ""}</small></span></button>${p.dps == null ? "" : effect(p.dps, p.ehp)}</li>`).join("")}</ol>
-        <p>${act("road-tree", "Show them on the tree", a.act, "link")}</p>` : "<p>This build has no more passives to take here.</p>"}
-      ${b.ascendancy.length ? `<h4>Ascendancy, after the trial</h4><ol class="road-passives">${b.ascendancy.map(p => `<li><button class="step" data-node="${p.id}">${p.icon ? `<img src="${icon(p.icon)}" alt="" width="64" height="64">` : "<i></i>"}
-        <span><b>${esc(p.name)}</b><small>${plural(p.cost, "point")}${taken(p) ? ", <span class=\"up\">taken</span>" : ""}</small></span></button>${p.dps == null ? "" : effect(p.dps, p.ehp)}</li>`).join("")}</ol>` : ""}
-      <h4>Gear and gems</h4><p class="row"><a class="button" href="#gear">Gear to have by the end of act ${a.act}</a><a class="link" href="#gems">All the gems</a></p>`;
+  path(a) {
+    const next = a.steps.find(s => !this.done(s) && !s.optional), here = a.steps.find(s => s.area === app.live?.scene && !this.done(s)) ?? a.steps.find(s => s.area === app.live?.scene);
+    return `<ol class="cp-road">${a.steps.map(s => this.step({ title: s.area, note: [s.level && `level ${s.level}`, s.optional && "optional", s === next && "next"].filter(Boolean), text: s.do, reward: s.reward && this.reward(s.reward), id: s.id, done: this.done(s), next: s === next, here: s === here })).join("")}</ol>`;
   },
-
-  // Rewards no step mentions
-  rest: list => `<ul class="plain-list rest">${list.map(r => `<li>${r.options ? `<b>${esc(r.who)}</b>${road.choices(r)}` : `<label class="tick"><input type="checkbox" data-reward-check="${r.id}"${app.me.quests[r.id] !== undefined ? " checked" : ""}>
-    <span><b>${esc(r.who)}</b> <span class="mod">${esc(rewardGain(r))}</span> <small>${r.unconfirmed ? "not confirmed by a second source" : esc(r.area)}</small></span></label>`}</li>`).join("")}</ul>`,
+  gifts(a) {
+    const listed = new Set(this.data.acts.flatMap(x => x.steps.map(s => s.reward))), all = app.me.rewards, left = all.filter(r => !this.got(r)), points = left.reduce((n, r) => n + (r.points ?? 0), 0);
+    const here = all.filter(r => r.act === a?.act), rest = (a ? here : all).filter(r => !listed.has(r.id));
+    const line = r => r.options ? this.got(r) ? r.options[app.me.quests[r.id]].join(", ") : "One of several" : rewardGain(r);
+    return `<p>${left.length ? `${plural(left.length, "permanent reward")} left in the campaign${points ? `, with ${plural(points, "passive point")}` : ""}.` : "You have every permanent reward."}</p>
+      <ul class="cp-gifts">${here.map(r => `<li class="${this.got(r) ? "done" : ""}"><b>${esc(line(r))}</b><small>${esc(r.who === r.area ? r.who : `${r.who}, ${r.area}`)}${this.got(r) ? ", taken" : ""}</small></li>`).join("")}</ul>
+      ${rest.length ? `<h3 class="ghead">Not on the road</h3><ul class="cp-road">${rest.map(r => this.step({ title: r.who, text: r.area, reward: r, done: this.got(r) })).join("")}</ul>` : ""}
+      <p><a class="gbtn" href="#passives">See them on the tree</a></p>`;
+  },
 
   draw() {
-    const box = $("road");
-    if (!box || !this.data) return;
-    if (!this.data.acts.length) { box.innerHTML = app.me.rewards.length ? this.rest(app.me.rewards) : "<p>The campaign of this league is not described yet.</p>"; return; }
-    const a = this.data.acts.find(x => x.act === this.act), next = a.steps.find(s => !this.done(s) && !s.optional);
-    const listed = new Set(this.data.acts.flatMap(x => x.steps.map(s => s.reward))), others = app.me.rewards.filter(r => r.act === a.act && !listed.has(r.id));
-    box.innerHTML = `${this.tabs()}<div class="road"><div><h3>Where to go</h3><ol class="path">${a.steps.map(s => this.step(s, next)).join("")}</ol>${others.length ? this.rest(others) : ""}</div>
-      <div class="aside"><section><h3>Focus on this first</h3><dl class="focus">${a.focus.map(f => `<dt>${esc(f.what)}</dt><dd>${esc(f.why)}</dd>`).join("")}</dl></section>
-        <section><h3>Last boss: ${esc(a.boss.name)}</h3><p>${esc(a.boss.tip)}</p></section><section>${this.build(a)}</section></div></div>`;
+    if (!$("cp-road") || !this.data) return;
+    if (!this.data.acts.length) {
+      $("cp-road").innerHTML = "<p>The campaign of this league is not described yet. Everything else works, and it will come with an update of Exulux.</p>";
+      $("cp-about").innerHTML = ""; $("cp-gifts").innerHTML = this.gifts(); return;
+    }
+    const a = this.act();
+    $("cp-act").textContent = `Act ${a.act}`;
+    $("cp-levels").innerHTML = `Levels ${a.levels[0]} to ${a.levels[1]}<br>${a.penalty ? `${String(a.penalty).replace("-", "−")}% to elemental resistances` : "No resistance penalty yet"}`;
+    $("cp-count").textContent = `${a.steps.filter(this.done).length} of ${a.steps.length} done`;
+    $("cp-about").innerHTML = this.about(a); $("cp-road").innerHTML = this.path(a); $("cp-gifts").innerHTML = this.gifts(a);
   },
 };
 
 views.campaign = {
-  html() {
-    const left = app.me.rewards.filter(r => app.me.quests[r.id] === undefined), points = left.reduce((n, r) => n + (r.points ?? 0), 0), name = app.me.plan ? app.me.name : app.me.target?.name;
-    return `<section><h2>${name ? `${esc(name)}, act by act` : "The campaign, act by act"}</h2><p>${left.length ? `${plural(left.length, "permanent reward")} left${points ? `, with ${plural(points, "passive point")}` : ""}.` : "You have every permanent reward."} Tick what you have done: rewards change your numbers.</p>
-      <div id="road"><p class="loading">Spreading the build over the acts</p></div></section>`;
-  },
+  html: () => `<h1 class="away">Campaign</h1>
+    <section class="win cp-side"><h2 class="win-title" id="cp-act">Campaign</h2><p class="win-sub" id="cp-levels"></p><div class="win-body" id="cp-about"></div></section>
+    <section class="win cp-main middle"><h2 class="win-title">Where to go</h2><p class="win-sub" id="cp-count"></p><div class="win-body" id="cp-road"><p class="loading">Reading the campaign</p></div></section>
+    <section class="win cp-side"><h2 class="win-title">For good</h2><div class="win-body" id="cp-gifts"></div></section>`,
   async show() {
-    if (road.who !== app.me.id) { road.who = app.me.id; road.act = road.data = null; }
-    road.draw(); // what we already have, while the rest is calculated
+    if (road.who !== app.me.id) { road.who = app.me.id; road.data = null; }
+    goal.reset(); road.draw(); // what we already have, while the rest is calculated
     try {
-      const [data] = await Promise.all([read("road"), bank.load()]);
+      const data = await read("road");
       if (road.who !== app.me?.id) return;
-      road.data = data; goal.reset(); road.act = data.acts.length ? goal.act || road.nowIn() : null;
+      road.data = data;
       const focus = document.activeElement?.id;
       road.draw();
       if (focus) $(focus)?.focus({ preventScroll: true });
     } catch (e) { say(e.message, true); }
   },
 };
-actions["road-act"] = n => { road.act = goal.act = n; goal.picked = true; road.draw(); document.querySelector(`[data-act="road-act"][data-v="${n}"]`)?.focus({ preventScroll: true }); };
-actions["road-tree"] = act => {
-  goal.act = act; goal.picked = true;
-  location.hash = "passives";
+actions["road-act"] = act => {
+  goal.act = act; goal.picked = true; road.draw();
+  for (const id of ["cp-about", "cp-road", "cp-gifts"]) $(id).scrollTop = 0;
 };
 document.addEventListener("change", async e => {
-  const { rewardCheck, rewardPick, step: id } = e.target.dataset;
+  const { rewardCheck, step: id } = e.target.dataset;
   if (rewardCheck) change("quest", { reward: rewardCheck, value: e.target.checked });
-  if (rewardPick) change("quest", { reward: rewardPick, value: e.target.value === "" ? false : +e.target.value });
   if (!id) return;
   const done = e.target.checked, focus = e.target.id;
   road.data.done = done ? [...road.data.done, id] : road.data.done.filter(x => x !== id);

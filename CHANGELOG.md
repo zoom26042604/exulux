@@ -2,6 +2,21 @@
 
 Versions follow [SemVer](https://semver.org): something new raises the middle number, a fix or new game data raises the last one. They do not follow the versions of the game.
 
+## 2.0.0 (2026-12-22)
+
+- New look for the whole application, close to the screens of the game: the numbers and the acts stay at the bottom of every page, and you choose the size of the interface in Settings.
+- Passives: the campaign rewards that ask for a choice are on the tree and can be chosen there, jewels show in their sockets, and Exulux says which jewel an empty socket wants, or which close socket is worth its points.
+- Character: every number in the order of the game's own window, beside the goal of the act, the permanent rewards and the history. What you wear is now on the Inventory page.
+- Inventory: the inventory of the game, for what you wear and for what to aim for. Open an item to see what to look for, the uniques and the runes that fit it, and paste an item from anywhere on the page to know if it is better.
+- An item whose text gives its rarity twice, as some imported builds do, now has its name and its picture.
+- A screenshot of the Skills panel where the sockets of the last skill are hidden no longer takes the supports of that skill out.
+- Skills: your gems with their sockets in a line, supports you can drag, and the build act by act beside them.
+- Now, Campaign and Builds: the act on the left, your way on the tree or the road in the middle, and what to do on the right. Your characters and your builds are on one page.
+- The resistance penalty of the campaign follows your character: 10% more after each act, from its level, or from the zone you enter if Exulux follows your game. It stays as you set it if you change it.
+- Pages fade into each other, and an item moves to the middle when you open it. Settings has a switch for animations, which starts with the choice made in Windows.
+- Settings has two more switches: looking for new versions, and downloading the pictures Exulux lacks.
+- Planned builds left out the resistance penalty of the campaign, so their resistances and effective hit pool were too high. Each act now counts its own penalty, and a new planned build starts with the one of the endgame, -60%. For a build saved before, set “Resistance penalty from the campaign” to -60% in its settings.
+
 ## 1.8.2 (2026-12-22)
 
 - The gear of each act is gear you find without trading: ordinary rings, amulets and belts that vendors sell or monsters drop, never a base of the Atlas such as Biostatic Ring or Corona Amulet, and two to four good modifiers on each item, those that help the most. The complete build keeps its own gear.

@@ -19,6 +19,7 @@ from ..pob.tree import TreeIndex
 from ..sheet import icons
 from ..sheet.art import GameArt
 from ..sheet.assets import write_art, write_assets
+from ..sheet.centre import Centre
 from . import character as char
 from . import release, screenshot
 from .advisor import Advisor
@@ -85,7 +86,10 @@ class Core:
         self.engine, self.tree = PobEngine(), TreeIndex(self.league.tree_version)
         self.engine.run("newBuild()")
         self.icons = write_assets(self.assets, self.engine, self.tree)
+        self.centre = Centre(self.assets, self.icons, self.tree)
+        self.centre.place(self.campaign.rewards)
         self.pictures = GameArt(self.assets / "items")
+        self.pictures.allow(self.store.get("ask-pictures", True))
         self.advisor, self.workshop = Advisor(self.engine, self.campaign.drops.get("bases", {}).get("special")), Workshop(self.engine)
         gems = self.advisor.gems()
         # Several gems can have one name: the gem the player finds, not the one a unique triggers, and else always the same one
@@ -143,7 +147,7 @@ class Core:
 
     def _result_key(self, state: dict, what: str) -> tuple:
         target = self._target(state)  # advice also changes when the target build changes
-        return self._key(state), what, target and target["key"]
+        return self._key(state), what if self.pictures.allowed else f"{what}, no download", target and target["key"]
 
     def _known(self, key: tuple) -> Any:
         with self._memo_lock:

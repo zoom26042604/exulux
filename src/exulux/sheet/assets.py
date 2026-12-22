@@ -15,6 +15,7 @@ from ..pob import PobEngine
 from ..pob.tree import TreeIndex
 from . import extract
 from .art import GameArt
+from .centre import Centre
 from .icons import IconStore
 
 SLOT_ICONS = ["amulet", "belt", "body_armour", "boots", "flask", "gloves", "helmet", "ring_left", "ring_right",
@@ -71,6 +72,7 @@ def write_assets(assets: Path, eng: PobEngine, tree: TreeIndex) -> IconStore:
     icons = IconStore(assets / "icons", extract.icon_sources(tree))
     data = extract.passive_tree(eng)
     _dimmed_icons(assets, tree, data)
+    data["centre"] = Centre(assets, icons, tree).data
     _js(assets / "tree.js", "TREE", data)
     (assets / "frames").mkdir(exist_ok=True)
     for name, source in FRAMES.items():

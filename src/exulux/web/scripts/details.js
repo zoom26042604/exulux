@@ -13,10 +13,11 @@ const details = (() => {
   };
   const node = id => {
     const a = state.alloc.get(id), n = T.nodes[id];
-    const when = a ? "Taken" : app.view === "passives" && tree.stepOf(id) ? tree.stepOf(id).n ? `Step ${tree.stepOf(id).n} of the list` : "In the build, from an earlier act" : state.planned.has(id) ? "Suggested next" : "Not taken";
-    return card(`<h3>${esc(a?.name ?? n[3])}</h3><p class="sub">${esc(when)}</p>${lines(a?.stats ?? n[4])}${n[2] === "Socket" && app.view === "passives" && plan.act ? goal.jewel(id, plan.act, true) : ""}${state.nodeActions?.(id) ?? ""}`);
+    const when = a ? "Taken" : state.planned.has(id) ? "Suggested next" : "Not taken";
+    return card(`<h3>${esc(a?.name ?? n[3])}</h3><p class="sub">${esc(when)}</p>${lines(a?.stats ?? n[4])}`);
   };
-  const content = el => el.dataset.unique ? finder.card(el.dataset.unique) : el.dataset.base ? finder.baseCard(el.dataset.base) : el.dataset.gem ? gem(el.dataset.gem) : el.dataset.slot ? equipment.card(el.dataset.slot) : node(+el.dataset.node);
+  const unique = key => { const u = bank.uniques?.get(key); return u ? equipment.card(equipment.unique(u), { pic: "" }) : ""; };
+  const content = el => el.dataset.unique ? unique(el.dataset.unique) : el.dataset.gem ? gem(el.dataset.gem) : el.dataset.slot ? equipment.card(bag.at(el.dataset.slot), { pic: "", aim: !bag.wearing() }) : node(+el.dataset.node);
 
   function place(html, x, y) {
     if (!html) return hide(true);
@@ -34,9 +35,8 @@ const details = (() => {
   }
   function pin(el, html, x, y) { hide(true); pinned = el; el.setAttribute?.("aria-expanded", "true"); place(html, x, y); }
 
-  const SOURCE = "[data-gem],[data-slot],[data-node],[data-unique],[data-base]";
-  // On a large screen, the item shows next to the inventory (equipment.js), not in a tooltip
-  const source = e => { const el = e.target.closest?.(SOURCE); return el?.dataset.slot && equipment.hasPanel() ? null : el; };
+  const SOURCE = "[data-gem],[data-slot],[data-node],[data-unique]";
+  const source = e => e.target.closest?.(SOURCE);
   document.addEventListener("pointerover", e => {
     const el = source(e);
     if (el && !pinned && e.pointerType === "mouse") place(content(el), e.clientX, e.clientY);
@@ -44,7 +44,7 @@ const details = (() => {
   document.addEventListener("pointerout", e => { if (e.pointerType === "mouse" && e.target.closest?.(SOURCE)) hide(); });
   document.addEventListener("click", e => {
     if (e.target.closest("[data-close]")) { const back = pinned; hide(true); back?.focus?.(); return; }
-    if (box.contains(e.target) || e.target.id === "tree") return;
+    if (box.contains(e.target) || e.target === tree.canvas) return;
     const el = source(e);
     if (!el || el === pinned || el.dataset.hover !== undefined) return hide(true); // `data-hover`: a click does something else
     const r = el.getBoundingClientRect();

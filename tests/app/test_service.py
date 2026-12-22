@@ -205,6 +205,7 @@ def test_server_is_local_only(app, id):
         assert ask("/api/character?id=999")[0] == 404
         assert ask("/api/update", {"id": id, "level": 500}, **kind)[0] == 400
         assert ask("/assets/..%2f..%2fc.db")[0] == 404
+        assert ask("/centre/start")[0] == 200 and ask("/centre/nothing")[0] == 404 and ask("/api/quote?ascendancy=Oracle")[0] == 200
         assert ask(f"/app/files/character.build?id={id}")[0] == 200
     finally:
         server.shutdown()
@@ -425,6 +426,23 @@ def test_jewel_in_a_socket_of_the_tree(app):
         app.equip(id, "Jewel 1", "Rarity: RARE\nGem\nRuby\n+50 to maximum Life")
     app.refund(id, 15484)
     assert app.character(id)["stage"]["items"] == []
+
+
+def test_a_build_says_which_jewel_its_sockets_want(app):
+    id = app.create("Jewels", "Warrior", plan=True)
+    app.update(id, {"level": 70})
+    path = app._thread.submit(lambda: (app._load(app.store.state(id)), app.advisor.path(15484))[1]).result()
+    app.take(id, path[:-1])
+    found = app.jewels(id)
+    assert found["sockets"] == [] and all(len(j["path"]) <= 5 for j in found["near"])
+    near = next(j for j in found["near"] if j["node"] == 15484)
+    assert len(near["path"]) == 1 and near["base"] and near["mods"] and near["high"]["dps"] + near["high"]["ehp"] > 0
+    app.take(id, path[-1:])
+    found = app.jewels(id)
+    assert [j["node"] for j in found["sockets"]] == [15484] and found["near"] == []
+    app.equip(id, "Jewel 15484", "Rarity: RARE\nGem\nRuby\n+50 to maximum Life")
+    assert app.jewels(id) == {"sockets": [], "near": []}
+    assert app.jewels(app.create("Alone", "Warrior")) == {"sockets": [], "near": []}
 
 
 def test_ascendancy_passives_are_suggested_without_a_target(app):
@@ -649,3 +667,13 @@ def test_a_gem_with_other_supports_later_is_used_from_its_first_entry(app):
     app.store.save(id, state, "Staged")
     assert [s["from"] for s in app.goal(id)["skills"]] == [1]
     app.delete(id)
+
+
+def test_the_size_of_the_interface_is_kept_within_its_limits(app):
+    assert app.overview()["size"] == 85
+    app.resize(100)
+    assert app.overview()["size"] == 100
+    for wrong in (60, 140, "100", None, True):
+        with pytest.raises(ValueError):
+            app.resize(wrong)
+    assert app.overview()["size"] == 100

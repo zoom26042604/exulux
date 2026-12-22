@@ -1,250 +1,248 @@
-// Passive tree drawn on a canvas, with the game's frames, the numbered steps of the route (plan.js) and a search.
+// The passive tree, drawn on one canvas that every page shares. The way of the build grows from the start of the class,
+// and the camera flies to what the page talks about. The page around it is in plan.js.
 const tree = (() => {
-  const RADIUS = { Notable: 62, Keystone: 88, Socket: 62, Normal: 34 };
-  const FRAME = { Notable: ["notable", 1.5], Keystone: ["keystone", 1.5], Socket: ["socket", 1.35], Normal: ["normal", 1.45] };
-  const ART_SPAN = 1.12; // the artwork goes slightly beyond the ascendancy passives
-  let cv, cx, colors, view = { x: 0, y: 0, k: .05 }, ascendancy = false, which = null, exploring = false, hover = null, focus = null, queued = false;
-  let steps = [], stepOf = new Map(), lit = new Set(), words = "", found = new Set(), touched = false; // touched: the player moved the tree
-  const images = {};
+  const N = T.nodes, C = T.centre, cv = document.createElement("canvas"), cx = cv.getContext("2d");
+  cv.id = "world"; cv.setAttribute("role", "img"); cv.setAttribute("aria-label", "Passive tree. The list beside it says the same in words.");
+  // Half widths, in the units of the tree, as in the game
+  const ART = 1500, RING = 2000, GROUP = 380, GIFT = 88, RADIUS = { Notable: 54, Keystone: 88, Socket: 62, Normal: 34 }, SPAN = { Notable: 1.5, Keystone: 1.5, Socket: 1.35, Normal: 1.45 };
+  const CLOSEST = .7, FARTHEST = .012, CLOSE = .13; // zoom. CLOSE: the passives the build does not take show their picture
+  const isStart = n => n[2].endsWith("ClassStart"), big = n => ["Notable", "Keystone", "Socket"].includes(n[2]);
+
+  // Ascendancies sit far outside the tree in the data: each one is brought to the centre, where the class is
+  const members = Map.groupBy(Object.values(N).filter(n => n[5]), n => n[5]), fits = new Map();
+  for (const [name, nodes] of members) {
+    if (C.discs[name]) { fits.set(name, [C.discs[name][0], C.discs[name][1], 1]); continue; }
+    const mean = k => (Math.min(...nodes.map(n => n[k])) + Math.max(...nodes.map(n => n[k]))) / 2, x = mean(0), y = mean(1);
+    fits.set(name, [x, y, 1130 / Math.max(1, ...nodes.map(n => Math.hypot(n[0] - x, n[1] - y)))]);
+  }
+  for (const [a, , s] of T.edges) {
+    const fit = fits.get(N[a][5]);
+    if (!fit) continue;
+    const [x, y, k] = fit;
+    s[0] = (s[0] - x) * k; s[1] = (s[1] - y) * k;
+    if (s.length === 4) { s[2] = (s[2] - x) * k; s[3] = (s[3] - y) * k; } else s[2] *= k;
+  }
+  for (const [name, nodes] of members) { const [x, y, k] = fits.get(name); for (const n of nodes) { n[0] = (n[0] - x) * k; n[1] = (n[1] - y) * k; } }
+
+  const linked = new Set(T.edges.flatMap(([a, b]) => [a, b])), links = new Map();
+  for (const [a, b] of T.edges) for (const [x, y] of [[a, b], [b, a]]) (links.get(x) ?? links.set(x, []).get(x)).push(y);
+  // The art behind a group lights up with one of the notables around it
+  const notables = Object.keys(N).filter(i => N[i][2] === "Notable" && !N[i][5]);
+  const groups = C.clusters.map(([x, y, art]) => ({ x, y, art, by: notables.filter(i => Math.hypot(N[i][0] - x, N[i][1] - y) < 420).map(Number) }));
+
+  const images = new Map();
   const image = src => {
-    if (!images[src]) { const i = images[src] = new Image(); i.onload = redraw; i.src = src; }
-    return images[src].complete && images[src].naturalWidth ? images[src] : null;
+    if (!images.has(src)) { const i = new Image(); images.set(src, i); i.onload = redraw; i.src = src; }
+    const i = images.get(src);
+    return i.complete && i.naturalWidth ? i : null;
   };
-  const isStart = n => n[2].endsWith("ClassStart");
-  // The ascendancy on display: the one of the character, or else the one of its target, or the one it looks at
-  const mine = () => stage().ascendancy ?? which ?? app.me.target?.ascendancy ?? app.me.ascendancies[0]?.[1];
-  const visible = (id, n) => ascendancy ? n[5] === mine() : !n[5] && (!n[6] || state.alloc.has(+id));
+  const centre = name => image(`/centre/${name}`);
 
-  // The panel covers the left of the tree: what we show is centred in the rest
-  const covered = () => { const p = $("plan"); return p && !p.hidden && getComputedStyle(p).position === "absolute" ? p.offsetWidth : 0; };
-  const middle = () => { const c = covered(); return [c + (cv.clientWidth - c) / 2, cv.clientHeight / 2]; };
+  // What is on display. Sets of passives by act, then the complete build; `owned`: what the character has, null for a build read on its own
+  let sets = [[]], owned = null, shownAct = 0, ascendancy = null, quote = null, all = new Set(), pictures = new Map();
+  let idle, ground, dots, way = [], depth = new Map(), first = null, turn = null, lit = new Map();
+  let found = new Set(), trail = new Set(), numbers = new Map(), gifts = new Map(), jewels = new Map(), mark = null, follow = null;
+  let view = { x: 0, y: 0, k: .06 }, flight = null, growth = 0, queued = false;
+  const pads = { left: 0, right: 0, bottom: 0 };
 
-  const html = () => `<section id="passives"><h2 class="away">Passive tree</h2>
-    <div class="tree-view" id="tree-view"><canvas id="tree" tabindex="0" role="img" aria-label="Passive tree. The list of what to take follows."></canvas>
-      <p class="tree-find"><small id="t-found" role="status"></small><input type="search" id="t-find" placeholder="Find a passive or a stat" aria-label="Find a passive or a stat" autocomplete="off"></p>
-      <div class="tree-tools"><button id="t-plan" aria-controls="plan"></button><button id="t-main" aria-pressed="true">Whole tree</button><button id="t-asc" aria-pressed="false">Ascendancy</button>
-        <button id="t-out" aria-label="Zoom out">−</button><button id="t-in" aria-label="Zoom in">+</button><button id="t-fit">Fit</button>
-        <button id="t-full" aria-pressed="false">Full screen</button><button id="t-explore" aria-pressed="false">Move with fingers</button></div>
-    <p class="tree-which" id="t-which" hidden></p></div>
-    <aside class="plan" id="plan" aria-label="What to take"></aside></section>`;
+  const still = () => motion.still();
+  const redraw = () => { if (!queued) { queued = true; requestAnimationFrame(frame); } };
+  // What only an anoint or a quest gives has no line: hidden, unless the build takes it
+  const seen = i => { const n = N[i]; return n[5] ? n[5] === ascendancy : all.has(+i) || !n[6] && !C.rewards[i] && (linked.has(+i) || isStart(n)); };
 
-  function show(keepView) {
-    full(document.documentElement.classList.contains("tree-full"));
-    if (keepView !== true) { touched = false; setAscendancy(false); fit(); } else setAscendancy(ascendancy);
-    $("t-find").value = words; search();
+  function trace(path, s, part = 1, back = false) {
+    if (s.length === 4) {
+      const [x, y, X, Y] = back ? [s[2], s[3], s[0], s[1]] : s;
+      path.moveTo(x, y); path.lineTo(x + (X - x) * part, y + (Y - y) * part);
+    } else { // always clockwise in the data
+      const sweep = ((s[4] - s[3]) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI), from = back ? s[3] + sweep : s[3];
+      path.moveTo(s[0] + s[2] * Math.cos(from), s[1] + s[2] * Math.sin(from)); path.arc(s[0], s[1], s[2], from, from + (back ? -sweep : sweep) * part, back);
+    }
   }
 
-  function setAscendancy(on) {
-    ascendancy = on;
-    $("t-asc").setAttribute("aria-pressed", on); $("t-main").setAttribute("aria-pressed", !on);
-    const box = $("t-which"), free = on && !stage().ascendancy;
-    box.hidden = !free;
-    if (free) box.innerHTML = `<span>Not chosen yet</span>${app.me.ascendancies.map(([, name]) => act("tree-which", esc(name), name, name === mine() ? "link chosen" : "link")).join("")}`;
-  }
-  const bounds = nodes => {
-    const xs = nodes.map(n => n[0]), ys = nodes.map(n => n[1]);
-    return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
-  };
-  const shown = () => Object.entries(T.nodes).filter(([id, n]) => visible(id, n));
-  function fit() {
-    focus = null;
-    const now = steps.some(x => x.now), next = new Set(steps.filter((x, i) => now ? x.now : !i).flatMap(x => x.ids));
-    const all = shown(), taken = all.filter(([id]) => ascendancy || state.alloc.has(+id) || next.has(+id));
-    if (!all.length) return redraw();
-    const b = bounds((taken.length ? taken : all).map(([, n]) => n)), margin = ascendancy ? 500 : 700;
-    view = { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2,
-      k: Math.min((cv.clientWidth - covered()) / (b.x1 - b.x0 + margin), cv.clientHeight / (b.y1 - b.y0 + margin), .45) };
+  // Another build, or a change in it. `act`: its place in `sets`
+  function load(next) {
+    ({ sets, owned, ascendancy } = next); pictures = next.pictures ?? new Map(); shownAct = next.act;
+    all = new Set([...sets.flat(), ...owned ?? []]);
+    idle = new Path2D(); ground = new Path2D(); dots = new Path2D(); way = []; depth = new Map();
+    for (const [a, b, s] of T.edges) {
+      if (!seen(a) || !seen(b)) continue;
+      trace(N[a][5] ? ground : idle, s);
+      if ((all.has(a) || isStart(N[a])) && (all.has(b) || isStart(N[b]))) way.push([a, b, s]);
+    }
+    for (const i in N) if (seen(i) && !isStart(N[i])) { const n = N[i], r = (RADIUS[n[2]] ?? 34) * .55; dots.moveTo(n[0] + r, n[1]); dots.arc(n[0], n[1], r, 0, 7); }
+    first = Object.keys(N).find(i => N[i][5] === ascendancy && isStart(N[i])) ?? null;
+    // How far each passive is from the start: the way is drawn in that order
+    const main = [...all].filter(i => N[i] && !N[i][5] && !C.rewards[i]).sort((a, b) => Math.hypot(N[a][0], N[a][1]) - Math.hypot(N[b][0], N[b][1]));
+    for (const start of [...main, ...first ? [+first] : [], ...all]) {
+      if (depth.has(start)) continue;
+      const queue = [[start, 0]];
+      while (queue.length) {
+        const [i, d] = queue.shift();
+        if (depth.has(i)) continue;
+        depth.set(i, d);
+        for (const j of links.get(i) ?? []) if (all.has(j)) queue.push([j, d + 1]);
+      }
+    }
+    // The lit part of the ring points to the start of the class
+    const near = N[main[0]], start = near && Object.values(N).filter(n => n[2] === "ClassStart").sort((a, b) => Math.hypot(a[0] - near[0], a[1] - near[1]) - Math.hypot(b[0] - near[0], b[1] - near[1]))[0];
+    turn = start ? Math.atan2(start[1], start[0]) + Math.PI / 2 : null;
+    lit = new Map([...taken(shownAct)].map(i => [i, 0])); if (first) lit.set(+first, 0);
+    if (quote?.of !== ascendancy) {
+      const name = ascendancy; quote = { of: name };
+      if (name) request(`quote?ascendancy=${encodeURIComponent(name)}`).then(r => { if (quote.of === name && r.quote) { quote = { of: name, ...r.quote }; redraw(); } }).catch(() => {}); // the tree stays useful without it
+    }
     redraw();
   }
-  // Shows a group of passives, in view
-  function over(ids) {
-    const nodes = ids.map(i => T.nodes[i]).filter(Boolean);
-    if (!nodes.length) return;
-    const b = bounds(nodes);
-    if (nodes[0][5]) which = nodes[0][5];
-    touched = true; setAscendancy(!!nodes[0][5]);
-    if (ascendancy) return fit();
-    focus = null;
-    view = { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, k: Math.min((cv.clientWidth - covered()) / (b.x1 - b.x0 + 900), cv.clientHeight / (b.y1 - b.y0 + 900), .3) };
-    redraw(); $("tree-view").scrollIntoView({ block: "center" });
-  }
-  // The whole character with the next steps. Leaves the tree alone if the player has already moved it
-  const home = force => { if (force) { touched = false; setAscendancy(false); } if (!touched) fit(); };
-  function setSteps(list) {
-    steps = list; stepOf = new Map(list.flatMap(x => x.ids.map(id => [id, x])));
-    state.planned = new Set([...stepOf.keys()].filter(id => !state.alloc.has(id)));
-    redraw();
-  }
-  const light = ids => { const next = new Set(ids ?? []); if (next.size || lit.size) { lit = next; redraw(); } };
-  function search() {
-    const all = words.toLowerCase().split(/\s+/).filter(Boolean);
-    found = new Set(!all.length ? [] : shown().filter(([, n]) => !isStart(n) && all.every(w => `${n[3]} ${n[4].join(" ")}`.toLowerCase().includes(w))).map(([id]) => +id));
-    $("t-found").textContent = all.length ? `${found.size} found` : "";
-    redraw();
-  }
-  function full(on) {
-    document.documentElement.classList.toggle("tree-full", on);
-    $("t-full").setAttribute("aria-pressed", on); $("t-full").textContent = on ? "Leave full screen" : "Full screen";
-  }
-  function goTo(id) {
-    touched = true;
-    const n = T.nodes[id];
-    if (n[5]) which = n[5];
-    setAscendancy(!!n[5]); fit();
-    if (!n[5]) view = { x: n[0], y: n[1], k: .2 };
-    focus = id; redraw();
-    $("tree-view").scrollIntoView({ block: "center" }); // no animation: the details are placed from the final position
-    const r = cv.getBoundingClientRect(), [mx, my] = middle();
-    details.node(id, r.left + mx + (n[0] - view.x) * view.k + 24, r.top + my + (n[1] - view.y) * view.k, true);
+  const taken = at => new Set([...sets[at] ?? [], ...owned ?? []].filter(i => N[i]));
+
+  // The passives of another act grow from those already there
+  function setAct(to) {
+    const had = taken(shownAct), has = taken(to), fresh = [...has].filter(i => !had.has(i)), order = [...new Set(fresh.map(i => depth.get(i)))].sort((a, b) => a - b);
+    const wait = Math.min(70, 850 / Math.max(1, order.length)), start = still() ? 0 : performance.now() + 160;
+    lit = new Map([...has].map(i => [i, had.has(i) || !start ? 0 : start + order.indexOf(depth.get(i)) * wait]));
+    if (first) lit.set(+first, 0);
+    growth = start + order.length * wait + 300; shownAct = to; redraw();
   }
 
-  function drawFrame(n, r, kind) {
-    const [file, span] = FRAME[n[2]] ?? FRAME.Normal, frame = image(`${ASSETS}/frames/${file}${kind}.webp`), f = r * span;
-    if (frame) cx.drawImage(frame, n[0] - f, n[1] - f, 2 * f, 2 * f);
+  // --- Camera ---
+  const room = () => [Math.max(120, cv.clientWidth - pads.left - pads.right), Math.max(120, cv.clientHeight - pads.bottom)];
+  const middle = () => { const [w, h] = room(); return [pads.left + w / 2, h / 2]; };
+  function fly(to) { if (still()) { view = to; flight = null; } else flight = { from: { ...view }, to, at: performance.now() }; redraw(); }
+  function show(ids, margin = 1500, most = .17) {
+    const nodes = ids.map(i => N[i]).filter(Boolean), [w, h] = room();
+    if (!nodes.length) return fly({ x: 0, y: 0, k: Math.min(w, h) / 4600 });
+    if (nodes.length > 1 && nodes.every(n => n[5])) return fly({ x: 0, y: 0, k: Math.min(w, h) / 3500 }); // the whole disc of the ascendancy, with its ring
+    const xs = nodes.map(n => n[0]), ys = nodes.map(n => n[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    fly({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, k: Math.min(w / (x1 - x0 + margin), h / (y1 - y0 + margin), most) });
   }
-  function redraw() { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; draw(); }); } }
-  function draw() {
-    const dpr = devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight, px = 1 / view.k, [mx, my] = middle();
-    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
-    cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, cv.width, cv.height);
-    cx.setTransform(dpr * view.k, 0, 0, dpr * view.k, dpr * (mx - view.x * view.k), dpr * (my - view.y * view.k));
-    const picture = ascendancy && app.me.ascendancies.find(([, name]) => name === mine())?.[2];
-    if (picture) {
-      const art = image(`${ASSETS}/art/${picture}`), nodes = shown().map(([, n]) => n);
-      if (art && nodes.length) {
-        const b = bounds(nodes), size = Math.max(b.x1 - b.x0, b.y1 - b.y0) * ART_SPAN;
-        cx.globalAlpha = .45; cx.drawImage(art, (b.x0 + b.x1 - size) / 2, (b.y0 + b.y1 - size) / 2, size, size); cx.globalAlpha = 1;
-      }
-    }
-    const lines = [[], [], [], [], []], has = id => state.alloc.has(id) || isStart(T.nodes[id]); // idle, later, now, taken, pointed at
-    for (const [a, b, shape] of T.edges) {
-      if (!visible(a, T.nodes[a]) || !visible(b, T.nodes[b])) continue;
-      const one = has(a) ? null : stepOf.get(a), two = has(b) ? null : stepOf.get(b);
-      const kind = !(has(a) || one) || !(has(b) || two) ? 0 : !one && !two ? state.alloc.has(a) || state.alloc.has(b) ? 3 : 0
-        : lit.has(one ? a : b) && lit.has(two ? b : a) ? 4 : [one, two].some(x => x && !x.now) ? 1 : 2;
-      lines[kind].push(shape);
-    }
-    [[colors.idle, Math.max(9, px)], [colors.later, Math.max(16, 2 * px)], [colors.planned, Math.max(20, 3 * px)], [colors.taken, Math.max(20, 2.5 * px)], [colors.text, Math.max(26, 5 * px)]].forEach(([color, width], i) => {
-      cx.strokeStyle = color; cx.lineWidth = width; cx.beginPath();
-      for (const s of lines[i]) {
-        if (s.length === 4) { cx.moveTo(s[0], s[1]); cx.lineTo(s[2], s[3]); }
-        else { cx.moveTo(s[0] + s[2] * Math.cos(s[3]), s[1] + s[2] * Math.sin(s[3])); cx.arc(s[0], s[1], s[2], s[3], s[4]); }
-      }
-      cx.stroke();
-    });
-    const halfW = w * px + 150, halfH = h / 2 * px + 150, sheet = image(`${ASSETS}/icons/${T.icons.file}`);
-    for (const [id, n] of shown()) {
-      if (isStart(n) || Math.abs(n[0] - view.x) > halfW || Math.abs(n[1] - view.y) > halfH) continue;
-      const a = state.alloc.get(+id), marked = +id === hover || +id === focus;
-      const step = !a && stepOf.get(+id), planned = !!step;
-      cx.globalAlpha = found.size && !found.has(+id) ? .3 : 1;
-      const r = Math.max(RADIUS[n[2]] ?? 34, a ? (n[2] === "Normal" ? 3 : w < 600 ? 7 : 10) * px : planned ? 4 * px : 1.2 * px);
-      cx.beginPath(); cx.arc(n[0], n[1], r, 0, 7);
-      cx.fillStyle = planned ? step.now ? colors.planned : colors.later : a ? colors.taken : n[2] === "Normal" ? colors.idle : colors.idleBig; cx.fill();
-      if (a && r * view.k > 6) {
-        const pic = a.icon && image(icon(a.icon));
-        if (pic) { cx.save(); cx.clip(); cx.drawImage(pic, n[0] - r, n[1] - r, 2 * r, 2 * r); cx.restore(); }
-        drawFrame(n, r, "");
-      } else if (!a && r * view.k > 4) {
-        const { columns, size } = T.icons, i = n[7];
-        if (sheet && i >= 0) cx.drawImage(sheet, i % columns * size, Math.floor(i / columns) * size, size, size, n[0] - r, n[1] - r, 2 * r, 2 * r);
-        drawFrame(n, r, planned ? "-next" : "-off");
-      }
-      cx.globalAlpha = 1;
-      if (marked || found.has(+id)) {
-        cx.beginPath(); cx.arc(n[0], n[1], Math.max(r * 1.5, 6 * px), 0, 7);
-        cx.lineWidth = (marked ? 3 : 2) * px; cx.strokeStyle = colors.text; cx.stroke();
-      }
-    }
-    // The number of each step, always the same size on screen
-    cx.font = `${15 * px}px ${colors.font}`; cx.textAlign = "center"; cx.textBaseline = "middle";
-    for (const step of steps) {
-      const id = step.ids.at(-1), n = T.nodes[id];
-      if (!step.n || !n || !visible(id, n) || state.alloc.has(id)) continue;
-      const r = Math.max(RADIUS[n[2]] ?? 34, 4 * px), x = n[0] + r * .8 + 6 * px, y = n[1] - r * .8 - 6 * px, on = lit.has(id);
-      cx.beginPath(); cx.arc(x, y, 12 * px, 0, 7); cx.fillStyle = on ? colors.text : step.now ? colors.planned : colors.later; cx.fill();
-      cx.fillStyle = on || step.now ? colors.ground : colors.text; cx.fillText(step.n, x, y + px);
-    }
+  function zoom(by, X, Y) {
+    const [mx, my] = middle(); X ??= mx; Y ??= my; flight = null;
+    const k = Math.max(FARTHEST, Math.min(CLOSEST, view.k * by)), x = (X - mx) / view.k + view.x, y = (Y - my) / view.k + view.y;
+    view = { k, x: x - (X - mx) / k, y: y - (Y - my) / k }; redraw();
   }
-
-  function nearest(mx, my, reach) {
-    const [cxm, cym] = middle(), x = (mx - cxm) / view.k + view.x, y = (my - cym) / view.k + view.y;
-    let best = null, distance = Math.max(80, reach / view.k) ** 2;
-    for (const [id, n] of shown()) {
-      const d = (n[0] - x) ** 2 + (n[1] - y) ** 2;
-      if (d < distance && !isStart(n)) { distance = d; best = +id; }
-    }
+  const pan = (dx, dy) => { flight = null; view = { ...view, x: view.x - dx / view.k, y: view.y - dy / view.k }; redraw(); };
+  function at(X, Y) {
+    const [mx, my] = middle(), x = (X - mx) / view.k + view.x, y = (Y - my) / view.k + view.y;
+    let best = null, reach = Math.max(70, 14 / view.k) ** 2;
+    for (const i in N) { const n = N[i], d = (n[0] - x) ** 2 + (n[1] - y) ** 2; if (d < reach && !isStart(n) && (C.rewards[i] || seen(i))) { reach = d; best = +i; } }
     return best;
   }
-  function zoom(factor, ...at) {
-    const [cxm, cym] = middle(), [mx, my] = at.length ? at : [cxm, cym];
-    touched = true;
-    const k = Math.max(.01, Math.min(.9, view.k * factor)), dx = mx - cxm, dy = my - cym;
-    view.x += dx * (1 / view.k - 1 / k); view.y += dy * (1 / view.k - 1 / k); view.k = k; redraw();
-  }
-  function explore(on) {
-    exploring = on; $("tree-view").classList.toggle("exploring", on);
-    $("t-explore").setAttribute("aria-pressed", on); $("t-explore").textContent = on ? "Back to scrolling" : "Move with fingers";
+
+  // --- Drawing ---
+  const part = (i, now) => { const from = lit.get(i); return from === undefined ? 0 : Math.max(0, Math.min(1, (now - from) / 260)); };
+  const has = i => !owned || owned.has(i) || isStart(N[i]);
+  const disc = (x, y, r, colour) => { cx.beginPath(); cx.arc(x, y, r, 0, 7); cx.fillStyle = colour; cx.fill(); };
+  const hoop = (x, y, r, colour, width) => { cx.beginPath(); cx.arc(x, y, r, 0, 7); cx.lineWidth = width; cx.strokeStyle = colour; cx.stroke(); };
+  const line = (path, colour, width) => { cx.strokeStyle = colour; cx.lineWidth = width; cx.stroke(path); };
+
+  function heart(k, dpr) {
+    const square = (im, r) => im && cx.drawImage(im, -r, -r, 2 * r, 2 * r), own = C.discs[ascendancy];
+    if (own) square(centre(own[2]), ART);
+    square(centre("ring"), RING);
+    if (turn !== null) { cx.save(); cx.rotate(turn); square(centre("ring-lit"), RING); cx.restore(); }
+    if (!quote?.text || k < .11) return;
+    cx.font = "italic 64px Fontin, serif"; cx.textAlign = "center"; cx.fillStyle = `rgb(${quote.colour ?? "199,213,255"})`; cx.shadowColor = "#000"; cx.shadowBlur = 12 * dpr;
+    const lines = [""];
+    for (const word of quote.text.split(" ")) { if (cx.measureText(lines.at(-1) + word).width > 1000) lines.push(""); lines[lines.length - 1] += `${word} `; }
+    lines.forEach((l, i) => cx.fillText(l.trim(), 0, 960 + i * 74));
+    cx.shadowBlur = 0; cx.shadowColor = "transparent";
   }
 
-  function start() {
-    cv = $("tree"); cx = cv.getContext("2d");
-    const css = getComputedStyle(document.documentElement), probe = document.createElement("i");
-    document.body.append(probe);
-    const read = name => { probe.style.color = css.getPropertyValue(name); return getComputedStyle(probe).color; };
-    colors = { idle: read("--tree-idle"), idleBig: read("--tree-idle-big"), taken: read("--gold"), text: read("--text"), planned: read("--up"),
-      later: read("--tree-later"), ground: read("--ground-deep"), font: css.getPropertyValue("--display") };
-    probe.remove();
-
-    const at = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-    const fingers = new Map();
-    let moved = 0;
-    cv.addEventListener("pointerdown", e => {
-      fingers.set(e.pointerId, at(e)); moved = 0;
-      if (e.pointerType === "mouse" || exploring) cv.setPointerCapture(e.pointerId);
-    });
-    cv.addEventListener("pointermove", e => {
-      const now = at(e), was = fingers.get(e.pointerId);
-      if (was && (e.pointerType === "mouse" || exploring)) {
-        const other = [...fingers].find(([id]) => id !== e.pointerId)?.[1];
-        if (other) zoom(Math.hypot(now[0] - other[0], now[1] - other[1]) / (Math.hypot(was[0] - other[0], was[1] - other[1]) || 1), ...other);
-        else { view.x -= (now[0] - was[0]) / view.k; view.y -= (now[1] - was[1]) / view.k; touched = true; redraw(); }
-        moved += Math.hypot(now[0] - was[0], now[1] - was[1]);
-        fingers.set(e.pointerId, now); if (moved > 4) details.hide(true);
-      } else if (e.pointerType === "mouse") {
-        const id = nearest(...now, 8);
-        if (id !== hover) { hover = id; redraw(); }
-        id ? details.node(id, e.clientX, e.clientY) : details.hide();
+  function passive(i, n, p, px, now) {
+    const { columns, size, file } = T.icons, sheet = image(`${ASSETS}/icons/${file}`), k = view.k;
+    const least = !p ? 0 : (big(n) ? n[5] ? 6 : 10 : 3) * px, swell = p && p < 1 ? 1 + .5 * Math.sin(Math.PI * p) : 1; // stays visible from afar
+    const r = Math.max(n[5] ? big(n) ? 70 : 46 : RADIUS[n[2]] ?? 34, least) * swell, frame = r * (SPAN[n[2]] ?? 1.45);
+    if (r * k > 6 && sheet) {
+      const own = p && pictures.get(i) && image(icon(pictures.get(i)));
+      disc(n[0], n[1], r * 1.1, "#08080a");
+      if (own || n[7] >= 0) {
+        cx.save(); cx.globalAlpha = p || .4; cx.beginPath(); cx.arc(n[0], n[1], r, 0, 7); cx.clip();
+        if (own) cx.drawImage(own, n[0] - r, n[1] - r, 2 * r, 2 * r); else cx.drawImage(sheet, n[7] % columns * size, Math.floor(n[7] / columns) * size, size, size, n[0] - r, n[1] - r, 2 * r, 2 * r);
+        cx.restore();
       }
-    });
-    const release = e => fingers.delete(e.pointerId);
-    cv.addEventListener("pointerup", release); cv.addEventListener("pointercancel", release);
-    cv.addEventListener("pointerleave", () => { hover = null; details.hide(); redraw(); });
-    cv.addEventListener("click", e => {
-      if (moved > 4) return;
-      const id = nearest(...at(e), e.pointerType === "touch" ? 20 : 8);
-      focus = id; redraw();
-      id ? details.node(id, e.clientX, e.clientY, true) : details.hide(true);
-    });
-    cv.addEventListener("wheel", e => { if (document.activeElement === cv || document.documentElement.scrollHeight <= innerHeight + 1) { e.preventDefault(); zoom(Math.exp(-e.deltaY * .0015), ...at(e)); } }, { passive: false });
-    cv.addEventListener("keydown", e => {
-      const step = 60 / view.k, move = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
-      if (move) { e.preventDefault(); view.x += move[0]; view.y += move[1]; redraw(); }
-      if (e.key === "+" || e.key === "=") zoom(1.3);
-      if (e.key === "-") zoom(1 / 1.3);
-    });
-    $("t-main").onclick = () => { setAscendancy(false); fit(); search(); };
-    $("t-asc").onclick = () => { setAscendancy(true); fit(); search(); };
-    $("t-full").onclick = () => full(!document.documentElement.classList.contains("tree-full"));
-    $("t-find").addEventListener("input", e => { words = e.target.value.trim(); search(); });
-    $("t-find").addEventListener("keydown", e => { if (e.key === "Enter" && found.size) over([...found]); });
-    $("t-in").onclick = () => zoom(1.4); $("t-out").onclick = () => zoom(1 / 1.4); $("t-fit").onclick = fit;
-    $("t-explore").onclick = () => explore(!exploring);
-    new ResizeObserver(redraw).observe(cv);
+      const frames = n[5] && C.discs[n[5]] && centre(`${C.discs[n[5]][2]}-frames`), cell = 216;
+      if (frames) { const q = big(n) ? 108 : 100; cx.drawImage(frames, (!p ? 2 : has(i) ? 0 : 1) * cell, big(n) ? 0 : cell, cell, cell, n[0] - q, n[1] - q, 2 * q, 2 * q); }
+      else { const im = image(`${ASSETS}/frames/${big(n) ? n[2].toLowerCase() : "normal"}${!p ? "-off" : has(i) ? "" : "-next"}.webp`); if (im) cx.drawImage(im, n[0] - frame, n[1] - frame, 2 * frame, 2 * frame); }
+    } else if (p) disc(n[0], n[1], r, has(i) ? "#e8c98d" : "#b5764f");
+    const jewel = jewels.get(i), stone = jewel && image(jewel.picture);
+    if (stone) { // faint while it is still to find
+      const q = Math.max(r, 11 * px) * 1.64 / Math.max(stone.naturalWidth, stone.naturalHeight), w = stone.naturalWidth * q, h = stone.naturalHeight * q;
+      cx.globalAlpha = !p ? .35 : jewel.worn ? 1 : .6; cx.drawImage(stone, n[0] - w / 2, n[1] - h / 2, w, h); cx.globalAlpha = 1;
+    }
+    if (found.has(i)) hoop(n[0], n[1], Math.max(frame, 7 * px), "#6fc3e8", Math.max(10, 2.5 * px));
+    if (i === mark) hoop(n[0], n[1], frame + 6 * px, "#f6e6b4", 3 * px);
   }
-  const look = name => { which = name; setAscendancy(true); fit(); search(); };
-  return { look, mine, goTo, home, html, light, over, show, start, stepOf: id => stepOf.get(id), steps: setSteps };
+
+  function frame() {
+    queued = false;
+    const w = cv.clientWidth, h = cv.clientHeight, dpr = Math.min(2, devicePixelRatio || 1), now = performance.now();
+    if (!cv.isConnected || !w || !h || !idle) return;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    if (flight) {
+      const t = Math.min(1, (now - flight.at) / 850), e = t < .5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2, { from, to } = flight;
+      view = { x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e, k: from.k * (to.k / from.k) ** e };
+      if (t === 1) flight = null;
+    }
+    const { x, y, k } = view, px = 1 / k, [mx, my] = middle(), left = x - mx * px - 150, top = y - my * px - 150;
+    const inside = (X, Y) => X > left && Y > top && X < left + w * px + 300 && Y < top + h * px + 300;
+    cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, cv.width, cv.height); cx.setTransform(dpr * k, 0, 0, dpr * k, dpr * (mx - x * k), dpr * (my - y * k));
+    heart(k, dpr);
+    const art = k > .035 && centre("clusters");
+    if (art) {
+      const { columns, size } = C.art; cx.globalCompositeOperation = "lighter";
+      for (const g of groups) if (inside(g.x, g.y)) {
+        cx.globalAlpha = g.by.some(i => part(i, now) >= 1) ? .95 : k > .1 ? .3 : .14;
+        cx.drawImage(art, g.art % columns * size, Math.floor(g.art / columns) * size, size, size, g.x - GROUP, g.y - GROUP, 2 * GROUP, 2 * GROUP);
+      }
+      cx.globalAlpha = 1; cx.globalCompositeOperation = "source-over";
+    }
+    line(idle, "#5c4a2c", Math.max(8, px)); cx.fillStyle = "#4a4436"; cx.fill(dots); line(ground, "#0a0908", Math.max(18, px));
+    const medals = k > .05 && centre("rewards"), written = medals && centre("numbers");
+    if (medals) for (const [i, [place]] of Object.entries(C.rewards)) {
+      const n = N[i], gift = gifts.get(+i), { columns, size } = C.sheet;
+      if (!n || !inside(n[0], n[1])) continue;
+      cx.globalAlpha = gift?.lit ? 1 : .35;
+      cx.drawImage(medals, place % columns * size, Math.floor(place / columns) * size, size, size, n[0] - GIFT, n[1] - GIFT, 2 * GIFT, 2 * GIFT);
+      if (gift?.number && written) cx.drawImage(written, (gift.number - 1) * size, 0, size, size, n[0] - GIFT, n[1] - GIFT, 2 * GIFT, 2 * GIFT);
+      cx.globalAlpha = 1;
+      if (+i === mark) hoop(n[0], n[1], GIFT + 6 * px, "#f6e6b4", 3 * px);
+    }
+    const done = new Path2D(), ahead = new Path2D();
+    for (const [a, b, s] of way) {
+      const back = (depth.get(a) ?? 0) > (depth.get(b) ?? 0), [from, to] = back ? [b, a] : [a, b];
+      if (!lit.has(from) || !lit.has(to)) continue;
+      const p = part(to, now);
+      if (p > 0) trace(has(from) && has(to) ? done : ahead, s, p, back);
+    }
+    line(ahead, "#8a5a3c", Math.max(18, 2 * px)); line(done, "#5a3d18", Math.max(26, 3 * px)); line(done, "#e0b86a", Math.max(12, 1.8 * px));
+    if (first) { const n = N[first], im = centre("start"); if (im) cx.drawImage(im, n[0] - 45, n[1] - 45, 90, 90); }
+    if (trail.size) { const glow = new Path2D(); for (const [a, b, s] of T.edges) if (trail.has(a) && trail.has(b)) trace(glow, s); line(glow, "#f6e6b4", Math.max(22, 4 * px)); }
+    if (k > CLOSE) for (const i in N) { const n = N[i]; if (!lit.has(+i) && !isStart(n) && inside(n[0], n[1]) && seen(i)) passive(+i, n, 0, px, now); }
+    for (const over of [false, true]) for (const i of lit.keys()) { const n = N[i], p = part(i, now); if (p && !isStart(n) && !C.rewards[i] && big(n) === over && inside(n[0], n[1])) passive(i, n, p, px, now); }
+    if (k <= CLOSE) for (const i of new Set([...found, ...mark === null ? [] : [mark]])) if (!lit.has(i) && !C.rewards[i]) passive(i, N[i], 0, px, now);
+    if (numbers.size && k > .045) { // the order to take them in, always the same size on screen
+      cx.font = `${15 * px}px Hanken, sans-serif`; cx.textAlign = "center"; cx.textBaseline = "middle";
+      for (const [i, no] of numbers) {
+        const n = N[i];
+        if (!n || !inside(n[0], n[1]) || n[5] && n[5] !== ascendancy) continue;
+        const r = Math.max(RADIUS[n[2]] ?? 34, 8 * px), X = n[0] + r + 5 * px, Y = n[1] - r - 5 * px;
+        disc(X, Y, 12 * px, "#1a140a"); hoop(X, Y, 12 * px, "#c9a25a", 1.5 * px); cx.fillStyle = "#f6e6b4"; cx.fillText(no, X, Y + px);
+      }
+      cx.textBaseline = "alphabetic";
+    }
+    // Where a passive is on screen, and how large, for what the page keeps beside it
+    follow?.(i => { const n = N[i]; return [mx + (n[0] - x) * k, my + (n[1] - y) * k, (C.rewards[i] ? GIFT : (RADIUS[n[2]] ?? 34) * 1.6) * k]; });
+    if (flight || now < growth) redraw();
+  }
+  new ResizeObserver(redraw).observe(cv);
+
+  return {
+    canvas: cv, pads, load, setAct, show, zoom, pan, at, redraw, isStart, big, links,
+    mount() { $("main").before(cv); redraw(); },
+    // {found, trail, numbers, gifts, jewels, mark, follow}: only what is given changes
+    mark(what) { ({ found, trail, numbers, gifts, jewels, mark, follow } = { found, trail, numbers, gifts, jewels, mark, follow, ...what }); redraw(); },
+    get members() { return Object.keys(N).filter(i => N[i][5] && N[i][5] === ascendancy).map(Number); },
+    get scale() { return view.k; }, FARTHEST, CLOSEST,
+  };
 })();
-document.addEventListener("keydown", e => {
-  if (e.key === "Escape" && details.box.hidden && app.view === "passives" && document.documentElement.classList.contains("tree-full")) $("t-full").click();
-}, true);

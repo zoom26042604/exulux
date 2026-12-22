@@ -19,6 +19,7 @@ URL = "https://repoe-fork.github.io/poe2/"
 CACHE = (DATA if FROZEN else VENDOR) / "repoe"
 INDEXES = ("base_items.min.json", "uniques.min.json", "skill_gems.min.json")
 PAUSE = 30  # seconds without asking again after a network failure
+QUOTES = "ascendancies.min.json"
 RETRY = 24 * 3600  # a missing name may come from a recent patch: read the indexes again, once a day at most
 
 
@@ -46,12 +47,19 @@ class GameArt:
         self.out, self.cache, self.offline = out, cache, 0.0  # time until which the network is left alone
         self._turns = threading.Semaphore(4)  # the source is a free service: a few downloads at a time
         self.files: dict[tuple[str, str], str] | None = None
+        self._quotes: dict[str, dict] | None = None
         self._loading = threading.Lock()
+        self.allowed = True
         out.mkdir(parents=True, exist_ok=True)
+
+    def allow(self, on: bool) -> None:
+        """The player can refuse downloads: the pictures already there still show."""
+        with self._loading:
+            self.allowed, self.offline, self.files, self._quotes = on, 0.0, None, None
 
     def _cached(self, name: str, refresh: bool = False) -> Path | None:
         file = self.cache / name
-        if time.monotonic() >= self.offline and (refresh or not file.exists()):
+        if self.allowed and time.monotonic() >= self.offline and (refresh or not file.exists()):
             try:
                 with self._turns:
                     data = download(name)
@@ -102,3 +110,16 @@ class GameArt:
         if not (self.out / target).exists() or (self.out / target).stat().st_size != file.stat().st_size:
             _write(self.out / target, file.read_bytes())
         return target
+
+    def quote(self, ascendancy: str) -> dict | None:
+        """What the game writes on the artwork of an ascendancy, and its colour ("199,213,255")."""
+        with self._loading:
+            if self._quotes is None and (file := self._cached(QUOTES)):
+                self._quotes = {}
+                todo = [json.loads(file.read_text(encoding="utf-8"))]
+                while todo:
+                    found = todo.pop()
+                    if isinstance(found, dict) and found.get("name") and found.get("flavour_text"):
+                        self._quotes[found["name"]] = {"text": " ".join(found["flavour_text"].split()), "colour": found.get("flavour_text_colour")}
+                    todo += found.values() if isinstance(found, dict) else found if isinstance(found, list) else []
+            return (self._quotes or {}).get(ascendancy)

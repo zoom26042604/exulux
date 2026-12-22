@@ -1,0 +1,21 @@
+.gd-list { display: grid; gap: 4px; }
+.gd-list button { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 14px; align-items: center; width: calc(100% + 20px); min-height: 56px; margin-left: -10px; padding: 4px 10px; border-radius: var(--r); transition: background var(--quick); }
+.gd-list button:hover, .gd-list [aria-current="true"] { background: var(--raised); }
+.gd-list b, .gd-list small { display: block; line-height: 1.35; }
+.gd-list b { font-weight: 500; }
+.gd-list .tag { font-style: normal; }
+.gd-main { background: none; }
+.gd-main .win-title { font-size: 32px; outline: 0; }
+.gd-text { font-size: 18px; line-height: 1.55; }
+.gd-text > * { max-width: 64ch; }
+.gd-text > * + * { margin-top: 16px; }
+.gd-text ol, .gd-text ul { display: grid; gap: 16px; }
+.gd-text ol { list-style: decimal; padding-left: 28px; }
+.gd-text li::marker { color: var(--gold); font-weight: 600; }
+.gd-text a:not(.gbtn) { text-decoration-color: var(--gold); text-underline-offset: 4px; }
+.gd-text a:not(.gbtn):hover { color: var(--gold); }
+.gd-text .gbtn { display: inline-grid; place-items: center; text-decoration: none; }
+.gd-text .gd-end { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 32px; }
+@media (min-width: 1151px) { .gd-main { grid-column: 2 / -1; } }
+@media (max-width: 1150px) { .gd-main, .stage > .win:has(.gd-list) { grid-column: 1 / -1; } }
+@media (max-width: 600px) { .gd-text { font-size: 17px; } .gd-main .win-title { font-size: 26px; } }
