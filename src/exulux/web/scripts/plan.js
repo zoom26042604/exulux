@@ -245,9 +245,13 @@ const plan = {
     this.slide(); this.paint(); this.card();
   },
 
-  async load(keep) {
+  // Another character: nothing calculated before is right any more
+  reset() {
     if (this.who !== app.me.id) Object.assign(this, { who: app.me.id, route: null, road: null, drawn: null, peek: null, pin: null, words: "" });
     goal.reset();
+  },
+  async load(keep) {
+    this.reset();
     const asked = app.me, fresh = () => asked === app.me && $("ps-list"), moved = this.pin === null;
     if (this.asked !== null) { this.pin = this.asked; this.asked = null; }
     this.draw(); // what we already know stays while the rest is calculated

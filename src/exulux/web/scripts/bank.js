@@ -67,7 +67,7 @@ const finder = {
     box.innerHTML = `${this.head()}<div id="slots"><p class="loading">Calculating every slot</p></div>`;
     return fill("slots", "gear", list => {
       const mine = this.slot ? list.filter(g => g.slot === this.slot) : list;
-      return mine.length ? `<ul class="slot-list">${mine.map(slotRow).join("")}</ul>` : this.slot ? `<p>Nothing to compare here yet. See the uniques for this slot, or make a rare.</p>` : noGear;
+      return mine.length ? `<ul class="slot-list">${mine.map(slotRow).join("")}</ul>` : this.slot ? `<p>Nothing to compare here yet. See the uniques for this slot, or make a rare.</p>` : "<p>Your character wears nothing yet. Paste an item from the game and choose “Wear it”.</p>";
     });
   },
 

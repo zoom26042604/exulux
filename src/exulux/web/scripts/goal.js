@@ -241,6 +241,7 @@ const goal = {
 };
 actions["goal-act"] = async act => {
   goal.act = act; goal.picked = true;
+  if (app.view === "now") await now.showAct();
   if (app.view === "passives") await plan.showAct();
   if (app.view === "gems") await goal.showGems();
   if (app.view === "gear") await goal.showGear($("finder-panel"));

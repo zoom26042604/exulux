@@ -16,7 +16,7 @@ from .service import App
 # Assembly order. main.js starts the application.
 SCRIPTS = ["core", "details", "numbers", "equipment", "skills", "tree", "api", "size", "hud", "now", "bench", "character", "plan", "runes", "item", "bank", "goal", "screenshot", "campaign", "builds",
            "characters", "guide", "settings", "update", "main"]
-STYLES = ["frame", "pieces", "tree", "campaign", "guide"]
+STYLES = ["frame", "pieces", "tree", "campaign", "guide", "now"]
 # Pages that do not have the new look yet: their styles stay inside them, and the new ones stay out
 OLD_STYLES = ["base", "numbers", "equipment", "skills", "details", "app", "bench", "bank", "road", "goal"]
 MAX_BODY = 20_000_000

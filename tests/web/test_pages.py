@@ -322,3 +322,17 @@ def test_guide_reads_part_by_part(page):
     page.locator(".gd-list button").last.click()
     assert page.inner_text("#gd-title") == "Keep your builds" and page.locator("#gd-text button").count() == 0
     assert page.errors == []
+
+
+def test_now_says_what_to_do_in_the_act_chosen(page):
+    go(page, "now")
+    page.click('.stop[data-v="2"]')
+    assert page.get_attribute('.stop[data-v="2"]', "aria-checked") == "true"  # at once, before the numbers
+    settle(page)
+    assert page.inner_text("#nw-act") == "Act II" and page.locator("#nw-todo h3", has_text="Gear to look for").count() == 1
+    line = page.locator("#nw-todo .nw-deed button").first
+    name = line.locator("b").inner_text()
+    line.click()
+    page.wait_for_selector("#ps-card h3")
+    assert page.inner_text("#ps-card h3") == name
+    assert page.errors == []
