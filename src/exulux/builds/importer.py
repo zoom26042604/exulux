@@ -1,9 +1,11 @@
 """Loads a BuildFile into the Path of Building engine (tree, gems, gear, context)."""
 from __future__ import annotations
 
+import json
 import re
 from xml.sax.saxutils import quoteattr
 
+from ..league import active_league
 from ..pob.engine import PobEngine
 from ..pob.tree import TreeIndex
 from .build_file import BuildFile, parse_gem_text
@@ -156,20 +158,17 @@ def _item_text(entry: dict) -> str:
     return "\n".join([f"Rarity: {rarity}", *([name or "Imported Item"] if titled else []), base, *mods])
 
 
-# Matches the campaign (resistance penalty, quest rewards) and the gems to the level, from
+# Matches the campaign (resistance penalty, permanent rewards) and the gems to the level.
 # PoB's data: build.acts[n].level = level at the end of act n-1.
 _CONTEXT_LUA = r'''
+return function(rewards)
 local level, input = build.characterLevel, build.configTab.input
 local actsDone = 0
 for n = 2, #build.acts do
   if build.acts[n].level <= level then actsDone = actsDone + 1 end
 end
 input.resistancePenalty = -10 * actsDone
-for _, quest in ipairs(data.questRewards) do
-  if quest.useConfig and quest.Stat then
-    input["quest" .. quest.Description .. quest.Area .. quest.Info] = quest.AreaLevel <= level
-  end
-end
+input.customMods = rewards
 build.configTab:BuildModList()
 for _, group in ipairs(build.skillsTab.socketGroupList) do
   for _, gem in ipairs(group.gemList) do
@@ -180,10 +179,20 @@ for _, group in ipairs(build.skillsTab.socketGroupList) do
   end
   build.skillsTab:ProcessSocketGroup(group)
 end
+end
 '''
 
-# Real character: its rewards replace those PoB deduces from the level. They go through PoB's
-# custom mods, because its quest list can be behind the game.
+
+def _rewards_by(level: int) -> list[str]:
+    """Permanent rewards of the campaign a character of this level has, without those that ask for a choice."""
+    file = active_league().folder / "campaign.json"
+    data = json.loads(file.read_text(encoding="utf-8")) if file.exists() else {}
+    done = {a["act"] for a in data.get("acts", []) if a["levels"][1] <= level}
+    return [line for r in data.get("rewards", []) if r["act"] in done for line in r.get("mods", [])]
+
+
+# Real character: its own rewards replace those deduced from the level. Rewards go through PoB's custom mods:
+# the way PoB stores them changes from one version to the next.
 _CHARACTER_LUA = r'''
 return function(penalty, rewards, conditions, enemy, gemCap)
   local input = build.configTab.input
@@ -195,11 +204,6 @@ return function(penalty, rewards, conditions, enemy, gemCap)
         if gem.gemData and not gem.gemData.grantedEffect.support and gem.level > gemCap then gem.level = gemCap end
       end
       build.skillsTab:ProcessSocketGroup(group)
-    end
-  end
-  for _, quest in ipairs(data.questRewards) do
-    if quest.useConfig then
-      input["quest" .. quest.Description .. quest.Area .. quest.Info] = quest.Options and "None" or false
     end
   end
   if penalty then input.resistancePenalty = penalty end
@@ -345,7 +349,7 @@ def load_into_engine(eng: PobEngine, b: BuildFile, tree: TreeIndex, level: int |
         level = estimate_level(eng, b, tree)
     xml, warnings = to_pob_xml(b, tree, level)
     eng.load_xml(xml, b.name)
-    eng.run(_CONTEXT_LUA)
+    eng.run(_CONTEXT_LUA)("\n".join(_rewards_by(level)))
     if b.character:
         eng.run(_CHARACTER_LUA)(b.character.get("resistancePenalty"), "\n".join(b.character.get("questRewards", [])),
                                  " ".join(b.character.get("conditions", [])), b.character.get("enemy"),

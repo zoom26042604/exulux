@@ -4,6 +4,7 @@ Versions follow [SemVer](https://semver.org): something new raises the middle nu
 
 ## 1.8.0 (2026-12-22)
 
+- Path of Building 0.27.0: it knows the new and changed uniques of 1.0, and calculates Toxic Growth, Necrotic Poison and Plague Bearer better.
 - The guide of the Gems page fills your character: “I have it” on each skill gem and each support, one at a time as you find them, and “Take out” to go back. A support takes the place of its lesser version. The gems on your character, below, follow at once, and what you are trying there is kept.
 - The Now page fits on about one screen: passives, gems and gear side by side. A gem for a later level is folded under “Later”. The Character, Gems and Gear pages are shorter too, and what you unfold stays open.
 - The Now page advised the same gem once per act when a build changes its supports act by act. It now shows only the supports for your level, with the right number of sockets.
