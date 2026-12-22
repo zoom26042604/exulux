@@ -4,11 +4,17 @@ Versions follow [SemVer](https://semver.org): something new raises the middle nu
 
 ## Unreleased
 
+- New look for the whole application, close to the screens of the game: the numbers and the acts stay at the bottom of every page, and you choose the size of the interface in Settings.
+- Passives: the campaign rewards that ask for a choice are on the tree and can be chosen there, jewels show in their sockets, and Exulux says which jewel an empty socket wants, or which close socket is worth its points.
+- Character: every number in the order of the game's own window, beside the goal of the act, the permanent rewards and the history. What you wear is now on the Inventory page.
+- Skills: your gems with their sockets in a line, supports you can drag, and the build act by act beside them.
+
+## 1.8.2 (2026-12-22)
+
 - The gear of each act is gear you find without trading: ordinary rings, amulets and belts that vendors sell or monsters drop, never a base of the Atlas such as Biostatic Ring or Corona Amulet, and two to four good modifiers on each item, those that help the most. The complete build keeps its own gear.
 - The skill bar has eight places, not seven.
 - An item that came with the effect of a rune but not its socket lost that effect when a socket was added. Exulux now finds the rune back.
-- New look for the whole application, close to the screens of the game: the numbers and the acts stay at the bottom of every page, and you choose the size of the interface in Settings.
-- Passives: the campaign rewards that ask for a choice are on the tree and can be chosen there, jewels show in their sockets, and Exulux says which jewel an empty socket wants, or which close socket is worth its points.
+- The list of uniques and the verdict on a pasted item also counted the false gain of Maligaro's Virtuosity. The item stays in the list, without a number, and the page says why.
 
 ## 1.8.1 (2026-12-22)
 
