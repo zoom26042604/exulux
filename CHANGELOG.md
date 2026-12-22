@@ -2,6 +2,10 @@
 
 Versions follow [SemVer](https://semver.org): something new raises the middle number, a fix or new game data raises the last one. They do not follow the versions of the game.
 
+## Unreleased
+
+- A click is answered sooner while Exulux calculates pages in advance.
+
 ## 2.0.1 (2026-12-22)
 
 - Changing page while Exulux opened, created or deleted a character could stop with an error. It now waits for the new character.
