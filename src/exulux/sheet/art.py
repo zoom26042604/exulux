@@ -11,6 +11,7 @@ import threading
 import time
 import urllib.request
 from pathlib import Path
+from urllib.parse import quote
 
 from ..paths import DATA, FROZEN, VENDOR
 
@@ -22,7 +23,7 @@ RETRY = 24 * 3600  # a missing name may come from a recent patch: read the index
 
 
 def download(path: str) -> bytes:
-    request = urllib.request.Request(URL + path, headers={"User-Agent": "python-urllib"})
+    request = urllib.request.Request(URL + quote(path), headers={"User-Agent": "python-urllib"})
     with urllib.request.urlopen(request, timeout=30) as r:
         return r.read()
 

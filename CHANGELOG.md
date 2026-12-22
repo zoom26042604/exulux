@@ -2,6 +2,10 @@
 
 Versions follow [SemVer](https://semver.org): something new raises the middle number, a fix or new game data raises the last one. They do not follow the versions of the game.
 
+## Unreleased
+
+- Some uniques, such as The Auspex, have a space in the address of their picture, which made the request fail. They now show.
+
 ## 1.8.0 (2026-12-22)
 
 - “Gear to aim for” shows, under each rare, the uniques that are as good by that act or make you much faster, with what they change and the lines Path of Building does not count. A unique of a build has a rare to take its place.
