@@ -87,6 +87,7 @@ class Core:
         self.engine.run("newBuild()")
         self.icons = write_assets(self.assets, self.engine, self.tree)
         self.centre = Centre(self.assets, self.icons, self.tree)
+        self.centre.place(self.campaign.rewards)
         self.pictures = GameArt(self.assets / "items")
         self.advisor, self.workshop = Advisor(self.engine), Workshop(self.engine)
         gems = self.advisor.gems()
