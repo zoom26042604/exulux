@@ -2,7 +2,7 @@
 
 Versions follow [SemVer](https://semver.org): something new raises the middle number, a fix or new game data raises the last one. They do not follow the versions of the game.
 
-## Unreleased
+## 2.0.0 (2026-12-22)
 
 - New look for the whole application, close to the screens of the game: the numbers and the acts stay at the bottom of every page, and you choose the size of the interface in Settings.
 - Passives: the campaign rewards that ask for a choice are on the tree and can be chosen there, jewels show in their sockets, and Exulux says which jewel an empty socket wants, or which close socket is worth its points.
