@@ -58,7 +58,7 @@ const hud = {
   measure: new ResizeObserver(([e]) => document.documentElement.style.setProperty("--hud", `${e.target.offsetHeight}px`)),
   start() { const box = document.querySelector(".hud"); this.measure.disconnect(); if (box) this.measure.observe(box); this.sync(); },
 };
-actions["hud-act"] = act => app.view === "campaign" && act && road.data ? actions["road-act"](act) : actions["goal-act"](act);
+actions["hud-act"] = act => app.view === "campaign" && road.data ? actions["road-act"](act) : actions["goal-act"](act);
 document.addEventListener("keydown", e => {
   const step = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key], stop = step && e.target.closest?.(".stop");
   if (!stop) return;

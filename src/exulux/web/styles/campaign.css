@@ -1,0 +1,35 @@
+/* Campaign: the road is drawn like the links of the passive tree, gold once a step is done */
+.cp-road { --dot: 26px; margin: 4px 0 0; }
+.cp-step { position: relative; display: grid; grid-template-columns: var(--dot) minmax(0, 1fr); gap: 14px; padding-bottom: 18px; }
+.cp-step:not(:last-child)::before { content: ""; position: absolute; left: calc(var(--dot) / 2 - 1px); top: 14px; bottom: -14px; width: 2px; background: var(--line); }
+.cp-step.done:not(:last-child)::before { background: var(--gold); }
+.cp-dot { appearance: none; position: relative; width: var(--dot); height: var(--dot); border-radius: 50%; background: var(--void); box-shadow: inset 0 0 0 2px var(--soft); }
+input.cp-dot { cursor: pointer; }
+input.cp-dot::after { content: ""; position: absolute; inset: -9px; } /* easier to touch */
+input.cp-dot:hover { background: var(--line); }
+.cp-step.prized .cp-dot { scale: 1.25; }
+.cp-step.next .cp-dot { box-shadow: inset 0 0 0 7px var(--cold); }
+.cp-step.done .cp-dot { background: var(--gold); box-shadow: none; }
+.cp-step.done .cp-dot::before { content: ""; position: absolute; inset: 6px 9px 9px; border: solid var(--void); border-width: 0 2.5px 2.5px 0; rotate: 45deg; }
+.cp-step h3 { font-size: 17px; line-height: var(--dot); }
+.cp-step label { cursor: pointer; }
+.cp-step small { display: block; }
+.cp-step h3 small { display: inline; margin-left: 8px; font-weight: 400; letter-spacing: 0; }
+.cp-step.next h3 small { color: var(--cold); }
+.cp-step h3 .cp-here { color: var(--gold); }
+.cp-step.done :is(h3, p:not(.cp-gift)) { color: var(--soft); }
+.cp-gift { color: var(--magic); }
+.cp-pick { width: min(430px, 100%); margin: 8px 0; padding: 0; background: none; }
+.cp-pick button.opt { width: 100%; margin: 0 0 4px; }
+.cp-focus dt { font-weight: 600; } .cp-focus dd { margin: 0 0 12px; color: var(--soft); }
+.cp-acts button { display: flex; justify-content: space-between; align-items: center; width: calc(100% + 20px); min-height: 44px; margin-left: -10px; padding: 0 10px; border-radius: var(--r); transition: background var(--quick); }
+.cp-acts button:hover, .cp-acts [aria-current="true"] { background: var(--raised); }
+.cp-acts b { font-weight: 500; }
+.cp-acts .all { color: var(--gold); }
+.cp-gifts { display: grid; gap: 12px; margin: 14px 0 20px; }
+.cp-gifts b { display: block; font-weight: 400; line-height: 1.35; color: var(--magic); }
+.cp-gifts small { display: block; }
+.cp-gifts .done b { color: var(--soft); }
+.cp-side a.gbtn { display: inline-grid; place-items: center; text-decoration: none; }
+@media (min-width: 1151px) { .cp-side:last-child { grid-column: 3; } }
+@media (max-width: 1150px) { .cp-main { grid-column: 1 / -1; order: -1; } }

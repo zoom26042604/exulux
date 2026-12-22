@@ -293,3 +293,32 @@ def test_campaign_choice_is_made_on_the_tree(page):
     page.click("#ps-card >> text=I do not have it yet")
     settle(page)
     assert page.errors == []
+
+
+def test_campaign_steps_and_rewards_are_ticked_on_the_road(page):
+    go(page, "campaign")
+    page.click('.stop[data-v="2"]')
+    settle(page)
+    assert page.inner_text("#cp-act") == "Act II" and page.locator('.cp-acts [aria-current="true"]').inner_text().startswith("Act 2")
+    before = int(page.inner_text("#cp-count").split()[0])
+    page.locator("#cp-road [data-step]:not(:checked)").first.click()
+    page.wait_for_function("n => parseInt(document.getElementById('cp-count').textContent) === n", arg=before + 1)
+    page.locator("#cp-road [data-reward-check]:not(:checked)").first.click()
+    page.wait_for_function("n => parseInt(document.getElementById('cp-count').textContent) === n", arg=before + 2)
+    settle(page)
+    assert page.inner_text("#cp-act") == "Act II"  # a reward redraws the page, not the act chosen
+    page.reload()
+    page.wait_for_selector("#cp-road .cp-step")
+    page.click('.stop[data-v="2"]')
+    settle(page)
+    assert int(page.inner_text("#cp-count").split()[0]) == before + 2
+    assert page.errors == []
+
+
+def test_guide_reads_part_by_part(page):
+    go(page, "guide")
+    page.locator("#gd-text button").click()
+    assert page.inner_text("#gd-title") == "While you play" and page.evaluate("document.activeElement.id") == "gd-title"
+    page.locator(".gd-list button").last.click()
+    assert page.inner_text("#gd-title") == "Keep your builds" and page.locator("#gd-text button").count() == 0
+    assert page.errors == []
