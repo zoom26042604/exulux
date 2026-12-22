@@ -635,7 +635,7 @@ class App:
     def _draft(self, state: dict, skills: list[dict]) -> dict:
         """The character with other gems: [{name, level, supports: [name]}]."""
         draft = copy.deepcopy(state)
-        draft["build"]["skills"] = self._skill_list(skills)
+        draft["build"]["skills"] = self._skill_list(skills, state)
         return draft
 
     def _measure(self, state: dict, index: int) -> dict | None:
@@ -1001,15 +1001,18 @@ class App:
     @_in_engine
     def skills(self, id: int, skills: list[dict]) -> None:
         """Replaces all gems: [{name, level, supports: [name]}]."""
-        found = self._skill_list(skills)
+        found = self._skill_list(skills, self.store.state(id))
         self._change(id, "Skill gems", lambda state: state["build"].update(skills=found))
 
-    def _skill_list(self, skills: list[dict]) -> list[dict]:
-        """Gems of the interface -> gems of a .build file."""
+    def _skill_list(self, skills: list[dict], state: dict | None = None) -> list[dict]:
+        """Gems of the interface -> gems of a .build file. A gem the character has stays, even if a patch removed it from PoB."""
+        owned = {self._gem(i): i for s in (state["build"]["skills"] if state else []) for i in (s["id"], *_support_ids(s))}
+
         def gem(name: str, support: bool) -> str:
             found = self.gem_ids.get((name, support))
             if not found and support:  # a "meta" gem (Cast on Critical) holds a skill
                 found = self.gem_ids.get((name, False))
+            found = found or owned.get(name)
             if not found:
                 raise ValueError(f"Path of Building does not have a {'support' if support else 'skill'} gem called “{name}”.")
             return found

@@ -588,3 +588,16 @@ def test_a_skill_with_other_supports_in_early_acts_stays_the_main_skill(tmp_path
         assert acts[0] == "Ice Shot" and len(app.goal(plan, 4)["skills"][0]["supports"]) == 4
     finally:
         app.close()
+
+
+def test_gems_page_works_with_a_gem_path_of_building_no_longer_has(app):
+    """A patch can remove a gem that a character still has: the others can be tried and changed all the same."""
+    old = app.create("Old gems", text=(SAMPLE / "late.build").read_text(encoding="utf-8"), plan=True)
+    skills = app.character(old)["skills"]
+    assert any("SupportGemImaginary" in s["supports"] for s in skills)
+    assert app.bench(old, skills, 0)["now"]["dps"] > 0
+    app.skills(old, [skills[0] | {"level": 12}, *skills[1:]])
+    after = app.character(old)["skills"]
+    assert after[0]["level"] == 12 and [s["supports"] for s in after] == [s["supports"] for s in skills]
+    with pytest.raises(ValueError, match="does not have"):
+        app.bench(old, [skills[0] | {"supports": ["Never heard of it"]}], 0)
