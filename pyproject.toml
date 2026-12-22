@@ -1,6 +1,6 @@
 [project]
 name = "exulux"
-version = "1.7.1"
+version = "1.8.0"
 description = "A build companion for Path of Exile 2, powered by Path of Building"
 requires-python = ">=3.12"
 readme = "README.md"
