@@ -4,6 +4,10 @@ Versions follow [SemVer](https://semver.org): something new raises the middle nu
 
 ## Unreleased
 
+- The installer is 39 MB instead of 140 MB, and the first start is faster: Exulux comes with its pictures already made.
+- Updates only download what changed, a few MB most of the time. If the new version does not start, the one before comes back by itself.
+- A download that was cut goes on where it stopped.
+- The window opens where you left it, at the same size.
 - A click is answered sooner while Exulux calculates pages in advance.
 
 ## 2.0.1 (2026-12-22)

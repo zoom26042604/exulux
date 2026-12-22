@@ -8,6 +8,7 @@ FROZEN = getattr(sys, "frozen", False)
 ROOT = Path(sys._MEIPASS) if FROZEN else Path(__file__).resolve().parents[2]  # type: ignore[attr-defined]
 WEB = Path(__file__).resolve().parent / "web"
 LEAGUES = ROOT / "leagues"
+READY = ROOT / "pictures"  # every picture made from PoB's, installed program only (packaging/build.py): it does not have the originals, 5 times heavier
 # The player's characters, pictures and fonts. Outside the repository, shared by the installed program and `uv run exulux play`.
 _LOCAL = Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".local/share")
 DATA = Path(os.environ.get("EXULUX_DATA_DIR") or _LOCAL / "Exulux")

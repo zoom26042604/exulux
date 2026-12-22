@@ -1,4 +1,5 @@
 """Every page of the interface, opened in Edge: the engine of the application's own window, already part of Windows 11."""
+import os
 import threading
 import time
 from pathlib import Path
@@ -592,3 +593,29 @@ def test_the_answer_from_before_stays_until_the_new_one_is_here(page):
     page.unroute("**/api/gear?*")
     page.wait_for_function("!document.querySelector('.before')")
     assert held and page.errors == []
+
+
+def test_a_new_version_is_downloaded_then_waits_for_the_restart(page):
+    answer = {"version": "9.0.0", "url": "https://github.com/", "notes": ["Something new"], "file": {"size": 39e6}, "possible": True, "weight": None, "update": {"step": "idle"}}
+    asked = []
+    page.route("**/api/release", lambda r: r.fulfill(json=answer))
+    page.route("**/api/update-*", lambda r: (asked.append(r.request.url.rsplit("/", 1)[1]), r.fulfill(body="null", content_type="application/json")))
+    page.reload()
+    panel = page.locator("#update")
+    panel.get_by_role("button", name="Install it", exact=True).wait_for()
+    answer["weight"] = 4_400_000
+    panel.get_by_role("button", name="Install it (4.4 MB)").wait_for()  # the size comes once known
+    answer["update"] = {"step": "download", "done": 1_100_000, "size": 4_400_000}
+    panel.get_by_role("button", name="Install it").click()
+    panel.get_by_text("1.1 of 4.4 MB").wait_for()
+    answer["update"] = {"step": "ready"}
+    panel.get_by_role("button", name="Restart Exulux").wait_for()
+    for width in (320, 768, 1440):
+        page.set_viewport_size({"width": width, "height": 800})
+        box = panel.bounding_box()
+        assert box["x"] >= 0 and box["x"] + box["width"] <= width
+    if folder := os.environ.get("SHOT"):
+        panel.screenshot(path=folder)
+    panel.get_by_role("button", name="Restart Exulux").click()
+    page.wait_for_timeout(200)
+    assert asked == ["update-start", "update-restart"]

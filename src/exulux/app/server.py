@@ -9,6 +9,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 
+from .. import paths
 from ..paths import WEB
 from . import lootfilter
 from .service import App
@@ -44,6 +45,7 @@ POST = {
         d.get("name"), d.get("class", ""), d.get("text"), d.get("copy"), bool(d.get("plan")), d.get("guide"))},
     "release": lambda app, id, d: app.newer(bool(d.get("now"))),
     "update-start": lambda app, id, d: app.update_program(),
+    "update-restart": lambda app, id, d: app.restart_program(),
     "update-cancel": lambda app, id, d: app.updater.cancel(),
     "select": lambda app, id, d: app.select(id),
     "delete": lambda app, id, d: app.delete(id),
@@ -150,12 +152,13 @@ class Handler(BaseHTTPRequestHandler):
             return self._download(lambda: ("exulux-builds.json", self.app.backup()))
         if found := re.fullmatch(r"/art/(skill|support|unique|base)/(.+)", path):
             file = self.app.picture(*found.groups())
-            return self._file(self.app.assets, file.relative_to(self.app.assets).as_posix()) if file else self._json(404, {"error": "No picture."})
+            return self._picture(file)
         if found := re.fullmatch(r"/centre/([a-z-]+)", path):
             file = self.app.centre.picture(found[1])
-            return self._file(self.app.assets, file.relative_to(self.app.assets).as_posix()) if file else self._json(404, {"error": "No picture."})
+            return self._picture(file)
         if path.startswith("/assets/"):
-            return self._file(self.app.assets, path[8:])
+            ready = (paths.READY / path[8:]).is_file()
+            return self._file(paths.READY if ready else self.app.assets, path[8:])
         self._json(404, {"error": "Unknown page."})
 
     do_HEAD = do_GET
@@ -186,6 +189,12 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(404, {"error": str(e)})
         self._send(200, text.encode(), "application/json; charset=utf-8",
                    Content_Disposition=f"attachment; filename*=UTF-8''{quote(name)}")
+
+    def _picture(self, file: Path | None) -> None:
+        if not file:
+            return self._json(404, {"error": "No picture."})
+        root = paths.READY if file.is_relative_to(paths.READY) else self.app.assets
+        self._file(root, file.relative_to(root).as_posix())
 
     def _file(self, root: Path, name: str) -> None:
         root = root.resolve()

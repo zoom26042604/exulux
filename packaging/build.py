@@ -1,6 +1,7 @@
 """Builds the program and its Windows installer: `uv run python packaging/build.py`.
 
 Output goes to output/release/. The installer needs Inno Setup 6 (https://jrsoftware.org/isinfo.php); without it, only the folder is built.
+The pictures of PoB weigh 129 MB: only those the page shows are included, already made (23 MB).
 Neither the Fontin font (licence) nor the item pictures (downloaded when needed) are included.
 """
 import os
@@ -11,15 +12,21 @@ import tomllib
 from importlib.metadata import distribution
 from pathlib import Path
 
+from pack import write_pack
 from packaging.requirements import Requirement
 from PIL import Image, ImageDraw
 
 from exulux.league import active_league
 from exulux.paths import POB_DIR, ROOT
+from exulux.pob import PobEngine
+from exulux.pob.tree import TreeIndex
+from exulux.sheet.assets import write_every_picture
 
 NAME = "Exulux"
 OUT = ROOT / "output" / "release"
 WORK = ROOT / "output" / "package"
+PICTURES = (".zst", ".png", ".jpg", ".dds", ".webp")
+UNUSED = ("PIL._avif", "PIL._imagingft", "PIL._imagingcms", "PIL._imagingtk", "tkinter", "setuptools", "pkg_resources")  # 11 MB
 STAGE = WORK / "content"  # what goes along with the code, laid out as in the repository
 
 
@@ -45,9 +52,15 @@ def content() -> None:
     pob = STAGE / "vendor" / POB_DIR.name
     old_trees = [p.name for p in (POB_DIR / "src" / "TreeData").iterdir() if p.is_dir() and p.name[0].isdigit() and p.name != tree]
     shutil.copytree(POB_DIR / "src", pob / "src", ignore=lambda folder, names: {
-        "src": {"Export"}, "TreeData": set(old_trees)}.get(Path(folder).name, set()) & set(names))
+        "src": {"Export"}, "TreeData": set(old_trees)}.get(Path(folder).name, set()) & set(names) | {n for n in names if n.lower().endswith(PICTURES)})
     shutil.copytree(POB_DIR / "runtime" / "lua", pob / "runtime" / "lua")
     shutil.copy(POB_DIR / "LICENSE.md", pob)
+
+
+def pictures() -> None:
+    engine = PobEngine()
+    engine.run("newBuild()")
+    write_every_picture(STAGE / "pictures", engine, TreeIndex(active_league().tree_version))
 
 
 def licenses() -> None:
@@ -82,7 +95,10 @@ def program() -> Path:
     subprocess.run([sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--windowed", "--onedir", "--name", NAME,
                     "--icon", str(WORK / "exulux.ico"), "--distpath", str(OUT), "--workpath", str(WORK / "pyinstaller"), "--specpath", str(WORK),
                     "--collect-data", "exulux", "--copy-metadata", "exulux", "--hidden-import", "lupa.luajit21",
-                    "--add-data", f"{STAGE}{sep}.", str(main)], check=True)
+                    *(x for m in UNUSED for x in ("--exclude-module", m)),
+                    "--add-data", f"{STAGE}{sep}.", str(main)],
+                   # Same code, same files: an update only downloads what differs. PyInstaller needs a fixed hash seed and date for that
+                   check=True, env=os.environ | {"PYTHONHASHSEED": "1", "SOURCE_DATE_EPOCH": "1767225600"})
     return OUT / NAME
 
 
@@ -101,8 +117,11 @@ if __name__ == "__main__":
     WORK.mkdir(parents=True, exist_ok=True)
     version = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
     content()
+    pictures()
     licenses()
     folder = program()
     setup = installer(version)
+    pack, _ = write_pack(folder, version, OUT)
     print(f"Program:{folder / (NAME + '.exe')}")
+    print(f"Small updates: {pack}")
     print(f"Installer: {setup}" if setup else "Installer: not built, Inno Setup 6 was not found")
