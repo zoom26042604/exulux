@@ -5,8 +5,10 @@ Versions follow [SemVer](https://semver.org): something new raises the middle nu
 ## Unreleased
 
 - Changing page while Exulux opened, created or deleted a character could stop with an error. It now waits for the new character.
+- Exulux opens faster: the portraits of the classes are no longer made again at each start.
 - Faster: Path of Building no longer calculates what Exulux does not show. The numbers are the same.
 - The pages of the open character are calculated in advance, behind what you ask for, so that most open at once.
+- After a change, Inventory keeps its last answer on the page, marked “Updating”, until the new one is ready.
 
 ## 2.0.0 (2026-12-22)
 

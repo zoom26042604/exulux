@@ -18,6 +18,10 @@ small { font-size: 14px; color: var(--soft); }
 .skip { position: absolute; left: 8px; top: -60px; z-index: 40; background: var(--gold); color: var(--void); padding: 10px 16px; }
 .skip:focus { top: 8px; }
 .loading { color: var(--soft); padding: 24px; }
+/* A wait too short to be read shows nothing */
+.loading, .updating { animation: appear 150ms 300ms backwards; }
+.updating { color: var(--soft); }
+.before > :not(.updating) { opacity: .55; }
 
 .top { position: sticky; top: 0; z-index: 20; min-height: var(--top); display: flex; align-items: center; gap: 16px; padding: 0 20px; background: var(--void); }
 .who { display: flex; gap: 12px; align-items: center; min-width: 40px; text-decoration: none; }

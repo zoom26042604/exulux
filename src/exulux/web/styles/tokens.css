@@ -29,6 +29,7 @@
     --z: .85; --vh: 100vh; --top: 64px; --hud: 104px; --side: 392px; /* size.js and hud.js set the first two and --hud */
   }
 }
+@keyframes appear { from { opacity: 0; } }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
 @keyframes dots { 0% { content: "."; } 33% { content: ".."; } 66% { content: "..."; } }
 .still *, .still ::before, .still ::after { animation: none !important; transition: none !important; } /* motion.js */

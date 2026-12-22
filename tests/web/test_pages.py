@@ -576,3 +576,19 @@ def test_animations_follow_windows_until_the_player_chooses(page):
     page.evaluate("fetch('/api/motion', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{\"on\": null}'})")
     settle(page)
     assert page.errors == []
+
+
+def test_the_answer_from_before_stays_until_the_new_one_is_here(page):
+    go(page, "gear")
+    known = page.inner_text("#gear-left")
+    held = []
+    page.route("**/api/gear?*", lambda r: held.append(r))  # a slow calculation
+    page.click("#up")
+    page.wait_for_selector("#gear-left .before .updating")
+    during = page.inner_text("#gear-left")
+    assert len(known) > 60 and during.replace("Updating", "").split() == known.split()
+    for route in held:
+        route.continue_()
+    page.unroute("**/api/gear?*")
+    page.wait_for_function("!document.querySelector('.before')")
+    assert held and page.errors == []
