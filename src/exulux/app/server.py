@@ -14,11 +14,11 @@ from . import lootfilter
 from .service import App
 
 # Assembly order. main.js starts the application.
-SCRIPTS = ["core", "details", "numbers", "equipment", "skills", "tree", "api", "size", "hud", "now", "bench", "character", "plan", "runes", "item", "bank", "goal", "screenshot", "campaign", "builds",
+SCRIPTS = ["core", "details", "numbers", "equipment", "skills", "tree", "api", "size", "panels", "hud", "now", "bench", "character", "plan", "runes", "item", "bank", "goal", "gems", "screenshot", "campaign", "builds",
            "characters", "guide", "settings", "update", "main"]
-STYLES = ["frame", "pieces"]
+STYLES = ["frame", "pieces", "gems"]
 # Pages that do not have the new look yet: their styles stay inside them, and the new ones stay out
-OLD_STYLES = ["base", "numbers", "equipment", "skills", "tree", "details", "app", "bench", "bank", "road", "goal"]
+OLD_STYLES = ["base", "numbers", "equipment", "skills", "tree", "details", "app", "bank", "road", "goal"]
 MAX_BODY = 20_000_000
 mimetypes.add_type("image/webp", ".webp")
 mimetypes.add_type("font/woff2", ".woff2")

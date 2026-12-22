@@ -40,3 +40,10 @@ button.slot-ring:not(:disabled):hover{box-shadow:inset 0 0 0 2px var(--soft)}
 .ptip>p,.ptip>ul{padding:6px 16px;max-width:none}.ptip>.how{color:var(--soft)}
 .ptip .opt{display:grid;grid-template-columns:26px 1fr;gap:10px;align-items:center;padding:8px 10px;margin:0 6px 4px;background:var(--panel);border-radius:var(--r);color:var(--soft)}
 .ptip .opt.on{color:var(--text);background:var(--raised)}.ptip .opt i{font:600 14px/24px var(--ui);text-align:center;color:var(--soft);background:var(--raised);border-radius:var(--r)}.ptip .opt.on i{color:var(--void);background:var(--gold)}
+
+/* The picture of a gem fills its place. Without a picture, the colour of its attribute */
+.gem-art{display:block;width:100%;height:100%;object-fit:cover;border-radius:50%}
+.gem-cut{display:block;width:100%;height:100%;border-radius:inherit;background:var(--tint,var(--line));opacity:.55}
+
+/* What the player types in */
+input:not([type=checkbox],[type=radio],[type=range],[type=file],.gsearch input),select,textarea{min-height:44px;padding:8px 12px;font:400 16px/1.4 var(--ui);color:var(--text);background:var(--raised);border:0;border-radius:var(--r)}

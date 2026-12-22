@@ -11,7 +11,7 @@ const goal = {
 
   reset() {
     const key = `${app.me.id} ${app.me.target?.key ?? ""}`;
-    if (this.who !== key) { this.who = key; this.act = null; this.picked = false; this.data.clear(); this.editing.clear(); }
+    if (this.who !== key) { this.who = key; this.act = null; this.picked = false; this.data.clear(); }
     if (app.me.plan) this.data.clear(); // a planned build can have changed since
   },
   async load() {
@@ -81,27 +81,6 @@ const goal = {
     for (const box of document.querySelectorAll("[data-instead]")) box.innerHTML = this.instead(box.dataset.instead, u);
   },
 
-  // Skills worth trying besides the build. They are never part of what the build asks for
-  KINDS: { speed: "To move faster", bosses: "For bosses", safety: "To stay alive" },
-  extra(x, e) {
-    const more = [["Str", "Strength"], ["Dex", "Dexterity"], ["Int", "Intelligence"]].filter(([k]) => x.lacks[k]).map(([k, n]) => `${x.lacks[k]} more ${n}`);
-    const notes = [
-      x.swap ? `Put ${x.weapon === "Shield" ? "any one-handed weapon and a Shield" : `any ${x.weapon}`} in your second weapon set, and tick only Weapon Set II for this skill in the skill panel: the game swaps by itself.` : "",
-      x.holds.length ? `It takes the place of the ${x.holds.join(" and ")} the build has there.` : "",
-      x.swap && e.spirit.length ? "The Spirit of your main weapon does not count while you hold the other set." : "",
-      x.spirit ? `Reserves ${x.spirit} Spirit, which this build has left.` : "",
-      x.key && e.keys[1] && e.keys[0] >= e.keys[1] ? `Your ${e.keys[1]} keys are all used: it takes the place of another skill.` : "",
-      more.length ? `You need ${more.join(" and ")}.` : ""].filter(Boolean);
-    return `<li><button data-gem="${esc(x.skill)}">${gemPicture(x.skill)}<span><b>${esc(x.skill)}</b><small>${this.KINDS[x.for]}${x.level > 1 ? `, from level ${x.level}` : ""}</small></span></button>
-      <p>${x.dps ? `${this.gains({ dps: x.dps })}. ` : ""}${esc(x.why)} ${esc(x.how)}</p>${notes.length ? `<p class="hint">${esc(notes.join(" "))}</p>` : ""}</li>`;
-  },
-  async showExtras() {
-    const act = this.act, e = await request(`extras?id=${app.me.id}&act=${act}`).catch(() => null);
-    if (!e || act !== this.act || !$("extras")) return;
-    Object.assign(B.gems, e.gems);
-    $("extras").innerHTML = e.extras.length ? `<h3>Outside the build</h3><p class="hint wide">Ideas to try. The build works without them, and its numbers do not count them.</p><ul class="road-gems goal-gems">${e.extras.map(x => this.extra(x, e)).join("")}</ul>` : "";
-  },
-
   gear(g) {
     const order = [...equipment.SLOTS.map(s => s[1]), ...g.stage.items.map(i => i.slot).filter(s => s.startsWith("Jewel "))];
     const all = order.map(s => g.stage.items.find(i => i.slot === s)).filter(Boolean), some = finder.slot ? all.filter(i => i.slot === finder.slot) : all;
@@ -151,107 +130,7 @@ const goal = {
     <p><button class="button">Save the loot filter</button></p></form>
     <p class="hint wide">Filters chosen on the website are only here once the game has downloaded them. Save again after you change your build or your filter.</p>`),
 
-  // --- Gems page ---
-  // The guide fills the character: each gem is taken, or taken out, on its own. First the skill, then its supports
-  editing: new Set(), // finished skills whose gems are shown one by one again
-  step: (does, act, skill, support) => `<button class="link" data-act="${act}" data-v="${value({ skill, support })}" aria-label="${does}: ${esc(support ?? skill)}">${does}</button>`,
-  give(list, skill, support) {
-    const mine = list.find(s => s.name === skill);
-    if (!support) { if (!mine) list.push({ name: skill, level: null, supports: [] }); return; }
-    if (!mine || mine.supports.includes(support)) return;
-    const wanted = this.data.get(this.act).skills.find(s => s.name === skill).supports, family = bank.byName.get(support)?.family;
-    // It takes the place of a lesser version of itself or, once the sockets are full, of a support the build does not use
-    let out = family ? mine.supports.find(x => bank.byName.get(x)?.family === family) : undefined;
-    if (!out && mine.supports.length >= wanted.length) out = mine.supports.find(x => !wanted.includes(x));
-    mine.supports = [...mine.supports.filter(x => x !== out), support];
-    return out;
-  },
-  remove(list, skill, support) {
-    const i = list.findIndex(s => s.name === skill);
-    if (i < 0) return;
-    if (support) list[i].supports = list[i].supports.filter(x => x !== support); else list.splice(i, 1);
-  },
-  // Saves the change, and makes it in the gems being tried below too
-  fill(skill, how, done) {
-    const list = app.me.skills.map(s => ({ ...s, supports: [...s.supports] })), out = how(list);
-    bench.follow = { skill, how };
-    return change("skills", { skills: list }, `${done}${out ? `, in the place of ${out}` : ""}`).finally(() => { bench.follow = null; });
-  },
-  gemRows(g) {
-    const have = new Map(app.me.skills.map(s => [s.name, s]));
-    return g.skills.map(s => {
-      const mine = have.get(s.name), missing = s.supports.filter(x => !mine?.supports.includes(x));
-      const note = (s.from > 1 ? `<small>from level ${s.from}${s.key ? "" : ", no key needed"}</small>` : s.key ? "" : "<small>no key needed</small>") + (app.me.plan ? "" : !mine ? "<small class=\"down\">to get</small>" : missing.length ? `<small class="down">${plural(missing.length, "support")} to add</small>` : "<small class=\"up\">ready</small>");
-      const mineToo = !app.me.plan && mine, open = mineToo && (missing.length || this.editing.has(s.name));
-      const line = x => `<li><button data-gem="${esc(x)}">${gemPicture(x)}<span>${esc(x)}</span></button>${missing.includes(x) ? this.step("I have it", "have-gem", s.name, x) : this.step("Take out", "drop-gem", s.name, x)}</li>`;
-      return `<li><button data-gem="${esc(s.name)}">${gemPicture(s.name)}<span><b>${esc(s.name)}</b>${note}</span></button>
-        ${app.me.plan ? "" : `<p class="have">${!mine ? this.step("I have it", "have-gem", s.name) : open ? this.step("Take out", "drop-gem", s.name) : this.step("Change", "edit-gem", s.name)}</p>`}
-        ${!s.supports.length ? "" : open ? `<ul class="to-get">${s.supports.map(line).join("")}</ul>`
-          : `<p class="with">${s.supports.map(x => `<button data-gem="${esc(x)}" aria-label="${esc(x)}"${!app.me.plan && missing.includes(x) ? " class=\"missing\"" : ""}>${gemPicture(x)}</button>`).join("")}</p>`}</li>`;
-    }).join("");
-  },
-  // What can be found by then. The orb names follow the number of sockets
-  ORBS: { 3: "Lesser", 4: "Greater", 5: "Perfect" },
-  limits(l) {
-    if (!l) return "";
-    const orb = this.ORBS[l.sockets], at = app.over.drops.supportSockets?.find(([, n]) => n === l.sockets)?.[0];
-    return `<p class="wide">Supports go up to level ${l.tier} in this act. ${orb ? `${l.others < l.sockets ? "Your main skill" : "Each skill"} can have ${l.sockets} of them with a ${orb} Jeweller's Orb, which drops from level ${at} areas. ${l.others < l.sockets ? `Count on ${l.others} for the others.` : ""}`
-      : `Every skill has ${l.sockets} support sockets, and nothing adds a third one yet.`}</p>`;
-  },
-  // How far skill gems go by then, and what quality is worth on the main skill
-  growth(g) {
-    const l = g.gemLevel, q = g.quality, pct = Math.round((q?.gain ?? 0) * 100);
-    return `${l ? `<p class="wide">Skill gems go up to level ${l.level}${g.act ? " in this act" : ""}: an Uncut Skill Gem of level ${l.level} ${l.from ? `drops from level ${l.from} areas` : "comes from maps"}. Use it on your main skill first.</p>` : ""}${
-      q && pct >= 1 ? `<p class="wide">20% quality on ${esc(q.skill)} adds ${pct}% damage. Each Gemcutter's Prism gives it quality.</p>` : ""}`;
-  },
-  // Skills you press need a key of the skill bar. Persistent ones are switched on in the skill panel
-  keys(g) {
-    const n = g.skills.filter(s => s.key).length;
-    return g.keys && n > g.keys ? `<p class="down">${n} skills to press, for ${g.keys} keys: keep the first ${g.keys} on your bar.</p>` : "";
-  },
-  lacks(g) {
-    const list = [["Str", "Strength"], ["Dex", "Dexterity"], ["Int", "Intelligence"]].map(([k, n]) => [n, (g.needs[k]?.[1] ?? 0) - (g.needs[k]?.[0] ?? 0)]).filter(([, n]) => n > 0);
-    return list.length ? `<p class="down">You will need ${list.map(([name, n]) => `${fmt(n)} more ${name}`).join(" and ")} for all of these. Look for it on a ring or an amulet, or leave the last gem for later.</p>` : "";
-  },
-  // --- How to play: steps written in the planned build. A step that starts with "Skill name:" only shows
-  // in the acts that have that skill, so one text follows the build from act 1 to the end ---
-  FIGHTS: [["packs", "Packs of monsters"], ["rares", "Rare monsters"], ["bosses", "Bosses"], ["danger", "When it goes wrong"]],
-  steps(g, text) {
-    const now = new Set(g.skills.map(s => s.name)), named = new Set(g.named);
-    return text.split("\n").map(l => l.trim()).filter(Boolean).map(line => {
-      const m = line.match(/^([^:]{2,60}):\s*(.+)$/), skill = m && named.has(m[1].trim()) ? m[1].trim() : null;
-      if (skill && !now.has(skill)) return "";
-      return skill ? `<li><button data-gem="${esc(skill)}" aria-label="${esc(skill)}">${gemPicture(skill)}</button><p><b>${esc(skill)}</b>${esc(m[2])}</p></li>`
-        : `<li><span></span><p>${esc(line)}</p></li>`;
-    }).join("");
-  },
-  play(g) {
-    const parts = this.FIGHTS.map(([k, label]) => [label, this.steps(g, g.play[k] ?? "")]).filter(([, s]) => s);
-    const edit = app.me.plan ? `<p class="row">${act("play-edit", parts.length ? "Change how to play" : "Write how to play")}</p>` : "";
-    if (!parts.length) return app.me.plan ? `<div class="play" id="play"><h3>How to play</h3><p class="wide">Say which skill to press, in which order, against packs, rare monsters and bosses. Every act shows the steps of its own skills.</p>${edit}</div>` : "";
-    return `<div class="play" id="play"><h3>How to play${g.act ? " in this act" : ""}</h3><div class="fights">${parts.map(([label, s]) => `<section><h4>${label}</h4><ol>${s}</ol></section>`).join("")}</div>${edit}</div>`;
-  },
-  playForm(g) {
-    return `<form data-form="play" class="fields play-form"><h3>How to play</h3>
-      <p class="wide">One step per line, in the order you press them. Start a line with the name of a skill and a colon, as in <q>${esc(g.named[0] ?? "Skill")}: when the monster glows</q>: the acts without that skill leave the line out.</p>
-      ${this.FIGHTS.map(([k, label]) => `<label>${label}<textarea name="${k}" rows="5" maxlength="4000">${esc(g.play[k] ?? "")}</textarea></label>`).join("")}
-      <p class="row"><button class="button">Save how to play</button>${act("play-cancel", "Cancel")}</p></form>`;
-  },
-  async showGems() {
-    const box = $("goal-gems");
-    if (!box) return;
-    if (!this.follows()) { box.innerHTML = ""; return; }
-    const head = () => `<h2>Gems to have ${this.words(this.act)}</h2>${this.tabs()}`;
-    this.reset(); this.act ??= this.mine();
-    if (!this.data.has(this.act)) box.innerHTML = `${head()}<p class="loading">Reading the gems of this act</p>`;
-    try {
-      const g = await this.load();
-      if (!g || !$("goal-gems")) return;
-      const same = JSON.stringify(g.skills.map(s => [s.name, s.supports])) === JSON.stringify(app.me.skills.map(s => [s.name, s.supports]));
-      box.innerHTML = `${head()}${this.limits(g.limits)}${this.growth(g)}${this.keys(g)}${this.lacks(g)}${app.me.plan ? "" : `<p class="hint wide">Say what you have here, and it goes on your character.</p>`}<ul class="road-gems goal-gems">${this.gemRows(g)}</ul>${app.me.plan || same ? "" : `<p class="row">${act("goal-gems", "I have all of these")}<small>This replaces the gems of your character.</small></p>`}${this.play(g)}<div id="extras"></div>`;
-      this.showExtras();
-    } catch (e) { box.innerHTML = `${head()}<p class="down">${esc(e.message)}</p>`; }
-  },
+  showGems: () => aims.show(), // the Skills page, in gems.js
 };
 actions["goal-act"] = async act => {
   if (act === "now") { goal.picked = false; plan.act = null; await plan.load(); }
@@ -263,26 +142,7 @@ actions["goal-act"] = async act => {
   }
   document.querySelector(`[data-act="goal-act"][data-v='${JSON.stringify(act)}']`)?.focus({ preventScroll: true });
 };
-actions["play-edit"] = () => {
-  const g = goal.data.get(goal.act);
-  $("play").outerHTML = goal.playForm(g);
-  document.querySelector(".play-form textarea")?.focus();
-};
-actions["play-cancel"] = () => goal.showGems();
-actions.play = async (v, form) => {
-  const d = new FormData(form);
-  try {
-    await send("play", { play: Object.fromEntries(goal.FIGHTS.map(([k]) => [k, d.get(k) ?? ""])) });
-    goal.data.clear();
-    await goal.showGems();
-    say("Saved how to play");
-  } catch (e) { say(e.message, true); }
-};
 actions["goal-found"] = slot => look(() => { finder.slot = slot; finder.mode = "paste"; finder.view = "list"; finder.slots(); });
-actions["have-gem"] = ({ skill, support }) => goal.fill(skill, list => goal.give(list, skill, support), `You have ${support ?? skill}`);
-actions["drop-gem"] = ({ skill, support }) => goal.fill(skill, list => goal.remove(list, skill, support), `${support ?? skill} taken out`);
-actions["edit-gem"] = ({ skill }) => { goal.editing.add(skill); return goal.showGems(); };
-actions["goal-gems"] = () => change("skills", { skills: goal.data.get(goal.act).skills }, "These gems are now on your character");
 
 // Opens the passive tree on a jewel socket
 actions["goal-socket"] = async id => {
