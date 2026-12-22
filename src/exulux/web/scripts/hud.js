@@ -41,7 +41,7 @@ const hud = {
 
   // After each action: the act may have changed on the page itself
   async sync() {
-    if (alone()) return;
+    if (!app.me?.stage) return;
     goal.reset();
     const act = this.act(), acts = this.acts(), at = acts.indexOf(act), plan = app.me.plan, turn = ++this.turn;
     document.querySelectorAll(".stop").forEach((b, i) => { b.setAttribute("aria-checked", i === at); b.tabIndex = i === at ? 0 : -1; b.classList.toggle("done", i <= at); });

@@ -22,6 +22,7 @@ function frame() {
 
 // `keep`: same page, so we keep the scroll, the active button and the position in the tree
 function draw(keep) {
+  if (app.me && !app.me.stage) return; // the next character is on its way: refresh() draws it when it is here
   const on = document.activeElement, focus = on?.dataset, y = scrollY;
   details.hide(true);
   $("app").innerHTML = frame();

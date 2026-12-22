@@ -2,6 +2,10 @@
 
 Versions follow [SemVer](https://semver.org): something new raises the middle number, a fix or new game data raises the last one. They do not follow the versions of the game.
 
+## Unreleased
+
+- Changing page while Exulux opened, created or deleted a character could stop with an error. It now waits for the new character.
+
 ## 2.0.0 (2026-12-22)
 
 - New look for the whole application, close to the screens of the game: the numbers and the acts stay at the bottom of every page, and you choose the size of the interface in Settings.
