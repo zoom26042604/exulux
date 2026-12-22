@@ -7,9 +7,9 @@
 #details .text-card .str { color: var(--str); } #details .text-card .dex { color: var(--dex); } #details .text-card .int { color: var(--int); }
 #details .sub { color: var(--soft); font-size: 14px; }
 #details .close { display: none; }
-#update { position: fixed; z-index: 45; right: 20px; bottom: 20px; display: grid; gap: 12px; width: 27rem; max-width: calc(100vw - 2rem); max-height: calc(100vh - 2rem); overflow: auto; padding: 20px; background: var(--raised); border-radius: var(--r); box-shadow: 0 12px 40px #000a; animation: rise 200ms var(--out); }
+#update { position: fixed; z-index: 45; right: 16px; bottom: 16px; display: grid; gap: 12px; width: max(300px, calc(var(--side) * var(--z) - 16px)); max-width: calc(100vw - 2rem); max-height: 60vh; overflow: auto; padding: 20px; background: var(--raised); border-radius: var(--r); box-shadow: 0 12px 40px #000a; animation: rise 200ms var(--out); }
 #update ul { display: grid; gap: 6px; font-size: 14px; color: var(--soft); line-height: 1.4; }
-#update li { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+#update summary { min-height: 32px; cursor: pointer; }
 #update progress { display: block; width: 100%; height: 8px; accent-color: var(--gold); }
 #update .row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 #update .gbtn { background: var(--gold); color: var(--void); }
@@ -18,4 +18,5 @@
   #details { inset: auto 0 0; width: auto; max-width: none; max-height: 75vh; overscroll-behavior: contain; }
   #details.pinned .close { display: block; position: sticky; bottom: 0; width: 100%; min-height: 48px; margin-top: 12px; background: var(--raised); text-align: center; }
 }
-@media (max-width: 36rem) { #update { inset: auto 1rem 1rem; width: auto; } }
+@media (max-width: 52rem) { #update { bottom: calc(var(--hud) + 8px); } }
+@media (max-width: 36rem) { #update { left: 1rem; right: 1rem; width: auto; } }

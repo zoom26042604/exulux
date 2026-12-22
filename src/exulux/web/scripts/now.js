@@ -17,6 +17,7 @@ const live = {
     const names = [...others, ...c.refunded].length;
     return `<form class="news" id="news"><h3 class="ghead">The game says you changed something</h3><ul class="nw-news">
       ${c.level ? `<li>You are now level ${c.level}</li>` : ""}
+      ${c.penalty ? `<li>You reached a new act: elemental resistances are now at ${fmt(c.penalty)}%</li>` : ""}
       ${others.length ? `<li>Took ${others.map(n => esc(n.name)).join(", ")}</li>` : ""}
       ${attributes.map(n => `<li><label>Took an attribute passive <select data-attribute="${esc(n.sid)}">${options([["Intelligence", "Intelligence"], ["Strength", "Strength"], ["Dexterity", "Dexterity"]], "Intelligence")}</select></label></li>`).join("")}
       ${c.refunded.length ? `<li>Refunded ${c.refunded.map(n => esc(n.name)).join(", ")}</li>` : ""}
@@ -103,7 +104,7 @@ const now = {
   draw() {
     if (!$("nw-todo")) return;
     const at = plan.act(), a = this.data?.road.acts.find(x => x.act === at), levels = app.over.acts.find(x => x.act === at)?.levels, top = $("nw-todo").scrollTop;
-    $("nw-act").textContent = at ? `Act ${road.roman(at)}` : "Complete build";
+    $("nw-act").textContent = at ? `Act ${at}` : "Complete build";
     $("nw-level").textContent = levels ? `Level ${levels[0]} to ${levels[1]}` : goal.level() ? `Level ${goal.level()}` : "";
     if (!$("news")?.contains(document.activeElement)) $("nw-about").innerHTML = this.about(a);
     $("nw-todo").innerHTML = this.todo(a); $("nw-todo").scrollTop = top;

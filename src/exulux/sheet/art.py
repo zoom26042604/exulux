@@ -49,11 +49,17 @@ class GameArt:
         self.files: dict[tuple[str, str], str] | None = None
         self._quotes: dict[str, dict] | None = None
         self._loading = threading.Lock()
+        self.allowed = True
         out.mkdir(parents=True, exist_ok=True)
+
+    def allow(self, on: bool) -> None:
+        """The player can refuse downloads: the pictures already there still show."""
+        with self._loading:
+            self.allowed, self.offline, self.files, self._quotes = on, 0.0, None, None
 
     def _cached(self, name: str, refresh: bool = False) -> Path | None:
         file = self.cache / name
-        if time.monotonic() >= self.offline and (refresh or not file.exists()):
+        if self.allowed and time.monotonic() >= self.offline and (refresh or not file.exists()):
             try:
                 with self._turns:
                     data = download(name)

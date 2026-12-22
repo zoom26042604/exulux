@@ -24,6 +24,7 @@ class App(Advice, Trials, Copies, Follow):
                 "characters": characters, "current": current,
                 "classes": (classes := sorted({c for c, _ in self.tree.ascendancies.values()})), "pictures": {c: self._picture(None, c) for c in classes},
                 "conditions": char.CONDITIONS, "enemies": char.ENEMIES, "version": version("exulux"), "size": self.store.get("size", 85),
+                "asks": {k: self.store.get(f"ask-{k}", True) for k in ("versions", "pictures")},
                 "drops": {k: v for k, v in self.campaign.drops.items() if k in ("supportSockets", "supportTier", "jewels")},
                 "acts": [{k: a[k] for k in ("act", "levels", "focus")} for a in self.campaign.acts]}
 
@@ -32,6 +33,14 @@ class App(Advice, Trials, Copies, Follow):
         if type(size) is not int or not 70 <= size <= 130:
             raise ValueError("The size goes from 70% to 130%.")
         self.store.set("size", size)
+
+    def network(self, what: str, on: bool) -> None:
+        """What Exulux may ask by itself: if there is a new version, and the pictures it lacks."""
+        if what not in ("versions", "pictures") or type(on) is not bool:
+            raise ValueError("This setting does not exist.")
+        self.store.set(f"ask-{what}", on)
+        if what == "pictures":
+            self.pictures.allow(on)
 
     def character(self, id: int) -> dict:
         """Everything the character sheet shows."""

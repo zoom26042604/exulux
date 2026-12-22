@@ -33,6 +33,7 @@ class Changes(Core):
                 if not found["level"]:
                     self._loaded = None
                     state["level"] = estimate_level(self.engine, char.to_build(state, self.campaign), self.tree)
+            state["penalty"] = self.campaign.penalty(state["level"])
         if plan and not copy_of:  # a planned build assumes the campaign is finished; its choices remain to be made
             state["quests"] = {r["id"]: True for r in self.campaign.rewards if "options" not in r}
             state["penalty"] = min(char.PENALTIES)
@@ -68,6 +69,7 @@ class Changes(Core):
     def update(self, id: int, values: dict) -> None:
         """Simple settings: name, level, penalty, priority, combat situation, target build."""
         def edit(state):
+            follows = "penalty" not in values and state["penalty"] in (0, self.campaign.penalty(state["level"]))  # not chosen by the player
             for key, v in values.items():
                 if key == "name":
                     state["name"] = state["build"]["name"] = self._name(v)
@@ -87,6 +89,8 @@ class Changes(Core):
                     state["guide"] = self._follow(v, id)
                 else:
                     raise ValueError(f"This value is not valid: {key}.")
+            if follows and not state.get("plan"):
+                state["penalty"] = self.campaign.penalty(state["level"])
         words = {"name": "Renamed", "level": f"Level {values.get('level')}", "penalty": "Resistance penalty", "focus": "Priority",
                  "conditions": "Combat conditions", "enemy": "Enemy", "ascendancy": "Ascendancy", "guide": "Target changed"}
         self._change(id, ", ".join(words.get(k, k) for k in values), edit)

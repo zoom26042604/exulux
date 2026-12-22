@@ -49,6 +49,7 @@ POST = {
     "delete": lambda app, id, d: app.delete(id),
     "update": lambda app, id, d: app.update(id, d),
     "size": lambda app, id, d: app.resize(d.get("size")),
+    "network": lambda app, id, d: app.network(d.get("what"), d.get("on")),
     "quest": lambda app, id, d: app.quest(id, d["reward"], d["value"]),
     "take": lambda app, id, d: app.take(id, d.get("nodes"), d.get("node")),
     "refund": lambda app, id, d: app.refund(id, d["node"]),

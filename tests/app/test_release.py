@@ -75,3 +75,16 @@ def test_update_is_refused_outside_the_installed_program(tmp_path):
     updater = release.Updater(tmp_path / "update")
     updater.install = print
     assert not updater.possible()
+
+
+def test_nothing_is_asked_when_the_player_turned_it_off(tmp_path, monkeypatch):
+    store, asked = Store(tmp_path / "c.db"), []
+
+    def fake():
+        asked.append(1)
+        return {"tag_name": "v99.0.0", "html_url": f"https://github.com/{release.REPO}/releases/tag/v99.0.0"}
+
+    monkeypatch.setattr(release, "latest", fake)
+    store.set("ask-versions", False)
+    assert release.newer(store) is None and not asked
+    assert release.newer(store, now=True)["version"] == "99.0.0" and len(asked) == 1  # the player asked

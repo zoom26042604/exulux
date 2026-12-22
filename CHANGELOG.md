@@ -11,6 +11,9 @@ Versions follow [SemVer](https://semver.org): something new raises the middle nu
 - An item whose text gives its rarity twice, as some imported builds do, now has its name and its picture.
 - A screenshot of the Skills panel where the sockets of the last skill are hidden no longer takes the supports of that skill out.
 - Skills: your gems with their sockets in a line, supports you can drag, and the build act by act beside them.
+- Now, Campaign and Builds: the act on the left, your way on the tree or the road in the middle, and what to do on the right. Your characters and your builds are on one page.
+- The resistance penalty of the campaign follows your character: 10% more after each act, from its level, or from the zone you enter if Exulux follows your game. It stays as you set it if you change it.
+- Settings has two switches: looking for new versions, and downloading the pictures Exulux lacks.
 - Planned builds left out the resistance penalty of the campaign, so their resistances and effective hit pool were too high. Each act now counts its own penalty, and a new planned build starts with the one of the endgame, -60%. For a build saved before, set “Resistance penalty from the campaign” to -60% in its settings.
 
 ## 1.8.2 (2026-12-22)

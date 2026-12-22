@@ -56,7 +56,7 @@ def _read(found: dict) -> dict:
 def newer(store: Store, now: bool = False) -> dict | None:
     """{version, url, notes, file?} if there is a newer version than the installed one. `now`: ask GitHub again."""
     known = store.get("release") or {"at": 0}
-    if now or time.time() - known["at"] > EVERY:
+    if now or store.get("ask-versions", True) and time.time() - known["at"] > EVERY:
         fresh = {"at": time.time()}
         try:
             fresh |= _read(latest())
