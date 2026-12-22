@@ -109,3 +109,10 @@ def test_character_page_lists_the_stats(page):
 def test_list_of_gems_scrolls_by_itself(page):
     go(page, "gems")
     assert page.eval_on_selector("#vault-list", "l => l.scrollHeight > l.clientHeight && getComputedStyle(l).overflowY === 'auto'")
+
+
+def test_gems_page_shows_the_error_of_a_failed_calculation(page):
+    page.route("**/api/bench", lambda r: r.fulfill(status=400, content_type="application/json", body='{"error": "The engine stopped."}'))
+    go(page, "gems")
+    page.locator("#bench-numbers", has_text="The engine stopped.").wait_for()
+    assert "The engine stopped." in page.inner_text("#vault-list")

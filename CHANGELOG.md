@@ -4,6 +4,9 @@ Versions follow [SemVer](https://semver.org): something new raises the middle nu
 
 ## Unreleased
 
+- The Now page fits on about one screen: passives, gems and gear side by side. A gem for a later level is folded under “Later”. The Character, Gems and Gear pages are shorter too, and what you unfold stays open.
+- The Now page advised the same gem once per act when a build changes its supports act by act. It now shows only the supports for your level, with the right number of sockets.
+- The Gems page shows the error when a calculation fails, instead of “Calculating”.
 - Pages already calculated, and the list of characters, open at once while Path of Building calculates something else. They used to wait for it to finish.
 - Changing the level or another setting during a calculation waits for its turn. It could change the build being calculated, and give wrong numbers.
 - The Gems page works again for a character with a gem that a patch removed from Path of Building. It used to say “Calculating” forever.

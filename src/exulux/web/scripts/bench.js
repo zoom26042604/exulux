@@ -178,7 +178,13 @@ const bench = {
       if (!fresh()) return;
       this.list = list;
       this.tiles();
-    } catch (e) { if (fresh()) say(e.message, true); } finally { if (fresh()) $("vault").removeAttribute("aria-busy"); }
+    } catch (e) {
+      if (!fresh()) return;
+      const bad = `<p class="down">${esc(e.message)}</p>`;
+      if (!this.result) $("bench-numbers").innerHTML = bad; // nothing stays on "Calculating"
+      if ($("vault-list") && !this.list) $("vault-list").innerHTML = `<li>${bad}</li>`;
+      say(e.message, true);
+    } finally { if (fresh()) $("vault").removeAttribute("aria-busy"); }
   },
 
   // Gems read in a screenshot: they replace those of the same skill, and the other skills stay
