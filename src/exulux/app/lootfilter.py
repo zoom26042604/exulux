@@ -10,6 +10,7 @@ import uuid
 from pathlib import Path
 
 NAME = "Exulux"
+NO_FOLDER = "The folder of Path of Exile 2 was not found in your Documents. Start the game once, then try again."
 OWN = "own"  # the choice of a whole filter, instead of the file of another one
 # White items of the right base are only marked: they drop often, and are worth an orb only now and then
 QUIET = ["SetTextColor 64 224 208 255", "SetBorderColor 64 224 208 255"]
@@ -121,8 +122,9 @@ def blocks(stages: list[dict]) -> str:
     return "\n\n".join(out)
 
 
-def whole(stages: list[dict], names: dict, special: list[str], flasks: dict[str, int]) -> str:
+def whole(stages: list[dict], names: dict, special: list[str], flasks: dict[str, int], every: bool = False) -> str:
     """Everything after the build's own bases: what to notice, gear of the kind the build wears, and what to hide.
+    With `every`, for all characters at once: rares of every kind are shown, in the maps the ones that rolled well stand out.
 
     Only known gear is ever hidden. What no line knows, such as an item of a new patch, stays as the game shows it.
     `names` is the loot.json of the league, `special` the bases that drop only in a mechanic of the maps, `flasks` {name: level}."""
@@ -167,7 +169,13 @@ def whole(stages: list[dict], names: dict, special: list[str], flasks: dict[str,
         old = [n for n, level in flasks.items() if level < max((v for v in flasks.values() if v <= s["from"]), default=0)]
         if old:
             show(f"flasks too weak for {s['label']}", None, "Rarity Normal Magic", one_of("BaseType", old), *_area(s))
-    for s in _joined(stages):
+    if every:
+        show("rares of the campaign", "rare", "Rarity Rare", one_of("Class", worn), f"AreaLevel < {maps}")
+        show("rares that rolled well", "rare", "Rarity Rare", "UnidentifiedItemTier >= 4", one_of("Class", worn))
+        show("jewellery", "rare", "Rarity Rare", one_of("Class", jewellery))
+        show("other rares", "plain", "Rarity Rare", one_of("Class", worn))
+        show("magic gear of the campaign", "plain", "Rarity Magic", one_of("Class", worn), f"AreaLevel < {maps}")
+    for s in [] if every else _joined(stages):
         at = _area(s)
         for look, rarity in [("rare", "Rarity Rare")] + ([("magic", "Rarity Magic")] if s["to"] else []):
             if s["arms"]:
@@ -177,13 +185,15 @@ def whole(stages: list[dict], names: dict, special: list[str], flasks: dict[str,
             show(f"jewellery for {s['label']}", look, rarity, one_of("Class", jewellery), *at)
 
     show("flasks and charms", "plain", one_of("Class", ["Life Flasks", "Mana Flasks", "Charms"]), f"AreaLevel < {maps}")
-    show("other magic gear of the first zones", "plain", "Rarity Magic", one_of("Class", worn), "AreaLevel <= 6")
+    if not every:
+        show("other magic gear of the first zones", "plain", "Rarity Magic", one_of("Class", worn), "AreaLevel <= 6")
     show("white gear of the first zones", "small", "Rarity Normal", one_of("Class", worn), "AreaLevel <= 3")
     show("gear to salvage for sockets", "small", "Sockets > 0", one_of("Class", worn), f"AreaLevel < {maps}")
     show("gear to salvage for quality", "small", "Quality >= 10", one_of("Class", worn), f"AreaLevel < {maps}")
-    show("rares of another kind that rolled well", "plain", "Rarity Rare", "UnidentifiedItemTier >= 4", one_of("Class", worn))
-    show("rares of another kind, to sell or salvage", "plain", "Rarity Rare", one_of("Class", worn), f"AreaLevel < {maps}")
-    show("gear that is not for this build", None, "Rarity Normal Magic Rare", one_of("Class", worn))
+    if not every:
+        show("rares of another kind that rolled well", "plain", "Rarity Rare", "UnidentifiedItemTier >= 4", one_of("Class", worn))
+        show("rares of another kind, to sell or salvage", "plain", "Rarity Rare", one_of("Class", worn), f"AreaLevel < {maps}")
+    show("other white and magic gear" if every else "gear that is not for this build", None, "Rarity Normal Magic Rare", one_of("Class", worn))
     out.append("# Anything else: as the game shows it\nShow")
     return "\n\n".join(out)
 
@@ -209,11 +219,21 @@ def _defences(kind: str) -> list[str]:
     return [f"Base{name.replace(' ', '')} {'> 0' if name in has else '0'}" for name in ("Armour", "Evasion", "Energy Shield")]
 
 
+def write_general(rest: str) -> Path:
+    """Writes the filter for every character. It has its own file, so the one of a build stays."""
+    where = folder()
+    if not where.is_dir():
+        raise ValueError(NO_FOLDER)
+    target = where / f"{NAME} for all.filter"
+    target.write_text(f"# {NAME}: one filter for all your characters. Made by Exulux.\n\n{rest}", encoding="utf-8")
+    return target
+
+
 def write(build: str, stages: list[dict], base: str | None, where: Path | None = None, rest: str | None = None) -> Path:
     """Writes Exulux.filter: the build's lines first, then our own filter (`rest`) or the chosen one, unchanged."""
     where = where or folder()
     if not where.is_dir():
-        raise ValueError("The folder of Path of Exile 2 was not found in your Documents. Start the game once, then try again.")
+        raise ValueError(NO_FOLDER)
     kept = rest or ""
     if base and rest is None:
         file = (where / base).resolve()

@@ -69,6 +69,7 @@ POST = {
     "screenshot": lambda app, id, d: app.screenshot(d["picture"], d["what"]),
     "teach": lambda app, id, d: app.teach(d["icons"]),
     "step": lambda app, id, d: app.step(id, d["step"], bool(d["done"])),
+    "general-filter": lambda app, id, d: app.general_filter(),
     "loot-filter": lambda app, id, d: app.loot_filter(id, d.get("base")),
     "play": lambda app, id, d: app.play(id, d["play"]),
     "import": lambda app, id, d: app.import_build(id, d["text"]),

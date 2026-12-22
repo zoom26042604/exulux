@@ -77,6 +77,14 @@ class Goals(Core):
         path = lootfilter.write(g["name"], stages, base or None, rest=rest)
         return {"path": str(path), "count": sum(len(s["bases"]) + len(s["uniques"]) + len(s["runes"]) for s in stages)}
 
+    def general_filter(self) -> dict:
+        """Saves one loot filter for all characters: it follows the area, not a build, so nothing has to be calculated."""
+        ends = [a["levels"] for a in self.campaign.acts]
+        stages = [{"label": f"act {a['act']}", "from": a["levels"][0], "to": a["levels"][1], "bases": [], "uniques": []} for a in self.campaign.acts]
+        stages.append({"label": "after the campaign", "from": ends[-1][1] + 1, "to": None, "bases": [], "uniques": []})
+        special, flasks = self._bases_for(stages)
+        return {"path": str(lootfilter.write_general(lootfilter.whole(stages, self.campaign.loot, special, flasks, every=True)))}
+
     def _bases_for(self, stages: list[dict]) -> tuple[list[str], dict[str, int]]:
         """Adds to each act the kinds of gear its items belong to. Returns the bases found only in maps, and the level of each flask."""
         bases, classes = self._bases(), self.campaign.loot["classes"]

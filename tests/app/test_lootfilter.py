@@ -100,3 +100,20 @@ def test_our_own_filter_takes_the_place_of_another_one(tmp_path):
     out = lootfilter.write("Test", STAGES, lootfilter.OWN, tmp_path, rest="Show # rest").read_text(encoding="utf-8")
     assert out.index("gear of act 1") < out.index("Show # rest") and "a whole filter" in out
     assert {"label", "text", "border", "ground"} == set(lootfilter.looks()[0])
+
+
+def test_the_filter_for_all_characters_takes_no_side(tmp_path, monkeypatch):
+    text, looks = lootfilter.whole([s | {"arms": [], "defences": []} for s in OWN], NAMES, ["Breach Ring"], FLASKS, every=True), lootfilter.LOOKS
+    for kind in ("Wands", "Bows", "Body Armours", "Talismans"):
+        assert drop(text, Class=kind, Rarity="Rare")[1] == looks["rare"]
+        assert drop(text, Class=kind, Rarity="Rare", AreaLevel=80)[1] == looks["plain"]
+        assert drop(text, Class=kind, Rarity="Rare", AreaLevel=80, UnidentifiedItemTier=4)[1] == looks["rare"]
+        assert drop(text, Class=kind, Rarity="Magic", AreaLevel=30)[0] and not drop(text, Class=kind, Rarity="Magic", AreaLevel=80)[0]
+        assert not drop(text, Class=kind, AreaLevel=30)[0]
+        assert drop(text, Class=kind, Rarity="Unique", AreaLevel=80)[1] == looks["unique"]
+    assert drop(text, Class="Stackable Currency", BaseType="Divine Orb", AreaLevel=80)[1] == looks["great"]
+    assert "build" not in text
+    (tmp_path / "Exulux.filter").write_text("mine", encoding="utf-8")
+    monkeypatch.setattr(lootfilter, "folder", lambda: tmp_path)
+    assert lootfilter.write_general(text).name == "Exulux for all.filter"
+    assert (tmp_path / "Exulux.filter").read_text(encoding="utf-8") == "mine"
