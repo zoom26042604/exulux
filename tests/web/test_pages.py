@@ -379,14 +379,14 @@ def test_campaign_steps_and_rewards_are_ticked_on_the_road(page):
     go(page, "campaign")
     page.click('.stop[data-v="2"]')
     settle(page)
-    assert page.inner_text("#cp-act") == "Act II" and page.locator('.cp-acts [aria-current="true"]').inner_text().startswith("Act 2")
+    assert page.inner_text("#cp-act") == "Act 2" and page.locator('.cp-acts [aria-current="true"]').inner_text().startswith("Act 2")
     before = int(page.inner_text("#cp-count").split()[0])
     page.locator("#cp-road [data-step]:not(:checked)").first.click()
     page.wait_for_function("n => parseInt(document.getElementById('cp-count').textContent) === n", arg=before + 1)
     page.locator("#cp-road [data-reward-check]:not(:checked)").first.click()
     page.wait_for_function("n => parseInt(document.getElementById('cp-count').textContent) === n", arg=before + 2)
     settle(page)
-    assert page.inner_text("#cp-act") == "Act II"  # a reward redraws the page, not the act chosen
+    assert page.inner_text("#cp-act") == "Act 2"  # a reward redraws the page, not the act chosen
     page.reload()
     page.wait_for_selector("#cp-road .cp-step")
     page.click('.stop[data-v="2"]')
@@ -409,7 +409,7 @@ def test_now_says_what_to_do_in_the_act_chosen(page):
     page.click('.stop[data-v="2"]')
     assert page.get_attribute('.stop[data-v="2"]', "aria-checked") == "true"  # at once, before the numbers
     settle(page)
-    assert page.inner_text("#nw-act") == "Act II" and page.locator("#nw-todo h3", has_text="Gear to look for").count() == 1
+    assert page.inner_text("#nw-act") == "Act 2" and page.locator("#nw-todo h3", has_text="Gear to look for").count() == 1
     line = page.locator("#nw-todo .nw-deed button").first
     name = line.locator("b").inner_text()
     line.click()
@@ -502,4 +502,13 @@ def test_jewels_a_build_could_use_show_on_its_tree(page):
     page.wait_for_selector("#ps-card.on")
     text = page.inner_text("#ps-card")
     assert wanted[0]["base"] in text and "undefined" not in text and page.locator("#ps-card li").count() == len(wanted[0]["mods"])
+    assert page.errors == []
+
+
+def test_downloads_can_be_turned_off_in_settings(page):
+    go(page, "settings")
+    pictures = page.locator('.gr-switch', has_text="Download missing pictures")
+    for state in ("false", "true"):
+        pictures.click()
+        page.wait_for_selector(f'.gr-switch[aria-checked="{state}"]:has-text("Download missing pictures")')
     assert page.errors == []

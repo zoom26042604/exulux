@@ -68,7 +68,7 @@ class Changes(Core):
     def update(self, id: int, values: dict) -> None:
         """Simple settings: name, level, penalty, priority, combat situation, target build."""
         def edit(state):
-            follows = "penalty" not in values and state["penalty"] == self.campaign.penalty(state["level"])  # not chosen by the player
+            follows = "penalty" not in values and state["penalty"] in (0, self.campaign.penalty(state["level"]))  # not chosen by the player
             for key, v in values.items():
                 if key == "name":
                     state["name"] = state["build"]["name"] = self._name(v)

@@ -154,6 +154,9 @@ def test_the_resistance_penalty_follows_the_level_until_the_player_chooses_it(ap
     assert at() == -40  # chosen at the same time as the level
     app.update(id, {"level": 30})
     assert at() == -40
+    app.update(id, {"penalty": 0})  # what Exulux used to give every character, at any level
+    app.update(id, {"level": 31})
+    assert at() == -10
     app.delete(id)
 
 

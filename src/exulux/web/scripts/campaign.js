@@ -6,7 +6,6 @@ const road = {
   reward: id => app.me.rewards.find(r => r.id === id),
   got: r => app.me.quests[r.id] !== undefined,
   done: s => s.reward ? app.me.quests[s.reward] !== undefined : road.data.done.includes(s.id),
-  roman: n => ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"][n - 1] ?? n,
 
   gift(r) {
     const from = `${r.turnIn ? `<small>Handed in at ${esc(r.turnIn)}.</small>` : ""}${r.unconfirmed ? "<small>Not confirmed by a second source.</small>" : ""}`;
@@ -55,7 +54,7 @@ const road = {
       $("cp-about").innerHTML = ""; $("cp-gifts").innerHTML = this.gifts(); return;
     }
     const a = this.act();
-    $("cp-act").textContent = `Act ${this.roman(a.act)}`;
+    $("cp-act").textContent = `Act ${a.act}`;
     $("cp-levels").innerHTML = `Levels ${a.levels[0]} to ${a.levels[1]}<br>${a.penalty ? `${String(a.penalty).replace("-", "−")}% to elemental resistances` : "No resistance penalty yet"}`;
     $("cp-count").textContent = `${a.steps.filter(this.done).length} of ${a.steps.length} done`;
     $("cp-about").innerHTML = this.about(a); $("cp-road").innerHTML = this.path(a); $("cp-gifts").innerHTML = this.gifts(a);

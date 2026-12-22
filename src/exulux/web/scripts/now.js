@@ -104,7 +104,7 @@ const now = {
   draw() {
     if (!$("nw-todo")) return;
     const at = plan.act(), a = this.data?.road.acts.find(x => x.act === at), levels = app.over.acts.find(x => x.act === at)?.levels, top = $("nw-todo").scrollTop;
-    $("nw-act").textContent = at ? `Act ${road.roman(at)}` : "Complete build";
+    $("nw-act").textContent = at ? `Act ${at}` : "Complete build";
     $("nw-level").textContent = levels ? `Level ${levels[0]} to ${levels[1]}` : goal.level() ? `Level ${goal.level()}` : "";
     if (!$("news")?.contains(document.activeElement)) $("nw-about").innerHTML = this.about(a);
     $("nw-todo").innerHTML = this.todo(a); $("nw-todo").scrollTop = top;
