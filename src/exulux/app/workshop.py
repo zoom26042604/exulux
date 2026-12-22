@@ -192,6 +192,18 @@ local function short(from, to)
   return out
 end
 
+-- Lines Path of Building does not read that cancel something it counts in this build: the gain would be false
+local CANCELS = { ["Your Critical Hit Chance cannot be Rerolled"] = { "InevitableCriticalHits", "CritChanceLucky" } }
+local function cancels(item)
+  local skill = build.calcsTab.mainEnv.player.mainSkill
+  for _, line in ipairs(uncounted(item)) do
+    for _, flag in ipairs(CANCELS[line] or {}) do
+      if skill and skill.skillModList:Flag(skill.skillCfg, flag) then return true end
+    end
+  end
+  return false
+end
+
 -- Uniques of the same kind as the worn item, compared with it: those a character of this level can wear and find.
 -- `campaign`: without what the bosses of the endgame drop.
 function W.alternatives(slotName, top, campaign, league, weight)
@@ -205,7 +217,7 @@ function W.alternatives(slotName, top, campaign, league, weight)
   for key, known in pairs(main.uniqueDB.list) do
     local source = known.source
     if known.base and known.base.type == worn.base.type and level(known) <= top and build.itemsTab:IsItemValidForSlot(known, slotName)
-      and not (source and (source:find("No longer") or campaign and source:find("Drops from"))) then
+      and not (source and (source:find("No longer") or campaign and source:find("Drops from"))) and not cancels(known) then
       local ok, out = pcall(function() return calc({ repSlotName = slotName, repItem = new("Item"):Item(uniqueText(known)) }, false) end)
       if ok and short(from, out) == 0 then
         local u = gain(from, out, weight)
