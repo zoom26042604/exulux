@@ -68,8 +68,9 @@ const goal = {
     const order = [...equipment.SLOTS.map(s => s[1]), ...g.stage.items.map(i => i.slot).filter(s => s.startsWith("Jewel "))];
     const all = order.map(s => g.stage.items.find(i => i.slot === s)).filter(Boolean), some = finder.slot ? all.filter(i => i.slot === finder.slot) : all;
     const focus = app.over.acts.find(a => a.act === g.act)?.focus ?? [];
+    const small = i => /^(Flask|Charm) /.test(i.slot), list = l => `<ul class="goal-gear">${l.map(i => this.piece(i)).join("")}</ul>`;
     return `${finder.slot ? "" : `<div class="goal-top"><div>${this.stats(g)}</div>${focus.length ? `<div><h3>Focus on this first</h3><dl class="focus">${focus.map(f => `<dt>${esc(f.what)}</dt><dd>${esc(f.why)}</dd>`).join("")}</dl></div>` : ""}</div>`}
-      ${some.length ? `<ul class="goal-gear">${some.map(i => this.piece(i)).join("")}</ul>` : `<p>${esc(g.name)} has nothing in this slot by then.</p>`}
+      ${some.length ? list(some.filter(i => finder.slot || !small(i))) + (!finder.slot && some.some(small) ? fold("small-gear", "Flasks and charms", list(some.filter(small))) : "") : `<p>${esc(g.name)} has nothing in this slot by then.</p>`}
       <p class="hint wide">These items are examples to aim for, not exact drops. Look for these modifiers on your finds: an item with two or three of them is already good. The ranges are those of the tier to aim for at level ${g.level}.</p>`;
   },
 
@@ -100,16 +101,16 @@ const goal = {
   },
 
   // Text for the search box of vendors and the stash: lights up the items with a modifier the build wants
-  vendor: (r, h = "h3") => r.searches.length ? `<${h}>Vendor search</${h}><p class="wide">Paste it in the search box of a vendor or of your stash: the magic and rare items of the right kind with a modifier this build wants${r.act ? ` by the end of act ${r.act}` : ""} light up. The rest stays dark.</p>
+  vendor: r => r.searches.length ? fold("vendor", "Vendor search", `<p class="wide">Paste it in the search box of a vendor or of your stash: the magic and rare items of the right kind with a modifier this build wants${r.act ? ` by the end of act ${r.act}` : ""} light up. The rest stays dark.</p>
     ${r.searches.map(x => `<div class="vendor-search"><p><b>${esc(x.label)}</b></p><p class="row"><input readonly value="${esc(x.text)}" aria-label="Search text for ${esc(x.label.toLowerCase())}">${act("copy", "Copy", x.text)}</p>
       ${x.missed.length ? `<p class="hint wide">Left out to fit in the box: ${esc(x.missed.join(", ").replaceAll("#", "N"))}.</p>` : ""}</div>`).join("")}
-    <p class="hint wide">It looks for the kind of modifier, not its value: check the roll on the item. In game, the box takes 250 characters.</p>` : "",
+    <p class="hint wide">It looks for the kind of modifier, not its value: check the roll on the item. In game, the box takes 250 characters.</p>`) : "",
 
   // Loot filter of the whole build, saved in the game's folder
-  loot: list => `<h3>Loot filter</h3><p class="wide">Exulux can save a filter named Exulux that makes the bases and runes of this page stand out, act by act, then keeps the filter you use now for everything else. In game: Options, Game, Item Filter, then choose Exulux.</p>
+  loot: list => fold("loot", "Loot filter", `<p class="wide">Exulux can save a filter named Exulux that makes the bases and runes of this page stand out, act by act, then keeps the filter you use now for everything else. In game: Options, Game, Item Filter, then choose Exulux.</p>
     <form data-form="loot" class="fields"><label>Then keep <select name="base">${options([...list.map(f => [f.id, f.name]), ["", "Nothing else: the game shows the rest as usual"]], list[0]?.id ?? "")}</select></label>
     <p><button class="button">Save the loot filter</button></p></form>
-    <p class="hint wide">Filters chosen on the website are only here once the game has downloaded them. Save again after you change your build or your filter.</p>`,
+    <p class="hint wide">Filters chosen on the website are only here once the game has downloaded them. Save again after you change your build or your filter.</p>`),
 
   // --- Gems page ---
   gemRows(g) {
@@ -160,7 +161,7 @@ const goal = {
     const parts = this.FIGHTS.map(([k, label]) => [label, this.steps(g, g.play[k] ?? "")]).filter(([, s]) => s);
     const edit = app.me.plan ? `<p class="row">${act("play-edit", parts.length ? "Change how to play" : "Write how to play")}</p>` : "";
     if (!parts.length) return app.me.plan ? `<div class="play" id="play"><h3>How to play</h3><p class="wide">Say which skill to press, in which order, against packs, rare monsters and bosses. Every act shows the steps of its own skills.</p>${edit}</div>` : "";
-    return `<div class="play" id="play"><h3>How to play${g.act ? " in this act" : ""}</h3>${parts.map(([label, s]) => `<h4>${label}</h4><ol>${s}</ol>`).join("")}${edit}</div>`;
+    return `<div class="play" id="play"><h3>How to play${g.act ? " in this act" : ""}</h3><div class="fights">${parts.map(([label, s]) => `<section><h4>${label}</h4><ol>${s}</ol></section>`).join("")}</div>${edit}</div>`;
   },
   playForm(g) {
     return `<form data-form="play" class="fields play-form"><h3>How to play</h3>

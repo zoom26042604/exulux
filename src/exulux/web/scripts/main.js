@@ -11,7 +11,7 @@ function frame() {
       : guide ? `<a class="link" href="#characters">Create a character</a>` : ""}${newVersion()}</p>` : ""}${views[guide ? "guide" : "characters"].html()}</main>`;
   }
   const m = app.me, s = stage(), l = app.over.league, p = m.points, hero = m.plan && heroes().find(c => c.class === m.class);
-  return `<a class="skip" href="#main">Skip to the page</a><header class="top me${app.view === "now" ? "" : " slim"}">${m.art ? `<img class="art" src="${ASSETS}/art/${esc(m.art)}" alt="" width="1100" height="1100">` : ""}
+  return `<a class="skip" href="#main">Skip to the page</a><header class="top me slim">${m.art ? `<img class="art" src="${ASSETS}/art/${esc(m.art)}" alt="" width="1100" height="1100">` : ""}
     <div class="intro"><p class="row"><a class="link" href="#characters">All characters</a>${hero ? act("open", `Back to ${esc(hero.name)}`, { id: hero.id }, "link") : ""}${newVersion()}</p>
       <h1>${esc(m.name)}</h1><p class="who">${esc([s.ascendancy, s.class].filter(Boolean).join(" "))}, level ${m.level}${m.plan ? ", a build you are planning" : ""}</p>
       <p id="zone">${app.live?.scene ? `In ${esc(app.live.scene)}` : ""}</p>
