@@ -4,6 +4,7 @@ Versions follow [SemVer](https://semver.org): something new raises the middle nu
 
 ## Unreleased
 
+- The Gems page has an “I have it” button for each skill gem and each support of your build: take them one at a time, as you find them. A support takes the place of its lesser version.
 - The Now page fits on about one screen: passives, gems and gear side by side. A gem for a later level is folded under “Later”. The Character, Gems and Gear pages are shorter too, and what you unfold stays open.
 - The Now page advised the same gem once per act when a build changes its supports act by act. It now shows only the supports for your level, with the right number of sockets.
 - The Gems page shows the error when a calculation fails, instead of “Calculating”.

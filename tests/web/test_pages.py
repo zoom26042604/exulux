@@ -116,3 +116,52 @@ def test_gems_page_shows_the_error_of_a_failed_calculation(page):
     go(page, "gems")
     page.locator("#bench-numbers", has_text="The engine stopped.").wait_for()
     assert "The engine stopped." in page.inner_text("#vault-list")
+
+
+@pytest.fixture
+def follower(page):
+    """A new character that follows a build with two skills. Goes back to the first character afterwards."""
+    ask = "([path, body]) => fetch('/api/' + path, body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(async r => { const d = await r.json(); if (!r.ok) throw new Error(d.error); return d; })"
+    call = lambda path, body=None: page.evaluate(ask, [path, body])
+    first = call("overview")["current"]
+    plan = call("create", {"name": "Two skills", "class": "Sorceress", "plan": True})["id"]
+    call("update", {"id": plan, "level": 90})
+    call("skills", {"id": plan, "skills": [{"name": "Spark", "supports": ["Controlled Destruction", "Rapid Casting II"]}, {"name": "Orb of Storms", "supports": []}]})
+    id = call("create", {"name": "Bea", "class": "Sorceress", "guide": {"plan": plan}})["id"]
+    call("update", {"id": id, "level": 90})
+    call("select", {"id": id})
+    page.reload()
+    page.wait_for_selector("nav.tabs")
+    skills = lambda: [[s["name"], s["supports"]] for s in call(f"character?id={id}")["skills"]]
+    skills.set = lambda skills: call("skills", {"id": id, "skills": skills})
+    yield skills
+    call("select", {"id": first})
+
+
+def test_each_gem_of_the_build_is_taken_on_its_own(page, follower):
+    go(page, "gems")
+    have = lambda name: page.locator("#goal-gems").get_by_role("button", name=f"I have it: {name}", exact=True)
+    assert follower() == [] and have("Orb of Storms").count() == 1
+    assert have("Rapid Casting II").count() == 0  # a support goes in a skill: first the skill
+    have("Spark").click()
+    settle(page)
+    assert follower() == [["Spark", []]] and have("Spark").count() == 0
+    for width in (320, 1440):  # the buttons are whole
+        page.set_viewport_size({"width": width, "height": 900})
+        rows = page.eval_on_selector_all(".to-get li", "all => all.map(li => [li.lastElementChild.getBoundingClientRect().right, li.closest('section').getBoundingClientRect().right])")
+        assert len(rows) == 2 and all(right <= edge for right, edge in rows), rows
+    have("Rapid Casting II").click()
+    settle(page)
+    assert follower() == [["Spark", ["Rapid Casting II"]]]
+    assert have("Rapid Casting II").count() == 0 and have("Controlled Destruction").count() == 1
+    assert page.errors == []
+
+
+def test_a_support_takes_the_place_of_its_lesser_version_then_of_one_the_build_does_not_use(page, follower):
+    follower.set([{"name": "Spark", "supports": ["Arcane Surge", "Rapid Casting I"]}])
+    page.reload()
+    go(page, "gems")
+    for name, supports in (("Rapid Casting II", ["Arcane Surge", "Rapid Casting II"]), ("Controlled Destruction", ["Rapid Casting II", "Controlled Destruction"])):
+        page.locator("#goal-gems").get_by_role("button", name=f"I have it: {name}", exact=True).click()
+        settle(page)
+        assert follower() == [["Spark", supports]]

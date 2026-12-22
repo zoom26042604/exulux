@@ -41,6 +41,12 @@
   #goal-gems:empty { display: none; }
   #goal-gems h2 { margin-bottom: var(--gap-2); }
   #goal-gems > p { margin-bottom: var(--gap-2); }
+  .have { padding-left: 4rem; }
+  .to-get { display: grid; margin-top: .25rem; padding-left: 4rem; }
+  .to-get li { display: flex; align-items: center; justify-content: space-between; gap: var(--gap-2); min-height: 2rem; }
+  .to-get li > button:first-child { gap: .5rem; text-align: left; --gem: 1.75rem; }
+  .to-get li > .link { flex: none; }
+  @media (max-width: 30rem) { .to-get { padding-left: 1.5rem; } }
   .goal-gems { grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: var(--gap-3); margin-bottom: var(--gap-2); }
   .with .missing { opacity: .45; }
   .with .missing:hover, .with .missing:focus-visible { opacity: 1; }
