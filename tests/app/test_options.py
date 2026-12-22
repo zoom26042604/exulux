@@ -56,6 +56,22 @@ def test_a_unique_that_makes_you_faster_is_offered(app, ranger):
     assert max(u["speed"] for u in boots) >= 0.1
 
 
+@pytest.mark.parametrize("line, offered", [("Inevitable Critical Hits", False), ("Your Critical Hit Chance is Lucky", False), ("5% increased Attack Speed", True)])
+def test_a_unique_that_cancels_what_the_build_relies_on_is_left_out(app, line, offered):
+    """Path of Building does not read "Your Critical Hit Chance cannot be Rerolled": it would count the critical hits and the bonus of the gloves."""
+    id = app.create(line, "Ranger", plan=True)
+    app.update(id, {"level": 65})
+    app.equip(id, "Weapon 1", "Rarity: RARE\nTest Bow\nWarden Bow\nItem Level: 60\nAdds 10 to 20 Physical Damage\n+10% to Critical Hit Chance")
+    app.equip(id, "Gloves", "Rarity: RARE\nTest Gloves\nLinen Wraps\nItem Level: 60\n+10 to maximum Life")
+    app.equip(id, "Amulet", f"Rarity: RARE\nTest Amulet\nAmber Amulet\nItem Level: 60\n{line}")
+    app.skills(id, [{"name": "Lightning Arrow", "level": None, "supports": []}])
+
+    def names():
+        app._load(app._stage_state(app._plan(app.store.state(id)), 0))
+        return [u["name"] for u in app.workshop.alternatives("Gloves", 65, False, "", 0.5)]
+    assert ("Maligaro's Virtuosity" in app._ask(names)) == offered
+
+
 def test_what_pob_does_not_count_on_a_unique_is_said(app):
     lines = app._ask(app.workshop.uncounted, "Hiltless")
     assert any("Blood-Soaked" in x for x in lines)

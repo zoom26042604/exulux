@@ -1,6 +1,9 @@
+import io
 import json
 
 from exulux.sheet import art
+
+real_download = art.download  # read before the suite turns downloads off
 
 
 def item(name, cls, file):
@@ -36,3 +39,14 @@ def test_art_is_downloaded_once_and_missing_names_are_accepted(tmp_path, monkeyp
 
 def test_page_survives_without_network(tmp_path):
     assert art.GameArt(tmp_path / "out", tmp_path / "cache").get("base", "Iron Ring") is None
+
+
+def test_an_address_with_a_space_is_valid(monkeypatch):
+    asked = []
+
+    def fake(request, timeout):
+        asked.append(request.full_url)
+        return io.BytesIO(b"auspex")
+
+    monkeypatch.setattr(art.urllib.request, "urlopen", fake)
+    assert real_download("Art/The Auspex.webp") == b"auspex" and asked == [art.URL + "Art/The%20Auspex.webp"]
