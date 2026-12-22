@@ -2,11 +2,12 @@
 
 Versions follow [SemVer](https://semver.org): something new raises the middle number, a fix or new game data raises the last one. They do not follow the versions of the game.
 
-## Unreleased
+## 1.8.2 (2026-12-22)
 
 - The gear of each act is gear you find without trading: ordinary rings, amulets and belts that vendors sell or monsters drop, never a base of the Atlas such as Biostatic Ring or Corona Amulet, and two to four good modifiers on each item, those that help the most. The complete build keeps its own gear.
 - The skill bar has eight places, not seven.
 - An item that came with the effect of a rune but not its socket lost that effect when a socket was added. Exulux now finds the rune back.
+- The list of uniques and the verdict on a pasted item also counted the false gain of Maligaro's Virtuosity. The item stays in the list, without a number, and the page says why.
 
 ## 1.8.1 (2026-12-22)
 
