@@ -5,6 +5,7 @@ Versions follow [SemVer](https://semver.org): something new raises the middle nu
 ## Unreleased
 
 - Changing page while Exulux opened, created or deleted a character could stop with an error. It now waits for the new character.
+- Faster: Path of Building no longer calculates what Exulux does not show. The numbers are the same.
 
 ## 2.0.0 (2026-12-22)
 
