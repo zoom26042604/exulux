@@ -428,6 +428,23 @@ def test_jewel_in_a_socket_of_the_tree(app):
     assert app.character(id)["stage"]["items"] == []
 
 
+def test_a_build_says_which_jewel_its_sockets_want(app):
+    id = app.create("Jewels", "Warrior", plan=True)
+    app.update(id, {"level": 70})
+    path = app._thread.submit(lambda: (app._load(app.store.state(id)), app.advisor.path(15484))[1]).result()
+    app.take(id, path[:-1])
+    found = app.jewels(id)
+    assert found["sockets"] == [] and all(len(j["path"]) <= 5 for j in found["near"])
+    near = next(j for j in found["near"] if j["node"] == 15484)
+    assert len(near["path"]) == 1 and near["base"] and near["mods"] and near["high"]["dps"] + near["high"]["ehp"] > 0
+    app.take(id, path[-1:])
+    found = app.jewels(id)
+    assert [j["node"] for j in found["sockets"]] == [15484] and found["near"] == []
+    app.equip(id, "Jewel 15484", "Rarity: RARE\nGem\nRuby\n+50 to maximum Life")
+    assert app.jewels(id) == {"sockets": [], "near": []}
+    assert app.jewels(app.create("Alone", "Warrior")) == {"sockets": [], "near": []}
+
+
 def test_ascendancy_passives_are_suggested_without_a_target(app):
     id = app.create("Trial", "Warrior")
     app.update(id, {"level": 60})

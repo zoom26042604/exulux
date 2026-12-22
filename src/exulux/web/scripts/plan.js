@@ -1,6 +1,6 @@
 // "Passives": the tree, what to take and in which order, the choices of the campaign, the jewels, and the passive you open.
 const plan = {
-  who: null, route: null, road: null, // route: best next passives of the character. road: the build, act by act
+  who: null, route: null, road: null, jewelsFor: null, // jewelsFor: the jewels its empty sockets want. route: best next passives of the character. road: the build, act by act
   drawn: null, folded: false, words: "", peek: null, pin: null, asked: null, // asked: a passive another page wants to show
   FOCUS: { damage: "mostly damage", balanced: "damage and survival equally", survival: "mostly survival" },
 
@@ -63,19 +63,30 @@ const plan = {
     const find = g => g?.stage.items.find(i => i.slot === `Jewel ${id}`), worn = find({ stage: stage() });
     if (worn) return { item: worn, worn: true };
     const item = find(goal.data.get(plan.act())) ?? find(goal.data.get(0));
-    return item && { item, worn: false };
+    if (item) return { item, worn: false };
+    const want = [...this.jewelsFor?.sockets ?? [], ...this.jewelsFor?.near ?? []].find(j => j.node === id);
+    return want && { item: { rarity: "RARE", base: want.base, art: want.art }, want };
   },
   sockets() { return [...new Set([...this.shown(), ...app.me.plan ? [] : state.alloc.keys()])].filter(i => T.nodes[i]?.[2] === "Socket"); },
   jewels() {
-    return this.sockets().map(id => {
+    const all = this.sockets(), near = all.length ? [] : this.jewelsFor?.near ?? [];
+    if (!all.length && !near.length) return "";
+    return `<h3 class="ghead">Jewels</h3>${near.length ? "<p>This build takes no jewel socket. The closest ones, with a good jewel:</p>" : ""}<ul>${this.jewelRows([...all, ...near.map(j => j.node)])}</ul>`;
+  },
+  jewelRows(list) {
+    return list.map(id => {
       const j = this.jewel(id), label = esc(equipment.near(`Jewel ${id}`) ?? "");
-      return `<li>${j ? this.row(id, j.item.art ? `<img src="${ASSETS}/items/${esc(j.item.art)}" alt="" width="64" height="64">` : "<i></i>", `<span class="${j.item.rarity}">${esc(j.item.rarity === "UNIQUE" ? itemName(j.item) : j.item.base)}</span>`, `${j.worn ? "in" : "to put in"} the socket${label ? ` near ${label}` : ""}`)
+      if (j?.want) return `<li${j.want.path.length ? ` data-ids="${value(j.want.path)}"` : ""}>${this.row(id, this.jewelArt(j.item), esc(j.item.base), `${j.want.path.length ? plural(j.want.path.length, "point") : `to look for${label ? `, near ${label}` : ""}`}<br>${effects(j.want.low, j.want.high)}`)}</li>`;
+      return `<li>${j ? this.row(id, this.jewelArt(j.item), `<span class="${j.item.rarity}">${esc(j.item.rarity === "UNIQUE" ? itemName(j.item) : j.item.base)}</span>`, `${j.worn ? "in" : "to put in"} the socket${label ? ` near ${label}` : ""}`)
         : this.row(id, "<i></i>", "Empty socket", label ? `near ${label}` : "")}</li>`;
     }).join("");
   },
+  jewelArt: i => i.art ? `<img src="${ASSETS}/items/${esc(i.art)}" alt="" width="64" height="64">` : "<i></i>",
   jewelText(id) {
     const j = this.jewel(id), from = app.over.drops?.jewels?.[0]?.[0];
     if (!j) return `<p>Holds a jewel.${from && !app.me.plan ? ` Jewels drop from level ${from} areas.` : ""}</p>`;
+    if (j.want) return `<p class="how">${j.want.path.length ? `Not in the build, ${plural(j.want.path.length, "point")} away. A good jewel here` : "The jewel to look for"}: <b class="RARE">${esc(j.item.base)}, rare</b></p>
+      <ul>${j.want.mods.flat().map(l => `<li>${esc(ranged(l))}</li>`).join("")}</ul><p class="how">${effects(j.want.low, j.want.high)} on the complete build${j.want.path.length ? ", with the way to it" : ""}, for a jewel with all of them.</p>`;
     return `<p class="how">${j.worn ? app.me.plan ? "The jewel of this build" : "Your jewel" : "The jewel to look for"}: <b class="${j.item.rarity}">${esc(j.item.rarity === "UNIQUE" ? itemName(j.item) : `${j.item.base}, rare`)}</b></p>
       <ul>${j.item.mods.map(m => `<li>${esc(j.worn ? m.line : goal.range(m))}</li>`).join("")}</ul>${j.worn ? "" : `<p class="how">Two of these modifiers already make it good.</p>`}`;
   },
@@ -92,7 +103,7 @@ const plan = {
     } else if (!this.road) out.push(waiting("Spreading the build over the acts"));
     else if (act) out.push(`<h3 class="ghead">In this order</h3>${now?.passives.length ? this.list(this.steps(now.passives)) : "<p>Nothing new to take in this act.</p>"}`);
     if (this.asks().length) out.push(`<h3 class="ghead">Campaign choices</h3><ul>${this.choices()}</ul>`);
-    if (this.sockets().length) out.push(`<h3 class="ghead">Jewels</h3><ul>${this.jewels()}</ul>`);
+    out.push(this.jewels());
     const trials = this.trials();
     if (trials.length) out.push(`<h3 class="ghead">${esc(this.ascendancy())}</h3><p>Each trial gives 2 points.</p>${this.list(trials)}`);
     if (!fresh && before.length) out.push(act ? folded("before", `From earlier acts (${before.length})`, this.list(this.steps(before))) : `<h3 class="ghead">Every key passive, in order</h3>${this.list(this.steps(before))}`);
@@ -247,7 +258,7 @@ const plan = {
 
   // Another character: nothing calculated before is right any more
   reset() {
-    if (this.who !== app.me.id) Object.assign(this, { who: app.me.id, route: null, road: null, drawn: null, peek: null, pin: null, words: "" });
+    if (this.who !== app.me.id) Object.assign(this, { who: app.me.id, route: null, road: null, jewelsFor: null, drawn: null, peek: null, pin: null, words: "" });
     goal.reset();
   },
   async load(keep) {
@@ -257,7 +268,7 @@ const plan = {
     this.draw(); // what we already know stays while the rest is calculated
     if (this.pin !== null && !keep) this.open(this.pin); else if (!keep) this.look();
     const get = async (what, key) => { const data = await read(what); if (fresh()) { this[key] = data; this.draw(); if (!keep && moved && this.pin === null) this.look(); } };
-    const wanted = [app.me.plan ? null : get("route", "route"), goal.follows() ? get("road", "road") : null, this.jewelry()];
+    const wanted = [app.me.plan ? null : get("route", "route"), goal.follows() ? get("road", "road") : null, this.jewelry(), goal.follows() ? get("jewels", "jewelsFor") : null];
     $("ps-list").setAttribute("aria-busy", "true");
     try { await Promise.all(wanted); } catch (e) { say(e.message, true); }
     finally { $("ps-list")?.removeAttribute("aria-busy"); }

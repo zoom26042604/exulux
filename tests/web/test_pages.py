@@ -422,3 +422,15 @@ def test_first_launch_asks_who_you_play(page):
     page.click("text=Create a character")
     page.wait_for_selector("#create")
     assert page.errors == []
+
+
+def test_jewels_a_build_could_use_show_on_its_tree(page):
+    go(page, "passives")
+    found = page.evaluate("fetch('/api/overview').then(r => r.json()).then(o => fetch('/api/jewels?id=' + o.current)).then(r => r.json())")
+    wanted = found["sockets"] + found["near"]
+    assert wanted
+    page.click(f'#ps-list [data-act="ps-open"][data-v="{wanted[0]["node"]}"]')
+    page.wait_for_selector("#ps-card.on")
+    text = page.inner_text("#ps-card")
+    assert wanted[0]["base"] in text and "undefined" not in text and page.locator("#ps-card li").count() == len(wanted[0]["mods"])
+    assert page.errors == []

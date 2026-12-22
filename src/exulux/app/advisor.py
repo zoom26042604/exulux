@@ -321,6 +321,20 @@ function A.gear(slotName, weight)
     sockets = poe2_sockets(item), look = look, low = find(0), high = find(1), dps = g.dps, ehp = g.ehp, score = g.score })
 end
 
+-- Jewel sockets not taken, at most `reach` points away, the closest first
+function A.socketsNear(reach)
+  local out = arr()
+  for id, node in pairs(build.spec.nodes) do
+    if node.type == "Socket" and not node.alloc and node.path and node.pathDist and node.pathDist <= reach and build.itemsTab.slots["Jewel " .. id] then
+      local way = arr()
+      for _, n in ipairs(node.path) do table.insert(way, 1, { id = n.id, sid = n.stringId }) end
+      out[#out + 1] = { id = id, path = way }
+    end
+  end
+  table.sort(out, function(a, b) return #a.path == #b.path and a.id < b.id or #a.path < #b.path end)
+  return json.encode(out)
+end
+
 -- Slots of the jewel sockets taken on the tree
 function A.jewels()
   local out = arr()
@@ -713,6 +727,17 @@ class Advisor:
 
     def path(self, node: int) -> list[str] | None:
         return self._call("path", node)
+
+    def tree_sockets(self) -> list[int]:
+        """Passives of the jewel sockets taken on the tree."""
+        return [int(s.removeprefix("Jewel ")) for s in self._call("jewels")]
+
+    def sockets_near(self, reach: int) -> list[dict]:
+        return self._call("socketsNear", reach)
+
+    def jewel(self, node: int, weight: float) -> dict | None:
+        """The jewel to look for in a socket taken on the tree."""
+        return self._call("gear", f"Jewel {node}", weight)
 
     def gear(self, weight: float) -> list[dict]:
         """Worn items and jewel sockets, from the most to the least useful to replace."""

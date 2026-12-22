@@ -13,6 +13,7 @@ FASTER, SLOWER_BUT = 0.1, -0.15  # a unique that moves this much faster is worth
 BRINGS = 0.05  # damage, survival or speed a unique must add to be worth a line
 OFFERED = 2  # uniques by slot
 HELPS = 0.02  # damage a curse must add
+SOCKETS, SOCKET_REACH = 3, 5  # jewel sockets shown near a build that takes none, and how far they can be
 
 
 class Options(Goals):
@@ -44,6 +45,44 @@ class Options(Goals):
                     uniques[slot] = best
             return {"act": act, "uniques": uniques, "rares": rares}
         return self._remember(plan, f"goal uniques {act}", compute)
+
+    def jewels(self, id: int) -> dict:
+        """The jewel to look for in each empty socket of the complete build. When it takes no socket: the closest ones, with their path."""
+        plan = self._plan(self.store.state(id))
+        if not plan:
+            return {"sockets": [], "near": []}
+
+        def compute() -> dict:
+            weight, keys = char.FOCUS[plan["focus"]], {"dps": "CombinedDPS", "ehp": "TotalEHP"}
+            self._load(plan)
+            taken, before = self.advisor.tree_sockets(), self.engine.stats([*keys.values()])
+            held = {i["slot"] for i in self._slots(plan)}
+
+            def jewel(node: int, path: list[int], ratio: dict) -> dict | None:
+                g = self.advisor.jewel(node, weight)
+                if not g or not g["look"]:
+                    return None
+                mods, count = [], {"Prefix": 0, "Suffix": 0}
+                for m in g["look"]:
+                    if count[m["kind"]] < 2:
+                        count[m["kind"]] += 1
+                        mods.append(m["tiers"][m["best"] - 1]["lines"])
+                # The path and the jewel together, from the lowest rolls to the highest
+                gains = {end: {k: ratio[k] * (1 + g[end][k]) - 1 for k in keys} for end in ("low", "high")}
+                return {"node": node, "path": path, "base": g["base"], "art": self.pictures.get("base", g["base"]), "mods": mods} | gains
+
+            sockets = [j for n in taken if f"Jewel {n}" not in held and (j := jewel(n, [], dict.fromkeys(keys, 1)))]
+            near = []
+            for s in [] if taken else self.advisor.sockets_near(SOCKET_REACH)[:SOCKETS]:
+                more = copy.deepcopy(plan)
+                char.allocate(more, self.tree, [n["sid"] for n in s["path"]])
+                self._load(more)
+                after = self.engine.stats([*keys.values()])
+                ratio = {k: (after.get(v) or 0) / before[v] if before.get(v) else 1 for k, v in keys.items()}
+                if j := jewel(s["id"], [n["id"] for n in s["path"]], ratio):
+                    near.append(j)
+            return {"sockets": sockets, "near": near}
+        return self._remember(plan, "jewels", compute)
 
     def extras(self, id: int, act: int = 0) -> dict | None:
         """Skills worth trying outside the build: to move faster, for bosses, to stay alive. The build does not need them."""
