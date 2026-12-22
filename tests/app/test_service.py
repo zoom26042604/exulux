@@ -365,6 +365,20 @@ def test_runes_change_the_numbers_and_stay_on_the_item(app, id):
         app.runes(id, "Gloves", 4)
 
 
+def test_a_rune_without_a_recorded_socket_keeps_its_effect(app, id):
+    """Some exports give the effect of a rune and not its socket: it used to go away with the first socket added."""
+    worn = lambda: next(i for i in app.character(id)["stage"]["items"] if i["slot"] == "Gloves")
+    text = "Rarity: RARE\nTest Grip\nLinen Wraps\nItem Level: 60\nImplicits: 1\n{enchant}{rune}%s\n+50 to maximum Life"
+    app.equip(id, "Gloves", text % "+30 to maximum Life")
+    assert worn()["sockets"]["runes"] == ["Lesser Body Rune"]
+    app.sockets(id, "Gloves", ["Lesser Body Rune", "None"])
+    assert worn()["implicits"].count("+30 to maximum Life") == 1 and worn()["sockets"]["count"] == 2
+    app.equip(id, "Gloves", text % "+31 to maximum Life")  # no rune gives this value
+    with pytest.raises(ValueError, match="would lose it"):
+        app.sockets(id, "Gloves", ["None"])
+    assert "+31 to maximum Life" in worn()["implicits"]
+
+
 def test_runes_of_a_pasted_item_are_recognised(app, id):
     text = GLOVES.replace("--------\nItem Level: 55\n", "--------\nSockets: S\n--------\nItem Level: 55\n--------\n+30 to maximum Life (rune)\n")
     found = app.compare(id, text)["item"]
