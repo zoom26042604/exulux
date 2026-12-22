@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const fmt = n => Math.round(n).toLocaleString("en-US").replace("-", "−");
 
-const state = { alloc: new Map(), planned: new Set(), nodeActions: null };
+const state = { alloc: new Map(), planned: new Set() };
 const stage = () => B.stage;
 
 const icon = file => `${ASSETS}/icons/${file}`;

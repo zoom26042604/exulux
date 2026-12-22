@@ -3,13 +3,14 @@ const TABS = [["now", "Now"], ["campaign", "Campaign"], ["character", "Character
 const newVersion = () => app.release?.version ? act("update-show", `Exulux ${esc(app.release.version)} is out`, undefined, "link") : "";
 // True for pages shown without a character header
 const alone = () => app.view === "characters" || !app.me;
+// The guide also works before the first character
+const reading = () => !app.me && app.view === "guide";
 const zone = () => app.live?.scene ? `, in ${app.live.scene}` : "";
 
 function frame() {
   if (alone()) {
-    const guide = !app.me && app.view === "guide";
-    return `<div class="old"><main id="main" tabindex="-1">${app.me || guide || app.release?.version ? `<p class="row">${app.me ? act("open", `Back to ${esc(app.me.name)}`, { id: app.me.id }, "link")
-      : guide ? `<a class="link" href="#characters">Create a character</a>` : ""}${newVersion()}</p>` : ""}${views[guide ? "guide" : "characters"].html()}</main></div>`;
+    if (reading()) return `<main id="main" class="stage" tabindex="-1">${views.guide.html()}</main>`;
+    return `<div class="old"><main id="main" tabindex="-1">${app.me || app.release?.version ? `<p class="row">${app.me ? act("open", `Back to ${esc(app.me.name)}`, { id: app.me.id }, "link") : ""}${newVersion()}</p>` : ""}${views.characters.html()}</main></div>`;
   }
   const m = app.me, s = stage(), l = app.over.league, view = views[app.view], hero = m.plan && heroes().find(c => c.class === m.class);
   const tab = ([id, label]) => `<li><a href="#${id}"${id === app.view ? ' aria-current="page"' : ""}>${label}</a></li>`;
@@ -29,7 +30,8 @@ function draw(keep) {
   details.hide(true);
   $("app").innerHTML = frame();
   document.title = alone() ? "Exulux" : `${app.me.name}, ${TABS.find(([id]) => id === app.view)[1]}`;
-  document.body.toggleAttribute("data-fits", !alone() && !!views[app.view].wide); // a page as high as the window: only its panels scroll
+  document.body.toggleAttribute("data-fits", reading() || !alone() && !!views[app.view].wide); // a page as high as the window: only its panels scroll
+  if (reading()) views.guide.show();
   if (alone()) return;
   const view = views[app.view];
   view.start?.(); view.show?.(keep); hud.start();

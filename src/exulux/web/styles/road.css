@@ -1,52 +1,18 @@
-/* Campaign: a path of nodes, with the frames of the passive tree */
+/* Choice of an act and lists of gems, on the pages that do not have the new look yet */
 @layer components {
   .act-tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .25rem; margin-bottom: var(--gap-4); }
   .act-tabs button { display: grid; padding: .75rem 1rem; line-height: 1.3; background: var(--ground-deep); }
   .act-tabs b { font: 400 var(--xl)/1.2 var(--display); }
   .act-tabs button:hover b, .act-tabs [aria-pressed="true"] b { color: var(--gold-bright); }
   .act-tabs [aria-pressed="true"] { background: var(--panel-high); }
-  .road { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: var(--gap-5); align-items: start; }
-  .road h3 { font-size: var(--xl); margin-bottom: var(--gap-2); }
-  .road h4 { font: 400 var(--m)/1.3 var(--body); color: var(--text-soft); margin: var(--gap-3) 0 .5rem; }
-  .road .mod { color: var(--magic); }
-  .aside { display: grid; gap: var(--gap-4); }
   .focus dt { font: 400 1.125rem/1.25 var(--display); color: var(--gold-bright); }
   .focus dd { margin-bottom: var(--gap-2); }
 
-  .path li { display: grid; grid-template-columns: 4rem minmax(0, 1fr); gap: 0 var(--gap-2); position: relative; padding-bottom: var(--gap-3); line-height: 1.4; }
-  /* Link to the next node: gold once the step is done */
-  .path li:not(:last-child)::before { content: ""; position: absolute; left: calc(2rem - 2px); top: 1.5rem; bottom: -1.5rem; width: 4px; background: var(--tree-idle); }
-  .path li.done:not(:last-child)::before { background: var(--gold); }
-  .mark { position: relative; display: grid; justify-items: center; align-items: start; }
-  .path .node { --frame: url(/assets/frames/normal-off.webp); --core: var(--ground-deep); appearance: none; display: block; width: 2.5rem; height: 2.5rem; min-height: 0; margin: -.375rem 0 0; padding: 0; border-radius: 50%;
-    background: var(--frame) center / contain no-repeat, radial-gradient(circle, var(--core) 50%, transparent 53%); }
-  .path input.node { cursor: pointer; }
-  .path input.node:hover { filter: brightness(1.5); }
-  .path .prize .node { --frame: url(/assets/frames/notable-off.webp); width: 4rem; height: 4rem; margin-top: -1rem; }
-  .path .next .node { --frame: url(/assets/frames/normal-next.webp); }
-  .path .next.prize .node { --frame: url(/assets/frames/notable-next.webp); }
-  .path .done .node { --frame: url(/assets/frames/normal.webp); --core: var(--gold); }
-  .path .done.prize .node { --frame: url(/assets/frames/notable.webp); }
-  .where { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .75rem; }
-  label.where { cursor: pointer; }
-  .where b { font: 400 var(--l)/1.3 var(--display); }
-  .path .next .where b { color: var(--gold-bright); }
-  .path .done .where b, .path .done p:not(.mod) { color: var(--text-soft); }
-  .path fieldset { display: grid; gap: .25rem; margin-top: .375rem; }
-  .path fieldset label { display: flex; gap: .625rem; align-items: start; min-height: 1.75rem; cursor: pointer; }
-  .rest { margin-top: var(--gap-3); }
-
   .road-gems { display: grid; gap: var(--gap-2); }
   .road-gems li > button { display: flex; align-items: center; gap: .75rem; --gem: 3.25rem; }
-  .road-gems span, .road-items span { display: grid; line-height: 1.25; }
-  .road-gems b, .road-items b { font: 400 1.1875rem/1.2 var(--display); }
+  .road-gems span { display: grid; line-height: 1.25; }
+  .road-gems b { font: 400 1.1875rem/1.2 var(--display); }
   .road-gems button:hover b { color: var(--gold-bright); }
   .with { display: flex; flex-wrap: wrap; gap: .375rem; padding-left: 4rem; --gem: 2.5rem; }
-  .road-passives, .road-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); gap: var(--gap-2); }
-  .road-passives + p { margin-top: .5rem; }
-  .road-items li { display: flex; align-items: center; gap: .75rem; }
-  .road-items img, .road-items i { width: 3rem; height: 3.5rem; object-fit: contain; flex: none; }
-
-  @media (max-width: 60rem) { .road { grid-template-columns: minmax(0, 1fr); } }
   @media (max-width: 48rem) { .act-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); } .act-tabs button { padding: .5rem .625rem; } }
 }

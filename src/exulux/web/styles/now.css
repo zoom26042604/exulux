@@ -1,0 +1,25 @@
+/* Now: the act, the tree behind, and what to do */
+#world:has(+ .stage .nw-side) { cursor: default; pointer-events: none; }
+.nw-side ul { display: grid; gap: 6px; margin: 8px 0; }
+.nw-side a:not(.gbtn) { color: var(--gold); }
+.nw-side .up { color: var(--up); } .nw-side .down { color: var(--down); } .nw-side .mod { color: var(--magic); }
+.nw-side .RARE { color: var(--rare); } .nw-side .UNIQUE { color: var(--unique); } .nw-side .MAGIC { color: var(--magic); }
+.nw-deed .ps-row { grid-template-columns: 48px minmax(0, 1fr); }
+.nw-deed .effect { display: flex; flex-wrap: wrap; gap: 0 12px; }
+.nw-deed .effect small { font-size: inherit; }
+.nw-deed { --gem: 48px; }
+.nw-deed > .gbtn { margin: 2px 0 8px 58px; }
+.nw-side summary { min-height: 44px; display: list-item; align-content: center; cursor: pointer; font-weight: 600; }
+.nw-side a.gbtn { display: inline-grid; place-items: center; text-decoration: none; }
+.nw-news small { display: block; }
+.news { margin: 8px 0; padding: 12px 14px; background: var(--well); border-radius: var(--r); }
+.news .ghead { margin-top: 0; }
+.news .row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.news select, .nw-side input { width: 100%; min-height: 44px; padding: 0 10px; font: inherit; color: var(--text); background: var(--raised); border: 0; border-radius: var(--r); }
+.vendor-search { margin-top: 16px; }
+.vendor-search .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+.nw-side .hint { font-size: 14px; color: var(--soft); }
+.nw-side .button { min-height: 44px; padding: 6px 16px; background: var(--raised); border-radius: var(--r); }
+@media (min-width: 1151px) { .nw-list { grid-column: 3; } }
+@media (max-width: 1150px) { #world:has(+ .stage .nw-side) { display: none; } .nw-list { order: -1; } }
+@media (max-width: 760px) { .nw-side { grid-column: 1 / -1; } }

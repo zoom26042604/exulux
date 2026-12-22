@@ -289,6 +289,79 @@ def test_the_size_of_the_interface_is_kept(page):
     assert page.errors == []
 
 
+def test_passive_opened_from_the_list_shows_beside_the_tree(page):
+    go(page, "passives")
+    page.click('.stop[data-v="1"]')
+    settle(page)
+    assert page.inner_text("#ps-title") == "Act 1"
+    page.locator('#ps-list [data-act="ps-open"]').first.click()
+    page.wait_for_selector("#ps-card.on")
+    assert page.inner_text("#ps-card h3") == page.locator("#ps-list .ps-row b").first.inner_text()
+    page.keyboard.press("Escape")
+    page.wait_for_selector("#ps-card", state="hidden")
+    page.fill("#ps-find", "maximum life")
+    assert int(page.inner_text("#ps-found").split()[0]) > 5
+    assert page.errors == []
+
+
+def test_campaign_choice_is_made_on_the_tree(page):
+    go(page, "passives")
+    page.locator("#ps-list button", has_text="Venom Draught").click()
+    option = page.locator("#ps-card .opt", has_text="Mana Regeneration Rate")
+    option.click()
+    page.wait_for_selector('#ps-card .opt[aria-pressed="true"]:has-text("Mana Regeneration Rate")')
+    settle(page)
+    rewards = page.evaluate("fetch('/api/overview').then(r => r.json()).then(o => fetch('/api/character?id=' + o.current)).then(r => r.json()).then(c => c.quests)")
+    assert rewards["venom-draught"] == 2
+    page.locator("#ps-list button", has_text="25% increased Mana Regeneration Rate").wait_for()
+    page.click("#ps-card >> text=I do not have it yet")
+    settle(page)
+    assert page.errors == []
+
+
+def test_campaign_steps_and_rewards_are_ticked_on_the_road(page):
+    go(page, "campaign")
+    page.click('.stop[data-v="2"]')
+    settle(page)
+    assert page.inner_text("#cp-act") == "Act II" and page.locator('.cp-acts [aria-current="true"]').inner_text().startswith("Act 2")
+    before = int(page.inner_text("#cp-count").split()[0])
+    page.locator("#cp-road [data-step]:not(:checked)").first.click()
+    page.wait_for_function("n => parseInt(document.getElementById('cp-count').textContent) === n", arg=before + 1)
+    page.locator("#cp-road [data-reward-check]:not(:checked)").first.click()
+    page.wait_for_function("n => parseInt(document.getElementById('cp-count').textContent) === n", arg=before + 2)
+    settle(page)
+    assert page.inner_text("#cp-act") == "Act II"  # a reward redraws the page, not the act chosen
+    page.reload()
+    page.wait_for_selector("#cp-road .cp-step")
+    page.click('.stop[data-v="2"]')
+    settle(page)
+    assert int(page.inner_text("#cp-count").split()[0]) == before + 2
+    assert page.errors == []
+
+
+def test_guide_reads_part_by_part(page):
+    go(page, "guide")
+    page.locator("#gd-text button").click()
+    assert page.inner_text("#gd-title") == "While you play" and page.evaluate("document.activeElement.id") == "gd-title"
+    page.locator(".gd-list button").last.click()
+    assert page.inner_text("#gd-title") == "Keep your builds" and page.locator("#gd-text button").count() == 0
+    assert page.errors == []
+
+
+def test_now_says_what_to_do_in_the_act_chosen(page):
+    go(page, "now")
+    page.click('.stop[data-v="2"]')
+    assert page.get_attribute('.stop[data-v="2"]', "aria-checked") == "true"  # at once, before the numbers
+    settle(page)
+    assert page.inner_text("#nw-act") == "Act II" and page.locator("#nw-todo h3", has_text="Gear to look for").count() == 1
+    line = page.locator("#nw-todo .nw-deed button").first
+    name = line.locator("b").inner_text()
+    line.click()
+    page.wait_for_selector("#ps-card h3")
+    assert page.inner_text("#ps-card h3") == name
+    assert page.errors == []
+
+
 def test_a_gem_can_be_dragged_into_a_socket_and_back_to_the_list(page):
     go(page, "gems")
     aim(page, False)
