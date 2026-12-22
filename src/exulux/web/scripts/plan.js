@@ -76,7 +76,7 @@ const plan = {
   jewelRows(list) {
     return list.map(id => {
       const j = this.jewel(id), label = esc(equipment.near(`Jewel ${id}`) ?? "");
-      if (j?.want) return `<li${j.want.path.length ? ` data-ids="${value(j.want.path)}"` : ""}>${this.row(id, this.jewelArt(j.item), esc(j.item.base), `${j.want.path.length ? plural(j.want.path.length, "point") : `to look for${label ? `, near ${label}` : ""}`}<br>${effects(j.want.low, j.want.high)}`)}</li>`;
+      if (j?.want) return `<li${j.want.path.length ? ` data-ids="${value(j.want.path)}"` : ""}>${this.row(id, this.jewelArt(j.item), esc(j.item.base), `${j.want.path.length ? `${plural(j.want.path.length, "point")} from the complete build` : `to look for${label ? `, near ${label}` : ""}`}<br>${effects(j.want.low, j.want.high)}`)}</li>`;
       return `<li>${j ? this.row(id, this.jewelArt(j.item), `<span class="${j.item.rarity}">${esc(j.item.rarity === "UNIQUE" ? itemName(j.item) : j.item.base)}</span>`, `${j.worn ? "in" : "to put in"} the socket${label ? ` near ${label}` : ""}`)
         : this.row(id, "<i></i>", "Empty socket", label ? `near ${label}` : "")}</li>`;
     }).join("");
@@ -85,7 +85,7 @@ const plan = {
   jewelText(id) {
     const j = this.jewel(id), from = app.over.drops?.jewels?.[0]?.[0];
     if (!j) return `<p>Holds a jewel.${from && !app.me.plan ? ` Jewels drop from level ${from} areas.` : ""}</p>`;
-    if (j.want) return `<p class="how">${j.want.path.length ? `Not in the build, ${plural(j.want.path.length, "point")} away. A good jewel here` : "The jewel to look for"}: <b class="RARE">${esc(j.item.base)}, rare</b></p>
+    if (j.want) return `<p class="how">${j.want.path.length ? `Not in the build, ${plural(j.want.path.length, "point")} away from it once complete. A good jewel here` : "The jewel to look for"}: <b class="RARE">${esc(j.item.base)}, rare</b></p>
       <ul>${j.want.mods.flat().map(l => `<li>${esc(ranged(l))}</li>`).join("")}</ul><p class="how">${effects(j.want.low, j.want.high)} on the complete build${j.want.path.length ? ", with the way to it" : ""}, for a jewel with all of them.</p>`;
     return `<p class="how">${j.worn ? app.me.plan ? "The jewel of this build" : "Your jewel" : "The jewel to look for"}: <b class="${j.item.rarity}">${esc(j.item.rarity === "UNIQUE" ? itemName(j.item) : `${j.item.base}, rare`)}</b></p>
       <ul>${j.item.mods.map(m => `<li>${esc(j.worn ? m.line : goal.range(m))}</li>`).join("")}</ul>${j.worn ? "" : `<p class="how">Two of these modifiers already make it good.</p>`}`;

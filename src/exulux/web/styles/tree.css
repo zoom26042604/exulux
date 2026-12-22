@@ -18,6 +18,7 @@
 .ps-number { width: 34px; height: 34px; border-radius: 50%; justify-self: center; }
 .ps-list .got b { color: var(--soft); }
 .ps-list .effect { display: flex; flex-wrap: wrap; gap: 0 12px; padding-left: 96px; font-size: 14px; }
+.ps-list .ps-row .effect { padding: 0; }
 .ps-list a:not(.gbtn), .ps-note a { color: var(--gold); }
 .ps-list .gbtn { display: inline-grid; place-items: center; text-decoration: none; }
 .ps-list .fold { margin-top: 20px; }
