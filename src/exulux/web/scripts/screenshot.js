@@ -31,24 +31,23 @@ const shots = {
   },
 
   // --- gems read, to check before they are used ---
+  showing() { return this.open || this.skills.length > 0; },
   gems() {
-    if (!this.open && !this.skills.length) return "";
-    return `<h2>Read my gems from a screenshot</h2>
-      <p class="wide">In game, open your skills and take a picture. Scroll down and take another one if they do not all fit.</p>${this.drop("gems")}<p id="shot-wait" role="status"></p>
-      ${this.skills.length ? `<h3>Is this right?</h3><p class="wide">Left, your screenshot. Right, the gem Exulux found. Correct what is wrong, and it will know that icon next time. Tiers of a support share one icon, so check the number.</p>
+    return `<h1 class="win-title">Read a screenshot</h1><p class="win-sub">In game, open your skills and take a picture. Scroll down and take another one if they do not all fit.</p><div class="gm-rows gm-shot" data-keep="shot">${this.drop("gems")}<p id="shot-wait" role="status"></p>
+      ${this.skills.length ? `<h2>Is this right?</h2><p>Left, your screenshot. Right, the gem Exulux found. Correct what is wrong, and it will know that icon next time. Tiers of a support share one icon, so check the number.</p>
         <ul class="read-skills">${this.skills.map((s, i) => this.skill(s, i)).join("")}</ul>
-        <p class="row">${act("shot-use", "Use these gems")}${act("shot-forget", "Forget them", undefined, "link")}</p>` : `<p>${act("shot-forget", "Close", undefined, "link")}</p>`}`;
+        <div class="gm-do">${act("shot-use", "Use these gems", undefined, "gbtn on")}${act("shot-forget", "Forget them", undefined, "gbtn")}</div>` : `<div class="gm-do">${act("shot-forget", "Close", undefined, "gbtn")}</div>`}</div>`;
   },
 
   skill(s, i) {
     const list = names => names.map(n => [n, n]);
     return `<li><div class="read-name">${gemPicture(s.name)}<b>${esc(s.name)}</b><label>Level <input type="number" min="1" max="40" data-read-level="${i}" value="${s.level ?? ""}" placeholder="?"></label></div>
-      ${s.boosted ? `<p class="hint">The game shows ${s.shown} in blue: bonuses are included. Type the level of the gem itself, or leave it empty.</p>` : ""}
-      ${s.cut ? "<p class=\"hint\">Its sockets are cut off in this picture, so its supports stay as they are.</p>" : s.supports.length ? `<ul>${s.supports.map((x, k) => `<li class="${x.sure ? "" : "unsure"}">
+      ${s.boosted ? `<p class="gm-dim">The game shows ${s.shown} in blue: bonuses are included. Type the level of the gem itself, or leave it empty.</p>` : ""}
+      ${s.cut ? "<p class=\"gm-dim\">Its sockets are cut off in this picture, so its supports stay as they are.</p>" : s.supports.length ? `<ul>${s.supports.map((x, k) => `<li class="${x.sure ? "" : "unsure"}">
         ${x.seen ? `<img src="data:image/png;base64,${x.seen}" alt="In your screenshot" width="44" height="44">` : ""}<span class="read-found">${x.pick ? gemPicture(x.pick) : ""}</span>
         <select data-read="${i},${k}" aria-label="Support ${k + 1} of ${esc(s.name)}">${options(list(x.options), x.pick)}${
           s.others.length ? `<optgroup label="Others">${options(list(s.others.filter(n => !x.options.includes(n))), x.pick)}</optgroup>` : ""}<option value=""${x.pick ? "" : " selected"}>Leave it empty</option></select></li>`).join("")}</ul>`
-        : "<p class=\"hint\">No support.</p>"}</li>`;
+        : "<p class=\"gm-dim\">No support.</p>"}</li>`;
   },
 
   keep(found) {
@@ -66,9 +65,14 @@ const shots = {
     this.redraw();
     say(`${plural(found.length, "skill")} read`);
   },
-  redraw() { if ($("gem-shot")) $("gem-shot").innerHTML = this.gems(); },
+  // It takes the place of the list of gems, next to the gems of the character
+  redraw() {
+    if (app.view !== "gems") return;
+    if (aims.aiming()) { aims.on = false; return bench.ask(); }
+    bench.draw();
+  },
 };
-actions["shot-open"] = () => { shots.open = true; shots.redraw(); $("gem-shot").scrollIntoView({ block: "start" }); };
+actions["shot-open"] = () => { shots.open = true; shots.redraw(); if (innerWidth <= 1150) $("gem-mid").scrollIntoView({ block: "start" }); };
 actions["shot-forget"] = () => { shots.open = false; shots.skills = []; shots.redraw(); };
 actions["shot-use"] = async () => {
   const learnt = shots.skills.flatMap(s => s.supports).filter(x => x.seen && x.pick && x.pick !== x.guess).map(x => ({ seen: x.seen, name: x.pick }));
@@ -76,7 +80,6 @@ actions["shot-use"] = async () => {
   if (learnt.length) await send("teach", { icons: learnt }).catch(e => say(e.message, true));
   actions["shot-forget"]();
   await bench.add(found);
-  $("bench")?.scrollIntoView({ block: "start" });
   say("Gems filled in. Choose “Keep these gems” to save them.");
 };
 document.addEventListener("paste", e => {

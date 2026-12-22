@@ -141,6 +141,7 @@ def follower(page):
 def test_each_gem_of_the_build_is_taken_on_its_own(page, follower):
     go(page, "gems")
     have = lambda name: page.locator("#goal-gems").get_by_role("button", name=f"I have it: {name}", exact=True)
+    aim(page)
     assert follower() == [] and have("Orb of Storms").count() == 1
     assert have("Rapid Casting II").count() == 0  # a support goes in a skill: first the skill
     have("Spark").click()
@@ -161,21 +162,31 @@ def test_a_support_takes_the_place_of_its_lesser_version_then_of_one_the_build_d
     follower.set([{"name": "Spark", "supports": ["Arcane Surge", "Rapid Casting I"]}])
     page.reload()
     go(page, "gems")
+    aim(page)
     for name, supports in (("Rapid Casting II", ["Arcane Surge", "Rapid Casting II"]), ("Controlled Destruction", ["Rapid Casting II", "Controlled Destruction"])):
         page.locator("#goal-gems").get_by_role("button", name=f"I have it: {name}", exact=True).click()
         settle(page)
         assert follower() == [["Spark", supports]]
 
 
-def guide(page, does, gem):
+def aim(page, on=True):
+    """Shows the gems of the build act by act, or those of the character."""
+    page.click(f"[data-act='gems-aim'][data-v='{str(on).lower()}']")
+    settle(page)
+
+
+def guide(page, does, gem, skill=None):
+    aim(page)
+    if skill:  # its supports show once it is chosen
+        page.locator("#goal-gems .gm-head", has_text=skill).click()
     page.locator("#goal-gems").get_by_role("button", name=f"{does}: {gem}", exact=True).click()
     settle(page)
 
 
 def on_character(page):
-    """The gems shown in the lower part of the page, for the chosen skill."""
-    label = page.get_attribute(".ring .heart", "aria-label").removesuffix(", change this skill")
-    return label, page.eval_on_selector_all(".ring .socket.full", "all => all.map(b => b.getAttribute('aria-label').replace(/^Socket \\d, /, ''))")
+    """The chosen skill of the character, and the gems in its sockets."""
+    aim(page, False)
+    return page.inner_text(".gm-entry.on .gm-name b"), page.eval_on_selector_all(".gm-entry.on .slot-ring.has", "all => all.map(b => b.dataset.gem)")
 
 
 def test_gems_taken_in_the_guide_show_on_the_character_at_once(page, follower):
@@ -188,6 +199,7 @@ def test_gems_taken_in_the_guide_show_on_the_character_at_once(page, follower):
     assert page.locator("[data-act='bench-keep']").count() == 0  # nothing left to save, and nothing to lose
     guide(page, "Take out", "Rapid Casting II")
     assert on_character(page) == ("Spark", []) and follower() == [["Orb of Storms", []], ["Spark", []]]
+    aim(page)
     page.click("[data-act='goal-gems']")
     settle(page)
     assert sorted(follower()) == [["Orb of Storms", []], ["Spark", ["Controlled Destruction", "Rapid Casting II"]]]
@@ -214,11 +226,9 @@ def test_a_finished_skill_of_the_guide_can_be_changed(page, follower):
     follower.set([{"name": "Spark", "supports": ["Controlled Destruction", "Rapid Casting II"]}, {"name": "Orb of Storms", "supports": []}])
     page.reload()
     go(page, "gems")
-    guide(page, "Change", "Spark")
-    guide(page, "Take out", "Controlled Destruction")
+    guide(page, "Take out", "Controlled Destruction", "Spark")
     assert follower()[0] == ["Spark", ["Rapid Casting II"]]
-    guide(page, "Change", "Orb of Storms")
-    guide(page, "Take out", "Orb of Storms")
+    guide(page, "Take out", "Orb of Storms", "Orb of Storms")
     assert follower() == [["Spark", ["Rapid Casting II"]]]
 
 
@@ -227,12 +237,13 @@ def test_the_gear_page_offers_uniques_and_the_gems_page_extra_skills(page):
     offered = page.locator("[data-instead] .UNIQUE")
     assert offered.count() and page.locator("[data-instead] .gains").first.inner_text()
     go(page, "gems")
+    aim(page)
+    page.click("[data-act='gems-tab'][data-v='\"out\"']")
+    settle(page)
     extra = page.locator("#extras li b").all_inner_texts()
-    for width in (320, 1440):  # each text under its skill, wide enough to read
-        page.set_viewport_size({"width": width, "height": 900})
-        boxes = page.eval_on_selector_all("#extras li", "all => all.flatMap(li => [...li.querySelectorAll(':scope > p')].map(p => [p.getBoundingClientRect().top - li.firstElementChild.getBoundingClientRect().bottom, p.clientWidth]))")
-        assert boxes and all(under >= 0 and wide >= 180 for under, wide in boxes), boxes
-    assert extra and not {x.lower() for x in extra} & {x.lower() for x in page.locator("#goal-gems > .goal-gems > li > button b").all_inner_texts()}
+    page.click("#extras .gm-tile >> nth=0")
+    assert page.inner_text("#gem-tip h2") == extra[0] and "Why" in page.inner_text("#gem-tip")
+    assert extra and not {x.lower() for x in extra} & {x.lower() for x in page.locator("#goal-gems .gm-name b").all_inner_texts()}
     assert page.errors == []
 
 
@@ -335,4 +346,24 @@ def test_now_says_what_to_do_in_the_act_chosen(page):
     line.click()
     page.wait_for_selector("#ps-card h3")
     assert page.inner_text("#ps-card h3") == name
+    assert page.errors == []
+
+
+def test_a_gem_can_be_dragged_into_a_socket_and_back_to_the_list(page):
+    go(page, "gems")
+    aim(page, False)
+    page.click(".gm-entry .gm-head >> nth=0")
+    settle(page)
+    before = on_character(page)[1]
+    for gem in before:  # room for one
+        page.drag_and_drop(f'.gm-entry.on [data-gem="{gem}"]', "#vault-list")
+        settle(page)
+    assert on_character(page)[1] == []
+    gem = page.get_attribute("#vault-list .gm-tile >> nth=0", "data-gem")
+    page.drag_and_drop("#vault-list .gm-tile >> nth=0", ".gm-entry.on .slot-ring >> nth=2")
+    settle(page)
+    assert on_character(page)[1] == [gem]
+    page.click("[data-act='bench-cancel']")
+    settle(page)
+    assert page.locator(".gm-entry").first.locator(".slot-ring.has").evaluate_all("all => all.map(b => b.dataset.gem)") == before
     assert page.errors == []

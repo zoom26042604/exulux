@@ -26,7 +26,7 @@ function frame() {
 
 // `keep`: same page, so we keep the scroll, the active button and the position in the tree
 function draw(keep) {
-  const focus = document.activeElement?.dataset, y = scrollY;
+  const on = document.activeElement, focus = on?.dataset, y = scrollY;
   details.hide(true);
   $("app").innerHTML = frame();
   document.title = alone() ? "Exulux" : `${app.me.name}, ${TABS.find(([id]) => id === app.view)[1]}`;
@@ -37,6 +37,8 @@ function draw(keep) {
   view.start?.(); view.show?.(keep); hud.start();
   if (!keep) return;
   scrollTo(0, y);
+  const same = focus?.act && panels.find(document, { act: focus.act, v: focus.v });
+  if (same) return same.focus({ preventScroll: true });
   const key = focus && ["act", "rewardCheck", "stagePick"].find(k => focus[k]);
   if (key) [...document.querySelectorAll(`[data-${key.replace(/[A-Z]/g, c => "-" + c.toLowerCase())}]`)].find(e => e.dataset[key] === focus[key])?.focus({ preventScroll: true });
 }
