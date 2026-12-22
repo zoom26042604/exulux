@@ -45,7 +45,7 @@ const tree = (() => {
   let view = { x: 0, y: 0, k: .06 }, flight = null, growth = 0, queued = false;
   const pads = { left: 0, right: 0, bottom: 0 };
 
-  const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const still = () => motion.still();
   const redraw = () => { if (!queued) { queued = true; requestAnimationFrame(frame); } };
   // What only an anoint or a quest gives has no line: hidden, unless the build takes it
   const seen = i => { const n = N[i]; return n[5] ? n[5] === ascendancy : all.has(+i) || !n[6] && !C.rewards[i] && (linked.has(+i) || isStart(n)); };

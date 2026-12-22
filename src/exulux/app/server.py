@@ -14,7 +14,7 @@ from . import lootfilter
 from .service import App
 
 # Assembly order. main.js starts the application.
-SCRIPTS = ["core", "details", "equipment", "tree", "api", "size", "panels", "hud", "now", "bench", "plan", "gear", "item", "runes", "forge", "loot", "goal", "gems", "sheet", "screenshot", "campaign", "builds",
+SCRIPTS = ["core", "details", "equipment", "tree", "api", "size", "motion", "panels", "hud", "now", "bench", "plan", "gear", "item", "runes", "forge", "loot", "goal", "gems", "sheet", "screenshot", "campaign", "builds",
            "guide", "settings", "update", "main"]
 STYLES = ["tokens", "frame", "pieces", "tree", "campaign", "guide", "now", "gems", "sheet", "gear", "builds", "over"]
 MAX_BODY = 20_000_000
@@ -49,6 +49,7 @@ POST = {
     "delete": lambda app, id, d: app.delete(id),
     "update": lambda app, id, d: app.update(id, d),
     "size": lambda app, id, d: app.resize(d.get("size")),
+    "motion": lambda app, id, d: app.animate(d.get("on")),
     "network": lambda app, id, d: app.network(d.get("what"), d.get("on")),
     "quest": lambda app, id, d: app.quest(id, d["reward"], d["value"]),
     "take": lambda app, id, d: app.take(id, d.get("nodes"), d.get("node")),

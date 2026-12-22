@@ -28,6 +28,7 @@ views.settings = {
         ${asks("versions", "Look for new versions", "Asks github.com every few hours.")}${asks("pictures", "Download missing pictures", "Items and gems, from repoe-fork.github.io. Those already here always show.")}</div></section>
       <section class="win"><h2 class="win-title">Exulux</h2><div class="win-body st-body" data-keep="about">
         <h3 class="ghead">Size of the interface</h3>${size.html()}<p class="bd-note">The passive tree keeps its own zoom.</p>
+        ${motion.html()}
         <h3 class="ghead">Version ${esc(app.over.version)}</h3><p>${newVersion() || (app.over.asks.versions ? "Exulux looks by itself for a newer version." : "Exulux does not look for a newer version by itself.")}</p><p>${act("update-look", "Look for a new version", undefined, "gbtn")}</p>
         <h3 class="ghead">About</h3><p>${esc(l.name)}, game version ${esc(l.gameVersion)}, Path of Building data of ${esc(l.pobDate)}.</p>${l.late ? `<p class="down">A game patch came out after this data, so some numbers may be out of date.</p>` : ""}
         <p>Not affiliated with or endorsed by Grinding Gear Games. Numbers by the Path of Building Community.</p><p><a href="https://github.com/zoom26042604/exulux" target="_blank" rel="noopener">Source and help</a></p></div></section>`;

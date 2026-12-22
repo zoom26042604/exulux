@@ -31,4 +31,8 @@
 }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
 @keyframes dots { 0% { content: "."; } 33% { content: ".."; } 66% { content: "..."; } }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+.still *, .still ::before, .still ::after { animation: none !important; transition: none !important; } /* motion.js */
+::view-transition { pointer-events: none; }
+::view-transition-group(*) { animation-duration: var(--calm); animation-timing-function: var(--out); }
+::view-transition-old(root) { animation-duration: 90ms; }
+::view-transition-new(root) { animation-duration: 200ms; }

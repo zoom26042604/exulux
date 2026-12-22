@@ -123,7 +123,7 @@ const bench = {
   // Numbers roll from the old value to the new one
   counts: () => [...document.querySelectorAll("#bench-numbers [data-count]")].map(e => +e.dataset.count),
   roll(old) {
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (motion.still()) return;
     document.querySelectorAll("#bench-numbers [data-count]").forEach((el, i) => {
       const to = +el.dataset.count, from = old[i], start = performance.now();
       if (from === undefined || Math.abs(from - to) < 1) return;

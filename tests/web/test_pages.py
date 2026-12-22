@@ -523,3 +523,30 @@ def test_downloads_can_be_turned_off_in_settings(page):
         pictures.click()
         page.wait_for_selector(f'.gr-switch[aria-checked="{state}"]:has-text("Download missing pictures")')
     assert page.errors == []
+
+
+def test_animations_follow_windows_until_the_player_chooses(page):
+    still = lambda: page.evaluate("document.documentElement.classList.contains('still')")
+    page.emulate_media(reduced_motion="no-preference")
+    page.wait_for_selector("html:not(.still)")
+    page.emulate_media(reduced_motion="reduce")
+    page.wait_for_selector("html.still")
+    go(page, "settings")
+    page.click("#motion")
+    page.wait_for_selector('#motion[aria-checked="true"]')
+    settle(page)
+    page.reload()
+    page.wait_for_selector("#motion")
+    assert not still()  # kept, although Windows says otherwise
+    faded = page.evaluate("""() => { window.fades = 0; const real = document.startViewTransition.bind(document);
+                             document.startViewTransition = f => { window.fades++; return real(f); }; }""")
+    assert faded is None
+    go(page, "gear")
+    page.locator(".gr-all .slot[data-slot]").first.click()
+    page.wait_for_selector(".item-card.big")
+    page.locator('[data-act="gear-back"]').first.click()
+    page.wait_for_selector(".gr-all .slot[data-slot]")
+    assert page.evaluate("window.fades") == 3
+    page.evaluate("fetch('/api/motion', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{\"on\": null}'})")
+    settle(page)
+    assert page.errors == []

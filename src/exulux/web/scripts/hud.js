@@ -14,9 +14,9 @@ const hud = {
       ${this.acts().length ? `<div class="stops" role="radiogroup" aria-label="Act">${this.acts().map(stop).join("")}</div>` : ""}</footer>`;
   },
 
-  // The numbers run to their new value, unless Windows asks for less motion
+  // The numbers run to their new value, unless animations are off
   count(cell, key, to) {
-    const end = cell.dataset.end ?? "", from = this.shown[key] ?? to, still = matchMedia("(prefers-reduced-motion: reduce)").matches, start = performance.now();
+    const end = cell.dataset.end ?? "", from = this.shown[key] ?? to, still = motion.still(), start = performance.now();
     this.shown[key] = to;
     const tick = now => {
       if (this.shown[key] !== to || !cell.isConnected) return;

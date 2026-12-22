@@ -224,7 +224,8 @@ document.addEventListener("paste", e => {
 });
 
 actions["gear-mode"] = mode => bag.go({ mode, tool: null, before: null });
-actions["gear-open"] = slot => bag.go({ item: slot, tool: null, before: null, rival: null });
+actions["gear-open"] = (slot, button) => motion.change(() => bag.go({ item: slot, tool: null, before: null, rival: null }),
+  bag.item === null ? button.querySelector("img:not(.sign)") : null, () => document.querySelector(".item-card.big .card-art img"));
 actions["gear-set"] = n => {
   equipment.set = n;
   if (bag.item?.startsWith("Weapon")) { const slot = equipment.slotName(bag.item.replace(" Swap", "")); if (bag.wearing() || bag.at(slot)) bag.item = slot; }
@@ -235,7 +236,8 @@ actions["gear-back"] = () => {
   if (bag.edit) return bag.go({});
   if (bag.tool === "forge" && forge.base) { forge.base = null; items.clear(); return bag.go({}); }
   if (bag.tool) { items.clear(); return bag.go({ tool: bag.before, before: null }); }
-  bag.go({ item: null });
+  const slot = bag.item;
+  return motion.change(() => bag.go({ item: null }), document.querySelector(".item-card.big .card-art img"), () => document.querySelector(`.slot[data-slot="${slot}"] > img`));
 };
 actions["gear-tool"] = tool => { items.clear(); bag.go({ tool, before: null }); };
 actions["gear-beside"] = beside => bag.go({ beside });

@@ -13,7 +13,8 @@ Versions follow [SemVer](https://semver.org): something new raises the middle nu
 - Skills: your gems with their sockets in a line, supports you can drag, and the build act by act beside them.
 - Now, Campaign and Builds: the act on the left, your way on the tree or the road in the middle, and what to do on the right. Your characters and your builds are on one page.
 - The resistance penalty of the campaign follows your character: 10% more after each act, from its level, or from the zone you enter if Exulux follows your game. It stays as you set it if you change it.
-- Settings has two switches: looking for new versions, and downloading the pictures Exulux lacks.
+- Pages fade into each other, and an item moves to the middle when you open it. Settings has a switch for animations, which starts with the choice made in Windows.
+- Settings has two more switches: looking for new versions, and downloading the pictures Exulux lacks.
 - Planned builds left out the resistance penalty of the campaign, so their resistances and effective hit pool were too high. Each act now counts its own penalty, and a new planned build starts with the one of the endgame, -60%. For a build saved before, set “Resistance penalty from the campaign” to -60% in its settings.
 
 ## 1.8.2 (2026-12-22)

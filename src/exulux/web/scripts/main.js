@@ -40,7 +40,7 @@ function draw(keep) {
 
 async function refresh() {
   app.over = await request("overview");
-  size.show(app.over.size);
+  size.show(app.over.size); motion.show(app.over.motion);
   if (app.over.current == null) { app.me = null; return draw(); }
   const same = app.me?.id === app.over.current;
   app.me = { id: app.over.current };
@@ -57,7 +57,7 @@ const asked = () => { const id = location.hash.slice(1); return id === "characte
 addEventListener("hashchange", () => {
   if (location.hash === "#main") return;
   app.view = asked(); bag.edit = false;
-  draw(); scrollTo(0, 0);
+  motion.change(() => { draw(); scrollTo(0, 0); });
 });
 document.addEventListener("click", e => {
   const skip = e.target.closest(".skip");
