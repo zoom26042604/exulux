@@ -131,7 +131,7 @@ const now = {
       this.gear = gear; this.draw();
       if (!goal.follows()) return;
       const found = await read("vendor-search");
-      if (fresh()) { this.vendor = goal.vendor(found); this.draw(); }
+      if (fresh()) { this.vendor = found.searches.length ? fold("vendor", "Vendor search", `<p>Paste it in the search box of a vendor or of your stash: what this build wants lights up.</p>${loot.searches(found)}`) : ""; this.draw(); }
     } catch (e) { if (fresh()) say(e.message, true); }
   },
   async showAct() {
@@ -141,7 +141,6 @@ const now = {
 };
 
 views.now = {
-  wide: true,
   html: () => `<h1 class="away">Now</h1><section class="win nw-side"><h2 class="win-title" id="nw-act"></h2><p class="win-sub" id="nw-level"></p><div class="win-body" id="nw-about"></div></section>
     <section class="win nw-side nw-list"><h2 class="win-title">To do</h2><div class="win-body" id="nw-todo"></div></section>`,
   start: () => tree.mount(),
@@ -151,7 +150,7 @@ views.now = {
 actions["now-open"] = ([page, id]) => {
   if (page === "passives") plan.asked = id;
   if (page === "gems") bench.asked = id;
-  if (page === "gear") { equipment.chosen = finder.slot = id; finder.view = "list"; }
+  if (page === "gear") Object.assign(bag, { asked: true, item: id, tool: null, edit: false, rival: null, mode: plan.live() && !app.me.plan ? "worn" : "aim" });
   location.hash = page;
 };
 actions.follow = v => change("log", v, v.on ? "Following your game" : "Stopped following your game").then(() => live.update());

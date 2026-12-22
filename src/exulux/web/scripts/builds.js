@@ -63,7 +63,6 @@ const builds = {
 };
 
 views.builds = {
-  wide: true,
   html: () => `<h1 class="away">Builds</h1><section class="win"><h2 class="win-title">Builds</h2><div class="win-body" id="bd-list" data-keep="builds"></div></section>
     <div class="bd-portrait middle"><img id="bd-art" alt=""></div><section class="win bd-sheet"><h2 class="win-title" id="bd-title" tabindex="-1"></h2><div class="win-body" id="bd-sheet" data-keep="build"></div></section>`,
   show(keep) { if (!keep) { builds.look = null; builds.making = null; } builds.draw(); },

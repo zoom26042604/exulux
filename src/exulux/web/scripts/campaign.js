@@ -63,7 +63,6 @@ const road = {
 };
 
 views.campaign = {
-  wide: true,
   html: () => `<h1 class="away">Campaign</h1>
     <section class="win cp-side"><h2 class="win-title" id="cp-act">Campaign</h2><p class="win-sub" id="cp-levels"></p><div class="win-body" id="cp-about"></div></section>
     <section class="win cp-main middle"><h2 class="win-title">Where to go</h2><p class="win-sub" id="cp-count"></p><div class="win-body" id="cp-road"><p class="loading">Reading the campaign</p></div></section>

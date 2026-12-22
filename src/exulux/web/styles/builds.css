@@ -27,7 +27,7 @@
 .bd-class label:has(:focus-visible) { outline: 2px solid var(--gold); outline-offset: 2px; }
 .bd-hello { align-self: center; max-height: 100%; overflow: auto; scrollbar-width: thin; padding: 20px 28px 20px 4px; }
 .bd-hello h1 { font-size: 34px; line-height: 1.1; margin-bottom: 12px; }
-@media (min-width: 1151px) { [data-fits] .stage:has(.bd-hello) { grid-template-columns: minmax(0, 1fr) minmax(0, min(600px, 48%)); } }
+@media (min-width: 1151px) { :root .stage:has(.bd-hello) { grid-template-columns: minmax(0, 1fr) minmax(0, min(600px, 48%)); } }
 @media (max-width: 1150px) {
   .bd-portrait { grid-column: 1 / -1; order: -1; } .bd-portrait img { width: min(60vw, 360px); }
   .stage:has(.bd-hello) .bd-portrait { display: none; }

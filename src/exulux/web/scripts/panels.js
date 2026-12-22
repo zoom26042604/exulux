@@ -10,10 +10,12 @@ const panels = {
   },
   settle(root) { for (const e of root.querySelectorAll("[data-keep]")) e.scrollTop = this.tops.get(e.dataset.keep) ?? 0; },
   write(box, html) {
-    const on = document.activeElement, had = box.contains(on) && on !== box && { act: on.dataset.act, v: on.dataset.v, id: on.id };
+    const on = document.activeElement, had = box.contains(on) && on !== box && { act: on.dataset.act, v: on.dataset.v, id: on.id }, at = had && on.matches("textarea, input[type=search]") ? [on.selectionStart, on.selectionEnd] : null;
     box.innerHTML = html;
     this.settle(box);
-    if (had) this.find(box, had)?.focus({ preventScroll: true });
+    const next = had ? this.find(box, had) : null;
+    next?.focus({ preventScroll: true });
+    if (at && next) next.setSelectionRange(...at); // the player goes on typing at the same place
   },
 };
 document.addEventListener("scroll", e => { const key = e.target.dataset?.keep; if (key) panels.tops.set(key, e.target.scrollTop); }, true);

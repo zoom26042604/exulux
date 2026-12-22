@@ -245,7 +245,6 @@ const aims = {
 };
 
 views.gems = {
-  wide: true,
   html: () => `<section class="win gm-skills" id="gem-left" aria-label="Skills"><h1 class="win-title">Skills</h1><p class="loading">Reading every gem of the game</p></section>
     <section class="win middle gm-cut" id="gem-mid" aria-label="Gems to choose"></section><section class="win gm-tip" id="gem-tip" aria-label="The chosen gem"></section>`,
   async show() {

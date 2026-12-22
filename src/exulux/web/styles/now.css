@@ -17,8 +17,6 @@
 .news .ghead { margin-top: 0; }
 .news .row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 .news select, .nw-side input { width: 100%; min-height: 44px; padding: 0 10px; font: inherit; color: var(--text); background: var(--raised); border: 0; border-radius: var(--r); }
-.vendor-search { margin-top: 16px; }
-.vendor-search .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
 .nw-side .hint { font-size: 14px; color: var(--soft); }
 .nw-side .button { min-height: 44px; padding: 6px 16px; background: var(--raised); border-radius: var(--r); }
 @media (min-width: 1151px) { .nw-list { grid-column: 3; } }

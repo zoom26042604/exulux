@@ -1,5 +1,4 @@
 /* All shared values. The ground is neutral: colour is only used to say something (rarity, tier, attribute, element). */
-@layer tokens, base, components;
 
 /* A font by Jos Buivenga (exljbris) -> www.exljbris.com */
 @font-face { font-family: Fontin; src: url(/assets/fonts/fontin-regular.ttf); font-weight: 400; font-display: swap; }
@@ -28,16 +27,8 @@
     --game: Fontin, "Alegreya Sans", Constantia, serif; /* the quote in the middle of the tree */
     --r: 4px; --out: cubic-bezier(.2, .8, .2, 1); --quick: 140ms; --calm: 240ms;
     --z: .85; --vh: 100vh; --top: 64px; --hud: 104px; --side: 392px; /* size.js and hud.js set the first two and --hud */
-
-    /* Names used by the pages that do not have the new look yet */
-    --ground: var(--void); --ground-deep: var(--well); --panel-high: var(--raised); --text-soft: var(--soft); --display: var(--ui); --body: var(--ui);
-    --s: .875rem; --m: 1rem; --l: 1.25rem; --xl: 1.625rem; --xxl: clamp(2.25rem, 1.7rem + 2.2vw, 3.5rem);
-    --gap-1: .375rem; --gap-2: .75rem; --gap-3: 1.25rem; --gap-4: 2rem; --gap-5: clamp(2.75rem, 2rem + 2.5vw, 4.25rem);
-    --edge: max(1rem, (100vw - 80rem) / 2); --bar: 3.5rem;
   }
 }
-/* Holds a page that does not have the new look yet. Its own styles only reach what is inside */
-#app > .old { flex: 1 0 auto; min-width: 0; }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
 @keyframes dots { 0% { content: "."; } 33% { content: ".."; } 66% { content: "..."; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

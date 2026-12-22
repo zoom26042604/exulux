@@ -7,6 +7,8 @@ Versions follow [SemVer](https://semver.org): something new raises the middle nu
 - New look for the whole application, close to the screens of the game: the numbers and the acts stay at the bottom of every page, and you choose the size of the interface in Settings.
 - Passives: the campaign rewards that ask for a choice are on the tree and can be chosen there, jewels show in their sockets, and Exulux says which jewel an empty socket wants, or which close socket is worth its points.
 - Character: every number in the order of the game's own window, beside the goal of the act, the permanent rewards and the history. What you wear is now on the Inventory page.
+- Inventory: the inventory of the game, for what you wear and for what to aim for. Open an item to see what to look for, the uniques and the runes that fit it, and paste an item from anywhere on the page to know if it is better.
+- An item whose text gives its rarity twice, as some imported builds do, now has its name and its picture.
 - Skills: your gems with their sockets in a line, supports you can drag, and the build act by act beside them.
 
 ## 1.8.2 (2026-12-22)

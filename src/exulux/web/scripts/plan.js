@@ -282,7 +282,6 @@ const plan = {
 };
 
 views.passives = {
-  wide: true,
   html: () => `<h1 class="away">Passive skills</h1><section class="win ps-list" aria-labelledby="ps-title"><h2 class="win-title" id="ps-title"></h2><p class="win-sub" id="ps-sub"></p>
       <button class="gbtn" id="ps-fold" data-act="ps-fold" aria-controls="ps-list"></button><div class="win-body" id="ps-list"></div></section>
     <aside class="ps-points" id="ps-points" aria-label="Points and search"></aside><section class="win ps-card" id="ps-card" aria-label="Open passive" hidden></section><div class="ps-tip" id="ps-tip" role="tooltip" hidden></div>`,
@@ -349,3 +348,5 @@ actions["ps-option"] = v => change("quest", v);
   document.addEventListener("keydown", only(e => { if (e.key === "Escape" && plan.pin !== null) actions["ps-close"](); }));
   addEventListener("resize", only(() => { plan.frame(); plan.card(); }));
 }
+actions.refund = v => change("refund", v, "Passive refunded");
+actions.attribute = v => change("attribute", v, `Now gives ${v.attribute}`);

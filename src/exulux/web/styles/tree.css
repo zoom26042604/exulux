@@ -50,7 +50,7 @@
 .ps-tip .ptip { box-shadow: 0 6px 30px #000; }
 
 @media (min-width: 1151px) {
-  [data-fits] #world { grid-area: 2 / 1; height: 100%; }
+  :root #world { grid-area: 2 / 1; height: 100%; }
   .ps-list { margin-bottom: 0; }
   .ps-card { position: absolute; left: 0; top: 0; width: 360px; z-index: 4; box-shadow: 0 12px 40px #000a; visibility: hidden; }
   .ps-card.on { visibility: visible; }

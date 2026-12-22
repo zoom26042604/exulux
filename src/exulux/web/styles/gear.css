@@ -1,0 +1,83 @@
+/* The Inventory page: the inventory of the game, one item opened beside what could take its place, and the tools. */
+:is(.gr-left, .gr-mid, .gr-right, .item-card) .RARE { color: var(--rare); } :is(.gr-left, .gr-mid, .gr-right, .item-card) .UNIQUE { color: var(--unique); } :is(.gr-left, .gr-mid, .gr-right, .item-card) .MAGIC { color: var(--magic); }
+.gr-mid { background: none; padding: 0; } .gr-all, .gr-open { flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.gr-lead { color: var(--soft); margin-bottom: 12px; } .gr-over { color: var(--soft); }
+:is(.gr-left, .gr-right) .win-body p + p { margin-top: 10px; } .gr-left ul + p, .gr-right ul + p { margin-top: 12px; }
+.gr-link { display: inline-grid; place-items: center; text-decoration: none; }
+.gr-do { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* The inventory. It keeps the proportions of the game's window and fits in the height that is left */
+.gr-all { display: grid; align-content: start; justify-items: center; gap: 8px; padding: 0 8px 12px; }
+.gr-all > * { width: min(100%, max(420px, (var(--vh) - var(--top) - var(--hud) - 250px) * 1.33)); }
+.gr-all.whole > * { width: min(100%, max(420px, (var(--vh) - var(--top) - var(--hud) - 90px) * 1.33)); }
+.gr-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.doll { position: relative; aspect-ratio: 637 / 478; overflow: hidden; }
+.slot { position: absolute; display: grid; place-items: center; min-width: 0; min-height: 0; background: var(--panel); border-radius: var(--r); transition: background var(--quick), filter var(--quick); }
+.slot > * { grid-area: 1 / 1; } .slot > img { width: 100%; height: 100%; min-width: 0; min-height: 0; object-fit: contain; padding: 7%; }
+.slot .sign { width: 46%; height: 46%; padding: 0; opacity: .35; }
+button.slot:hover { background: var(--raised); } .slot[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--gold); }
+.rarity-RARE { --c: var(--rare); } .rarity-UNIQUE { --c: var(--unique); } .rarity-MAGIC { --c: var(--magic); } .rarity-NORMAL { --c: var(--normal); }
+.slot[class*="rarity"] { background: linear-gradient(to top, color-mix(in oklab, var(--panel) 80%, var(--c)), var(--panel) 70%); } button.slot[class*="rarity"]:hover { filter: brightness(1.25); }
+.slot.spare > img { opacity: .6; } .nopic { overflow: hidden; padding: 4px; font-size: 12px; line-height: 1.15; text-align: center; color: var(--soft); }
+.slot.fresh > img { animation: arrive 420ms var(--out) both; } @keyframes arrive { from { opacity: 0; transform: translateY(-14px) scale(1.12); } }
+.holes { align-self: end; display: flex; justify-content: center; gap: 4px; padding-bottom: 7px; pointer-events: none; } .holes i { width: 9px; height: 9px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--soft); } .holes i.on { background: var(--gold); box-shadow: none; }
+.sets { position: absolute; top: 0; z-index: 1; display: flex; justify-content: center; gap: 4px; width: 16.8%; height: 4.6%; }
+.sets button { position: relative; width: 38%; height: 100%; font: 600 13px/1 var(--ui); text-align: center; color: var(--soft); border-radius: var(--r); } .sets button::after { content: ""; position: absolute; inset: -6px 0; } .sets button:hover { color: var(--text); } .sets [aria-pressed="true"] { background: var(--raised); color: var(--text); }
+.more-jewels { display: flex; flex-wrap: wrap; gap: 6px; } .more-jewels .slot { position: relative; width: 52px; height: 52px; }
+.finds { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; } .gr-all .ghead { margin: 10px 0 0; }
+.finds button { display: grid; grid-template-rows: 76px 1fr auto; justify-items: center; gap: 4px; padding: 8px; font-size: 13px; line-height: 1.25; text-align: center; background: var(--panel); border-radius: var(--r); } .finds button:hover { background: var(--raised); } .finds img { width: 100%; height: 76px; object-fit: contain; } .finds b { grid-row: 2; font-weight: 500; } .finds span { grid-row: 3; font-weight: 600; }
+
+/* Lines to open */
+.gr-row { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 12px; align-items: center; width: calc(100% + 20px); margin: 0 -10px; padding: 8px 10px; border-radius: var(--r); transition: background var(--quick); }
+.gr-row:hover { background: oklch(.22 .007 265); } .gr-row[aria-pressed="true"] { background: var(--raised); }
+.gr-row > i { width: 48px; height: 48px; display: grid; place-items: center; } .gr-row img { width: 48px; height: 48px; object-fit: contain; }
+.gr-row b, .gr-row small { display: block; overflow-wrap: anywhere; } .gr-row b { font-weight: 500; line-height: 1.25; } .gr-row small { line-height: 1.35; } .gr-row .effect { display: inline; }
+.gr-tools { display: grid; gap: 4px; } .gr-tool { width: 100%; padding: 12px 14px; background: var(--raised); border-radius: var(--r); transition: background var(--quick); } .gr-tool:hover { background: var(--line); } .gr-tool b, .gr-tool small { display: block; } .gr-tool b { font-weight: 500; }
+.gr-shelf { display: grid; align-content: start; gap: 16px; } .doll.small .holes { display: none; } .doll.small .sets button { font-size: 11px; }
+.gr-switch { display: grid; grid-template-columns: 1fr 44px; gap: 12px; align-items: center; min-height: 44px; } .gr-switch b, .gr-switch small { display: block; } .gr-switch b { font-weight: 500; }
+.gr-switch > i { width: 44px; height: 24px; border-radius: 12px; background: var(--line); transition: background var(--calm); } .gr-switch > i::before { content: ""; display: block; width: 18px; height: 18px; margin: 3px; border-radius: 50%; background: var(--text); transition: transform var(--calm) var(--out); }
+.gr-switch[aria-checked="true"] > i { background: var(--gold); } .gr-switch[aria-checked="true"] > i::before { transform: translateX(20px); background: var(--void); }
+
+/* One item: its picture, its name in the colour of its rarity, its numbers, then its modifiers. .big is the one that is open */
+.gr-open { display: grid; align-content: start; gap: 16px; padding: 4px 20px 24px; } .gr-open .win-title, .gr-open .win-sub { margin: 0; padding: 0; } .gr-open > .gr-over { margin-bottom: -8px; }
+.item-card { --c: var(--normal); display: grid; gap: 12px; width: 100%; font-size: 15px; line-height: 1.4; }
+.item-card.rarity-RARE { --c: var(--rare); } .item-card.rarity-UNIQUE { --c: var(--unique); } .item-card.rarity-MAGIC { --c: var(--magic); }
+.item-card h2 { font-size: 19px; line-height: 1.15; letter-spacing: -.02em; color: var(--c); overflow-wrap: anywhere; } .item-card header p, .card-needs { color: var(--soft); }
+.card-art { display: grid; place-items: center; min-height: 0; border-radius: var(--r); background: linear-gradient(to top, color-mix(in oklab, var(--panel) 78%, var(--c)), transparent 85%); } .card-art img { width: 100%; height: 100%; max-height: 360px; object-fit: contain; padding: 16px; }
+.card-body { display: grid; align-content: start; gap: 14px; }
+.card-nums { display: flex; flex-wrap: wrap; gap: 10px 24px; } .card-nums div { display: grid; } .card-nums dt { order: 2; color: var(--soft); font-size: 14px; } .card-nums dd { font: 600 20px/1.2 var(--ui); letter-spacing: -.02em; font-variant-numeric: tabular-nums; } .card-nums small { font-weight: 400; letter-spacing: 0; }
+.card-nums .fire { color: var(--fire); } .card-nums .cold { color: var(--cold); } .card-nums .lightning { color: var(--lightning); } .card-nums .chaos { color: var(--chaos); }
+.fixed { display: grid; gap: 4px; color: var(--soft); }
+.mods { display: grid; gap: 7px; color: var(--magic); } .mods li { position: relative; padding-left: 42px; overflow-wrap: anywhere; } .mods.flat li { padding-left: 0; } .mods small { display: block; line-height: 1.35; } .mods .down { color: var(--down); } .mods .range { font-size: .85em; color: var(--soft); }
+.tier { font: 600 13px/1.6 var(--ui); font-style: normal; color: var(--soft); } .tier.best { color: var(--gold); } .mods .tier { position: absolute; left: 0; top: 0; }
+.card-runes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; } .card-runes .holes { padding: 0; align-self: center; } .card-runes span { display: inline-flex; align-items: center; gap: 6px; } .card-runes img { width: 26px; height: 26px; object-fit: contain; }
+.item-card.big { font-size: 16px; } .item-card.big:has(.card-art) { grid-template: auto 1fr / minmax(150px, 30%) minmax(0, 1fr); gap: 14px 28px; } .big .card-art { grid-area: 1 / 1 / 3 / 2; align-self: start; min-height: 260px; } .big .card-art ~ header { grid-area: 1 / 2; padding-top: 4px; } .big .card-art ~ .card-body { grid-area: 2 / 2; }
+.big h2 { font-size: 32px; letter-spacing: -.03em; } .big .card-nums dd { font-size: 26px; } .big .card-body { gap: 20px; }
+.gr-beside { margin-top: 12px; padding: 16px; background: var(--well); border-radius: var(--r); } .gr-beside .mods { margin: 8px 0; }
+
+/* Beside a worn item */
+.gr-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 12px 12px; } .gr-tabs .gbtn { padding: 4px 14px; } .gr-tabs .gbtn:not([aria-pressed="true"]) { background: none; color: var(--soft); } .gr-tabs .gbtn:not([aria-pressed="true"]):hover { background: var(--raised); color: var(--text); }
+.look { display: grid; gap: 2px; } .look summary { list-style: none; cursor: pointer; } .look summary::-webkit-details-marker { display: none; }
+.look :is(summary, p, button) { display: grid; grid-template-columns: 30px minmax(0, 1fr) minmax(84px, auto); gap: 8px; align-items: center; width: 100%; min-height: 44px; margin: 0; padding: 6px 8px; font-size: 15px; line-height: 1.3; border-radius: var(--r); } .look details[open] { background: var(--well); border-radius: var(--r); }
+.look :is(summary, button:not(:disabled)):hover { background: var(--raised); } .look button:disabled { opacity: .5; cursor: default; } .look :is(.effect, small) { display: grid; justify-items: end; text-align: right; font-size: 14px; }
+.gr-right :is(#gear-words, #rune-words) { width: 100%; } .gr-tick { display: flex; align-items: center; gap: 10px; min-height: 44px; } .gr-tick input { width: 18px; height: 18px; accent-color: var(--gold); }
+.gr-holes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; } .gr-holes .slot-ring { width: 52px; } .gr-holes .slot-ring[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--gold); }
+#rune-list { margin-top: 8px; } .gr-rune { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px 0; line-height: 1.35; } .gr-rune > i, .gr-rune img { width: 40px; height: 40px; object-fit: contain; } .gr-rune span > * { display: block; } .gr-rune small > * { display: inline; } .gr-rune b { font-weight: 500; }
+
+/* Tools */
+.gr-find { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; } .gr-find > [type="search"] { flex: 1 1 200px; min-width: 0; } .gr-right .gr-find { padding: 0 12px; } .gr-right .gr-lead { margin: 0; }
+.gr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 4px 20px; } .gr-grid > li { min-width: 0; padding: 0 10px; }
+.gr-form { display: grid; gap: 14px; justify-items: start; } .gr-form textarea { width: 100%; resize: vertical; font-size: 15px; } .gr-form label { display: grid; gap: 6px; max-width: 100%; } .gr-form select { max-width: 100%; } .gr-form input[type="number"] { width: 84px; padding: 4px 8px; text-align: center; } .gr-form h2 { font-size: 26px; }
+.word { font-size: 26px; } .verdicts { display: grid; gap: 28px; } .verdicts li { display: grid; gap: 10px; justify-items: start; } .verdicts p { margin: 0 !important; }
+.changes { width: 100%; border-collapse: collapse; } .changes :is(th, td) { padding: 5px 0; font-weight: 400; text-align: left; } .changes thead { color: var(--soft); font-size: 14px; } .changes :is(td, thead th + th) { text-align: right; font-variant-numeric: tabular-nums; } .changes td:last-child { font-weight: 600; }
+.gr-level input { width: 84px; margin-left: 8px; } .made { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 0 24px; } .made li { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 8px; align-items: center; min-height: 52px; line-height: 1.3; } .made .free { display: block; padding: 14px 0 0 38px; color: var(--soft); }
+.gr-nudge { display: flex; gap: 4px; } .gr-nudge .gbtn { width: 44px; padding: 0; }
+.gr-search > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; } .gr-search p { margin-top: 8px; color: var(--soft); }
+
+@media (min-width: 1151px) { .gr-right .win-body { padding-bottom: 24px; } }
+@media (max-width: 1150px) { .gr-mid { grid-column: 1 / -1; order: -1; } .gr-left, .gr-right { align-self: start; } :is(.gr-left, .gr-right) .win-body, .gr-all, .gr-open { overflow: visible; } .gr-all > *, .gr-all.whole > * { width: min(100%, 640px); } .gr-shelf .doll { max-width: 420px; } }
+@media (max-width: 600px) {
+  .gr-mid, .gr-left, .gr-right { grid-column: auto; } .gr-all { padding: 0; } .gr-open { padding: 4px 8px 16px; } .gr-right { order: -1; } .finds { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .item-card.big:has(.card-art) { grid-template: auto / minmax(0, 1fr); } .big .card-art, .big .card-art ~ header, .big .card-art ~ .card-body { grid-area: auto; } .big .card-art { min-height: 0; } .big .card-art img { max-height: 180px; } .big h2 { font-size: 26px; }
+  .look :is(summary, p, button) { grid-template-columns: 30px minmax(0, 1fr); } .look :is(.effect, small) { grid-column: 2; justify-items: start; text-align: left; }
+}

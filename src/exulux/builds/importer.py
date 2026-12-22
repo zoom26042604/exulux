@@ -130,6 +130,7 @@ end
 def game_text(text: str) -> str:
     """The game leaves the quality line out when it is 0, where PoB would give the item 20% quality: say it is 0."""
     text = text.replace("\r\n", "\n")
+    text = re.sub(r"^(Rarity: \w+\n)\1+", r"\1", text)  # some builds of the web write it twice: PoB would take the second as the name
     if not text.startswith("Item Class:") or re.search(r"^Quality:", text, re.M):
         return text
     head, sep, rest = text.partition("\n--------\n")

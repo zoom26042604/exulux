@@ -3,7 +3,6 @@ const FOCUS = [["damage", "Damage first"], ["balanced", "Both equally"], ["survi
 const radios = (name, list, chosen) => list.map(([v, label]) => `<label><input type="radio" name="${name}" value="${esc(v)}"${v === chosen ? " checked" : ""}>${esc(label)}</label>`).join("");
 
 views.settings = {
-  wide: true,
   html() {
     const m = app.me, on = app.live?.on, l = app.over.league;
     return `<h1 class="away">Settings</h1><section class="win"><h2 class="win-title">${esc(m.name)}</h2><div class="win-body st-body" data-keep="settings"><form data-form="settings" class="bd-form">

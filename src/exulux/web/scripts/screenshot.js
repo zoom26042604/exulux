@@ -87,7 +87,7 @@ document.addEventListener("paste", e => {
   if (!file || !app.me || !["gear", "gems"].includes(app.view)) return;
   e.preventDefault();
   if (app.view === "gems" && !shots.open) { shots.open = true; shots.redraw(); }
-  if (app.view === "gear" && !document.querySelector("[data-shot]")) actions["find-mode"]("paste");
+  if (app.view === "gear" && bag.tool !== "check") bag.go({ tool: "check", before: null });
   shots.read(file, app.view === "gems" ? "gems" : "item");
 });
 document.addEventListener("change", e => {

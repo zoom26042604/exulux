@@ -32,7 +32,7 @@ const GUIDE = (() => {
       <li><b>Copy yours.</b> Start from your own character, then change the tree, gems and items freely. Your character does not move.</li>
       <li><b>Start from nothing</b>, and take passives one by one.</li></ul>
       ${p("A build made for the endgame is a poor guide at level 20. If its author gives one for each act, import each, and change the one you follow as you go.")}<p><a class="gbtn" href="#builds">Go to Builds</a></p>`],
-    ["Make a build better", "What to try first", p("Open the build, then look at what Passives suggests and at “What to look for” in Inventory. Path of Building tries each option on your build, and Exulux sorts the results.",
+    ["Make a build better", "What to try first", p("Open the build, then look at what Passives suggests and at “Improve first” in Inventory. Path of Building tries each option on your build, and Exulux sorts the results.",
       `In ${to("settings", "Settings")}, say what matters to you: damage, survival, or both. Also tick what usually happens in your fights, such as shocked enemies. Passives that need it count for nothing otherwise.`)],
     ["Runes and sockets", "Free power in your items", p(`Click an item in ${to("character", "Character")} and choose “Runes”. Give it the sockets it has in game, then a rune for each. Runes are sorted by what they bring you, compared with an empty socket.`,
       "If you paste an item that already has runes, Exulux finds them by their effect.",
@@ -58,7 +58,6 @@ const guide = {
   },
 };
 views.guide = {
-  wide: true,
   html: () => `<h1 class="away">How to use Exulux</h1>
     <section class="win"><h2 class="win-title">Guide</h2><div class="win-body"><ol class="gd-list">${GUIDE.map(([title, note], i) => `<li><button data-act="guide" data-v="${i}"><i class="tag">${i + 1}</i><span><b>${title}</b><small>${note}</small></span></button></li>`).join("")}</ol></div></section>
     <section class="win gd-main middle"><h2 class="win-title" id="gd-title" tabindex="-1"></h2><div class="win-body gd-text" id="gd-text"></div></section>`,

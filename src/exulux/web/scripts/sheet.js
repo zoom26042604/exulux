@@ -105,7 +105,7 @@ const sheet = {
     };
     return `<p class="ch-lead">What ${plan ? "this build" : esc(app.me.target.name)} has ${this.end(act)}, level ${g.level}.${plan && act ? " The bars fill up at the complete build." : ""}</p>
       <table class="ch-goal"><thead><tr><th scope="col">Important numbers</th>${have ? `<th scope="col">${plan ? this.column(before) : "You have"}</th>` : ""}<th scope="col">${plan ? this.column(act) : "Aim for"}</th></tr></thead><tbody>${this.GOAL.map(row).join("")}</tbody></table>
-      ${act ? `<p class="ch-note">The resistances ${plan ? "" : "to aim for "}count a campaign penalty of ${g.penalty}%. Only the one of act 5 was checked in game.</p>` : ""}${this.counted()}
+      ${act ? `<p class="ch-note">The resistances ${plan ? "" : "to aim for "}count a campaign penalty of ${g.penalty}%.</p>` : ""}${this.counted()}
       ${gap ? `<p class="ch-note down">Damage is without ${esc(gap.split(", ")[0])}: Path of Building does not know it yet.</p>` : ""}${plan ? this.notes(g.stage.notes) : ""}${this.file()}`;
   },
   settings() {
@@ -163,7 +163,6 @@ const sheet = {
 };
 
 views.character = {
-  wide: true,
   html: () => `<section class="win ch-side" id="ch-left" aria-label="Goal and settings"></section><section class="win middle ch-main" id="ch-main"></section><section class="win ch-side" id="ch-right" aria-label="Rewards and history"></section>`,
   show: () => sheet.load(),
   start() {
@@ -177,3 +176,4 @@ views.character = {
 actions["sheet-tab"] = ([side, tab]) => { sheet[side] = tab; sheet.draw(); };
 actions["sheet-set"] = v => change("update", v, "Saved");
 actions["sheet-reward"] = v => change("quest", v);
+actions.restore = v => change("restore", v, "Went back");

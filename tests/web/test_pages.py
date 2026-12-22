@@ -97,7 +97,7 @@ def test_a_section_opened_or_closed_stays_so_after_another_page(page):
             go(page, "guide")
             go(page, tab)
             assert page.eval_on_selector(section, "d => d.open") is not before, key
-    assert {"vendor", "loot", "left-out"} <= seen
+    assert {"vendor", "left-out"} <= seen
     assert page.errors == []
 
 
@@ -247,8 +247,10 @@ def test_a_finished_skill_of_the_guide_can_be_changed(page, follower):
 
 def test_the_gear_page_offers_uniques_and_the_gems_page_extra_skills(page):
     go(page, "gear")
-    offered = page.locator("[data-instead] .UNIQUE")
-    assert offered.count() and page.locator("[data-instead] .gains").first.inner_text()
+    page.click("[data-act='gear-mode'][data-v='\"aim\"']")
+    settle(page)
+    offered = page.locator(".finds .UNIQUE")
+    assert offered.count() and page.locator(".finds span").first.inner_text()
     go(page, "gems")
     aim(page)
     page.click("[data-act='gems-tab'][data-v='\"out\"']")
@@ -257,6 +259,60 @@ def test_the_gear_page_offers_uniques_and_the_gems_page_extra_skills(page):
     page.click("#extras .gm-tile >> nth=0")
     assert page.inner_text("#gem-tip h2") == extra[0] and "Why" in page.inner_text("#gem-tip")
     assert extra and not {x.lower() for x in extra} & {x.lower() for x in page.locator("#goal-gems .gm-name b").all_inner_texts()}
+    assert page.errors == []
+
+
+FOUND = """Item Class: Gloves
+Rarity: Rare
+Doom Paw
+Righteous Cuffs
+--------
+Item Level: 60
+--------
++80 to maximum Life
++35% to Fire Resistance"""
+
+
+def test_an_item_is_checked_worn_corrected_and_taken_off(page):
+    go(page, "gear")
+    page.click("[data-act='gear-tool'][data-v='\"check\"']")
+    page.fill("#item-text", FOUND)
+    page.click("[data-form='check'] button")
+    settle(page)
+    assert "Doom Paw" in page.inner_text("#gear-mid") and "Life" in page.inner_text("#gear-right")
+    page.click("[data-act='equip']")
+    settle(page)
+    page.click("[data-act='gear-edit']")
+    page.fill("#values input >> nth=0", "70")
+    page.click("#values button")
+    settle(page)
+    assert "+70 to maximum Life" in page.inner_text("#gear-mid")
+    page.click("[data-act='gear-beside'][data-v='\"uniques\"']")
+    settle(page)
+    assert page.locator("#gear-list .UNIQUE").count() > 5
+    page.click("[data-act='take-off']")
+    settle(page)
+    assert "Doom Paw" not in page.inner_text("#gear-mid")
+    assert page.errors == []
+
+
+def test_every_tool_of_the_inventory_opens_and_goes_back(page):
+    go(page, "gear")
+    for tool in ("check", "uniques", "forge", "vendor", "filter"):
+        page.click(f"[data-act='gear-tool'][data-v='\"{tool}\"']")
+        settle(page)
+        assert len(page.inner_text("#gear-mid")) > 40, tool
+        if tool == "forge":
+            page.click("#gear-list [data-act='forge-base'] >> nth=0")
+            settle(page)
+            page.click("#forge-offers [data-act='forge-add'] >> nth=0")
+            settle(page)
+            assert page.locator(".made .MAGIC").count() == 1
+            page.click("[data-act='gear-back']")
+            settle(page)
+        page.click("[data-act='gear-back']")
+        settle(page)
+        assert page.locator("#gear-mid .doll").count() == 1, tool
     assert page.errors == []
 
 

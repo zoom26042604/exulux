@@ -32,7 +32,7 @@ async function change(what, body, done) {
 }
 
 const value = v => esc(JSON.stringify(v));
-const act = (name, label, v, kind = "button") => `<button class="${kind}" data-act="${name}"${v === undefined ? "" : ` data-v="${value(v)}"`}>${label}</button>`;
+const act = (name, label, v, kind = "gbtn") => `<button class="${kind}" data-act="${name}"${v === undefined ? "" : ` data-v="${value(v)}"`}>${label}</button>`;
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const percent = x => `${x > 0 ? "+" : "−"}${Math.abs(x * 100).toFixed(Math.abs(x) < .1 ? 1 : 0)}%`;
 const gain = (x, what) => Math.abs(x ?? 0) < .0005 ? "" : `<span class="${x > 0 ? "up" : "down"}">${percent(x)} ${what}</span>`;
@@ -44,24 +44,9 @@ const span = (low, high, what) => {
 const effects = (low, high) => `<span class="effect">${span(low.dps, high.dps, "damage")} ${span(low.ehp, high.ehp, "survival")}</span>`;
 const effect = (dps, ehp) => `<span class="effect">${gain(dps, "damage")} ${gain(ehp, "survival")}${
   !gain(dps, "") && !gain(ehp, "") ? "<small>No gain that Path of Building can measure</small>" : ""}</span>`;
-// What the numbers assume about the fight, with a way to change it
-const counted = () => {
-  const when = (app.me.conditions ?? []).map(c => app.over.conditions[c]?.toLowerCase()).filter(Boolean);
-  return `<p class="hint wide">Counted against ${esc((app.over.enemies?.[app.me.enemy] ?? "bosses").toLowerCase())}${when.length ? `, when ${esc(when.join(", "))}` : ""}. <a href="#settings">Change</a></p>`;
-};
 const options = (list, chosen) => list.map(([v, label]) => `<option value="${esc(v)}"${v === chosen ? " selected" : ""}>${esc(label)}</option>`).join("");
 
 // A part folded away. The page is drawn again at each change, so what the player opened is remembered here.
 const folds = new Set();
 const fold = (key, label, html) => `<details class="fold" data-fold="${key}"${folds.has(key) ? " open" : ""}><summary>${label}</summary>${html}</details>`;
 document.addEventListener("toggle", e => { const key = e.target.dataset?.fold; if (key) folds[e.target.open ? "add" : "delete"](key); }, true);
-
-// Part calculated in the background: the rest of the page shows without waiting for it
-async function fill(id, what, html) {
-  const asked = app.me;
-  try {
-    const data = await read(what);
-    if (asked === app.me && $(id)) $(id).innerHTML = html(data);
-    return data;
-  } catch (e) { if ($(id)) $(id).innerHTML = `<p class="down">${esc(e.message)}</p>`; }
-}

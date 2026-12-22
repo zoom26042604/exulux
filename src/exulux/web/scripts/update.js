@@ -9,7 +9,7 @@ const updates = {
     if (u.step === "install") return `${title}<p>Exulux closes, then opens again by itself.</p>`;
     if (u.step === "download") return `${title}<p><progress max="${u.size}" value="${u.done}" aria-label="Download"></progress></p>
       <p class="row"><span>${Math.round(u.done / 1e6)} of ${Math.round(u.size / 1e6)} MB</span>${act("update-cancel", "Cancel", undefined, "link")}</p>`;
-    const notes = r.notes.slice(0, 4), page = `<a class="${r.possible ? "link" : "button"}" href="${esc(r.url)}" target="_blank" rel="noopener">${r.possible ? "Everything new" : "Open the download page"}</a>`;
+    const notes = r.notes.slice(0, 4), page = `<a class="${r.possible ? "link" : "gbtn"}" href="${esc(r.url)}" target="_blank" rel="noopener">${r.possible ? "Everything new" : "Open the download page"}</a>`;
     return `${title}${u.step === "failed" ? `<p class="down">${esc(u.error)}</p>` : notes.length ? `<ul>${notes.map(n => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}
       ${r.possible ? "<p>Exulux closes, installs it and opens again. Your characters stay as they are.</p>" : ""}
       <p class="row">${r.possible ? act("update-start", u.step === "failed" ? "Try again" : `Install it (${Math.round(r.file.size / 1e6)} MB)`) : ""}${page}${act("update-later", "Later", undefined, "link")}</p>`;

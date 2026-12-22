@@ -14,11 +14,9 @@ from . import lootfilter
 from .service import App
 
 # Assembly order. main.js starts the application.
-SCRIPTS = ["core", "details", "equipment", "tree", "api", "size", "panels", "hud", "now", "bench", "character", "plan", "runes", "item", "bank", "goal", "gems", "sheet", "screenshot", "campaign", "builds",
+SCRIPTS = ["core", "details", "equipment", "tree", "api", "size", "panels", "hud", "now", "bench", "plan", "gear", "item", "runes", "forge", "loot", "goal", "gems", "sheet", "screenshot", "campaign", "builds",
            "guide", "settings", "update", "main"]
-STYLES = ["frame", "pieces", "tree", "campaign", "guide", "now", "gems", "sheet", "builds"]
-# Pages that do not have the new look yet: their styles stay inside them, and the new ones stay out
-OLD_STYLES = ["base", "equipment", "details", "app", "bank", "road", "goal"]
+STYLES = ["tokens", "frame", "pieces", "tree", "campaign", "guide", "now", "gems", "sheet", "gear", "builds", "over"]
 MAX_BODY = 20_000_000
 mimetypes.add_type("image/webp", ".webp")
 mimetypes.add_type("font/woff2", ".woff2")
@@ -82,8 +80,7 @@ POST = {
 def bundle() -> dict[str, str]:
     """Script and style of the application, assembled in order."""
     read = lambda kind, names: "\n".join((WEB / kind / f"{n}.{'js' if kind == 'scripts' else 'css'}").read_text(encoding="utf-8") for n in names)
-    return {"app.js": f"(() => {{\n{read('scripts', SCRIPTS)}\n}})();\n", "app.css": "\n".join([
-        read("styles", ["tokens"]), f"@scope (.old) {{\n{read('styles', OLD_STYLES)}\n}}", f"@scope (:root) to (.old) {{\n{read('styles', STYLES)}\n}}"])}
+    return {"app.js": f"(() => {{\n{read('scripts', SCRIPTS)}\n}})();\n", "app.css": read("styles", STYLES)}
 
 
 class Handler(BaseHTTPRequestHandler):
