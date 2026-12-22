@@ -27,7 +27,7 @@ from .ahead import Ahead, Behind
 from .campaign import Campaign
 from .diskcache import DiskCache
 from .store import Store
-from .worker import Worker
+from .worker import Paused, Worker
 from .workshop import Workshop
 
 MEMORY = 40  # results kept in memory
@@ -39,6 +39,17 @@ def in_engine(f):
     def run(self, *args, **kwargs):
         return self._ask(f, self, *args, **kwargs)
     return run
+
+
+class Polite:
+    """Lua functions that let the player go first each time one is called."""
+
+    def __init__(self, lua, give_way) -> None:
+        self._lua, self._give_way = lua, give_way
+
+    def __getitem__(self, name: str):
+        self._give_way()
+        return self._lua[name]
 
 
 def _then_free(f, *args, **kwargs):
@@ -93,6 +104,8 @@ class Core:
         self.pictures = GameArt(self.assets / "items")
         self.pictures.allow(self.store.get("ask-pictures", True))
         self.advisor, self.workshop = Advisor(self.engine, self.campaign.drops.get("bases", {}).get("special")), Workshop(self.engine)
+        for part in (self.advisor, self.workshop):  # both ask PoB many short questions: a calculation in advance can stop between two
+            part._lua = Polite(part._lua, self._give_way)
         gems = self.advisor.gems()
         # Several gems can have one name: the gem the player finds, not the one a unique triggers, and else always the same one
         self.gem_ids: dict[tuple[str, bool], str] = {}
@@ -111,6 +124,13 @@ class Core:
                 self.areas[a["act"], a["name"]] = a
         self.links, self.starts = self.advisor.links()
         self.sid = {v: k for k, v in self.tree.by_string_id.items()}
+
+    def _give_way(self) -> None:
+        try:
+            self._thread.give_way()
+        except Paused:
+            self._loaded = None  # the build in PoB may be half changed
+            raise
 
     def _ask(self, f, *args, page: bool = False, **kwargs) -> Any:
         """Runs `f` in PoB's thread, after what it is already doing. From that thread, runs it at once: waiting for itself would never end."""
@@ -139,7 +159,7 @@ class Core:
     def _load(self, state: dict) -> list[str]:
         key = self._key(state)
         if not self._loaded or self._loaded[0] != key:
-            self._thread.give_way()
+            self._give_way()
             self._loaded = None
             self._loaded = (key, load_into_engine(self.engine, char.to_build(state, self.campaign), self.tree))
         return self._loaded[1]

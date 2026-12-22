@@ -10,17 +10,18 @@ _NOW, _PAGE, _AHEAD, _END = range(4)
 
 
 class Paused(Exception):
-    """A calculation made in advance gave its place to what the player asked for."""
+    """A calculation gave its place to something more urgent."""
 
 
 class Worker:
     """Does one thing at a time: first the changes, in order, then the pages, starting with the last one asked,
-    and what is calculated in advance when nothing else is left."""
+    and what is calculated in advance when nothing else is left. A page can stop halfway for something more urgent: it starts
+    again after it, from the results it already kept."""
 
     def __init__(self) -> None:
         self._queue: PriorityQueue = PriorityQueue()
         self._number, self._lock, self._closed = count(1), Lock(), False
-        self._ahead = False  # what runs now was asked in advance
+        self._running = _NOW, 0  # place in the queue of what runs now
         self._thread = Thread(target=self._run, name="Path of Building", daemon=True)
         self._thread.start()
 
@@ -39,8 +40,17 @@ class Worker:
 
     def give_way(self) -> None:
         """Called where a calculation can stop without harm: what it already found is kept."""
-        if self._ahead and self.waiting():
+        rank = self._running[0]
+        if rank == _NOW:
+            return
+        with self._queue.mutex:
+            urgent = bool(self._queue.queue) and self._queue.queue[0][:2] < self._running
+        if urgent or self._closed and rank == _AHEAD:
             raise Paused
+
+    def ahead(self) -> bool:
+        """True while what runs was asked in advance."""
+        return self._running[0] == _AHEAD
 
     def inside(self) -> bool:
         """True when called from this thread, which must not wait for itself."""
@@ -56,13 +66,18 @@ class Worker:
 
     def _run(self) -> None:
         while True:
-            rank, _, job = self._queue.get()
+            rank, order, job = self._queue.get()
             if job is None:
                 return
-            self._ahead = rank == _AHEAD
+            self._running = rank, order
             answer, f, args, kwargs = job
             try:
                 result = f(*args, **kwargs)
+            except Paused as e:
+                if rank == _PAGE:
+                    self._queue.put((rank, order, job))
+                else:
+                    answer.set_exception(e)
             except BaseException as e:  # given back to the one who asked
                 answer.set_exception(e)
             else:

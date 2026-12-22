@@ -100,7 +100,7 @@ def test_what_is_calculated_in_advance_gives_way_and_ends_up_known(tmp_path):
         compute = app._compute
 
         def slow(state, what, f):  # the player asks for something as soon as the first act is on its way
-            if app._thread._ahead and what.startswith("goal") and not asked:
+            if app._thread.ahead() and what.startswith("goal") and not asked:
                 asked.append(app._thread.submit(lambda: wait.set() or "changed"))
             return compute(state, what, f)
         app._compute = slow
@@ -127,3 +127,37 @@ def test_closing_does_not_wait_for_what_is_calculated_in_advance(tmp_path):
     before = time.monotonic()
     app.close()
     assert time.monotonic() - before < 5
+
+
+def test_a_change_does_not_wait_for_a_whole_page_calculated_in_advance(tmp_path):
+    app = App(tmp_path / "assets", Store(tmp_path / "c.db"), log=tmp_path / "none.txt")
+    try:
+        id, started = app.create("Eve", "Druid"), threading.Event()
+        app.select(id)
+        asked = []
+        app.advisor.gear = lambda weight: [started.set() or time.sleep(.1) or asked.append(1) or app.advisor.tree_sockets() for _ in range(100)]
+        app.ahead.start()
+        assert started.wait(60)
+        app.update(id, {"level": 5})
+        assert len(asked) < 20  # stopped between two questions
+    finally:
+        app.close()
+
+
+def test_a_page_lets_a_change_go_first_and_is_still_answered(app):
+    id, turns, inside = app.create("Fay", "Druid"), [], threading.Event()
+
+    def compute():
+        turns.append(1)
+        inside.set()
+        for _ in range(100 if len(turns) == 1 else 1):
+            time.sleep(.05)
+            app._give_way()
+        return ["done"]
+    with ThreadPoolExecutor(1) as other:
+        page = other.submit(app._remember, app.store.state(id), "slow page", compute)
+        assert inside.wait(10)
+        before = time.monotonic()
+        app.update(id, {"level": 7})
+        assert time.monotonic() - before < 4
+        assert page.result(20) == ["done"] and len(turns) == 2
