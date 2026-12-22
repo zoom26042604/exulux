@@ -2,6 +2,10 @@
 
 Versions follow [SemVer](https://semver.org): something new raises the middle number, a fix or new game data raises the last one. They do not follow the versions of the game.
 
+## Unreleased
+
+- Loot filter: Exulux writes a whole filter of its own for a build, which changes with each act. It shows the build's gear first, then currency, uniques, gems and gear of the kind the build wears, and hides the rest once the campaign is over. You can still keep the filter you use behind the build's lines.
+
 ## 2.0.1 (2026-12-22)
 
 - Changing page while Exulux opened, created or deleted a character could stop with an error. It now waits for the new character.

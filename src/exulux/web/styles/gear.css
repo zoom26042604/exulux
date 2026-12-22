@@ -67,12 +67,13 @@ button.slot:hover { background: var(--raised); } .slot[aria-pressed="true"] { bo
 /* Tools */
 .gr-find { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; } .gr-find > [type="search"] { flex: 1 1 200px; min-width: 0; } .gr-right .gr-find { padding: 0 12px; } .gr-right .gr-lead { margin: 0; }
 .gr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 4px 20px; } .gr-grid > li { min-width: 0; padding: 0 10px; }
-.gr-form { display: grid; gap: 14px; justify-items: start; } .gr-form textarea { width: 100%; resize: vertical; font-size: 15px; } .gr-form label { display: grid; gap: 6px; max-width: 100%; } .gr-form select { max-width: 100%; } .gr-form input[type="number"] { width: 84px; padding: 4px 8px; text-align: center; } .gr-form h2 { font-size: 26px; }
+.gr-form { display: grid; gap: 14px; justify-items: start; } .gr-form textarea { width: 100%; resize: vertical; font-size: 15px; } .gr-form label { display: grid; grid-template-columns: minmax(0, auto); gap: 6px; max-width: 100%; } .gr-form select { width: 100%; max-width: 100%; min-width: 0; } .gr-form input[type="number"] { width: 84px; padding: 4px 8px; text-align: center; } .gr-form h2 { font-size: 26px; }
 .word { font-size: 26px; } .verdicts { display: grid; gap: 28px; } .verdicts li { display: grid; gap: 10px; justify-items: start; } .verdicts p { margin: 0 !important; }
 .changes { width: 100%; border-collapse: collapse; } .changes :is(th, td) { padding: 5px 0; font-weight: 400; text-align: left; } .changes thead { color: var(--soft); font-size: 14px; } .changes :is(td, thead th + th) { text-align: right; font-variant-numeric: tabular-nums; } .changes td:last-child { font-weight: 600; }
 .gr-level input { width: 84px; margin-left: 8px; } .made { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 0 24px; } .made li { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 8px; align-items: center; min-height: 52px; line-height: 1.3; } .made .free { display: block; padding: 14px 0 0 38px; color: var(--soft); }
 .gr-nudge { display: flex; gap: 4px; } .gr-nudge .gbtn { width: 44px; padding: 0; }
 .gr-search > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; } .gr-search p { margin-top: 8px; color: var(--soft); }
+.gr-looks { display: grid; justify-items: start; gap: 6px; margin-top: 10px; } .gr-looks li { padding: 3px 14px; border: 1px solid; font: 17px/1.4 var(--game); }
 
 @media (min-width: 1151px) { .gr-right .win-body { padding-bottom: 24px; } }
 @media (max-width: 1150px) { .gr-mid { grid-column: 1 / -1; order: -1; } .gr-left, .gr-right { align-self: start; } :is(.gr-left, .gr-right) .win-body, .gr-all, .gr-open { overflow: visible; } .gr-all > *, .gr-all.whole > * { width: min(100%, 640px); } .gr-shelf .doll { max-width: 420px; } }

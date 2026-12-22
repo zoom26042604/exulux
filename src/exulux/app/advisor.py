@@ -361,6 +361,17 @@ local function rare(base)
   return false
 end
 
+-- Every base that drops, for the loot filter
+function A.bases()
+  local out = {}
+  for key, b in pairs(data.itemBases) do
+    if b.name and not b.hidden and not b.name:find("^Rune[fm]") and not key:find("Unique") and not key:find("Demigod") and not key:find("Verisium") then
+      out[b.name] = { type = b.type, sub = b.subType or "", level = b.req and b.req.level or 1, special = rare(b) }
+    end
+  end
+  return json.encode(out)
+end
+
 -- Best base of the same kind a character of this level can wear
 local function topBase(base, level)
   local best, top
@@ -717,6 +728,9 @@ class Advisor:
 
     def _call(self, name: str, *args):
         return call(self._lua, name, *args)
+
+    def bases(self) -> dict[str, dict]:
+        return self._call("bases")
 
     def route(self, targets: set[int], points: int, weight: float, reach: int = 7, strict: bool = False) -> list[dict]:
         """Next passives to take in the target tree, in order. Without a target: the best notables up to `reach` points away."""
