@@ -7,7 +7,7 @@ const equipment = {
   chosen: "Body Armour",
 
   html: () => `<section id="equipment">${numbers.head()}<div class="sheet"><div class="bag"><div class="sets" id="sets"></div><div class="gear" id="gear"></div>
-      <div id="jewels"></div><p class="hint" id="gear-note"></p></div><div class="card" id="item" aria-live="polite"></div><div class="figures" id="figures"></div></div></section>`,
+      <div id="jewels"></div><p class="hint" id="gear-note"></p></div><div class="card" id="item" aria-live="polite"></div><div class="figures" id="figures"></div></div><div id="all-stats"></div></section>`,
 
   hasPanel: () => $("item").offsetParent !== null,
   find: name => stage().items.find(i => i.slot === name),

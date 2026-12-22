@@ -13,9 +13,9 @@
   .goal-stats th { text-align: left; font-weight: 400; padding: .125rem 0; }
   .goal-stats thead th { color: var(--text-soft); }
   .goal-stats td, .goal-stats thead th:not(:first-child) { text-align: right; padding-left: 1rem; }
-  .goal-gear { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr)); gap: var(--gap-4); margin-bottom: var(--gap-3); }
-  .goal-gear > li { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); gap: var(--gap-2); align-items: start; line-height: 1.4; }
-  .goal-gear .pic { display: grid; place-items: center; width: 4.5rem; min-height: 6rem; padding: .25rem; background: var(--ground-deep); }
+  .goal-gear { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); gap: var(--gap-3) var(--gap-3); margin-bottom: var(--gap-3); }
+  .goal-gear > li { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr); gap: var(--gap-2); align-items: start; line-height: 1.35; }
+  .goal-gear .pic { display: grid; place-items: center; width: 3.5rem; min-height: 4.5rem; padding: .25rem; background: var(--ground-deep); }
   .goal-gear .pic:hover { background: var(--panel-high); }
   .goal-gear .pic img { max-width: 100%; max-height: 8rem; object-fit: contain; }
   .goal-gear .base { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .625rem; }
@@ -40,6 +40,14 @@
   #goal-gems { margin-bottom: var(--gap-4); }
   #goal-gems:empty { display: none; }
   #goal-gems h2 { margin-bottom: var(--gap-2); }
+  #goal-gems > p { margin-bottom: var(--gap-2); }
+  .have { padding-left: 4rem; }
+  .goal-gems [data-act="drop-gem"]:not(:hover) { color: var(--text-soft); }
+  .to-get { display: grid; margin-top: .25rem; padding-left: 4rem; }
+  .to-get li { display: flex; align-items: center; justify-content: space-between; gap: var(--gap-2); min-height: 2rem; }
+  .to-get li > button:first-child { gap: .5rem; text-align: left; --gem: 1.75rem; }
+  .to-get li > .link { flex: none; }
+  @media (max-width: 30rem) { .to-get { padding-left: 1.5rem; } }
   .goal-gems { grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: var(--gap-3); margin-bottom: var(--gap-2); }
   .with .missing { opacity: .45; }
   .with .missing:hover, .with .missing:focus-visible { opacity: 1; }
@@ -47,9 +55,16 @@
   .tree-which { position: absolute; left: 50%; top: var(--gap-2); translate: -50% 0; display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0 1rem; padding: .375rem .75rem; background: var(--ground); }
   .tree-which[hidden] { display: none; }
   .tree-which .chosen { color: var(--gold-bright); }
-  .loot { margin-top: var(--gap-5); }
-  .play { margin-top: var(--gap-4); max-width: 52rem; }
-  .play h4 { margin: var(--gap-3) 0 var(--gap-1); color: var(--gold); font-weight: 400; }
+  .gains { display: flex; flex-wrap: wrap; gap: 0 .75rem; font-variant-numeric: tabular-nums; }
+  .gains small { color: var(--text-soft); }
+  #extras { margin-top: var(--gap-3); }
+  #extras > ul { margin-top: var(--gap-2); }
+  #extras li > p { padding-left: 4rem; margin-top: .25rem; }
+  @media (max-width: 30rem) { #extras li > p { padding-left: 0; } }
+  .loot { margin-top: var(--gap-2); }
+  .play { margin-top: var(--gap-3); }
+  .fights { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr)); gap: var(--gap-3) var(--gap-5); }
+  .play h4 { margin: var(--gap-2) 0 var(--gap-1); color: var(--gold); font-weight: 400; }
   .play ol { display: grid; gap: .5rem; list-style: none; }
   .play li { display: grid; grid-template-columns: 2.25rem 1fr; gap: .75rem; align-items: center; --gem: 2.25rem; }
   .play li p { margin: 0; }

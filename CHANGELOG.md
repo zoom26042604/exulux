@@ -2,6 +2,24 @@
 
 Versions follow [SemVer](https://semver.org): something new raises the middle number, a fix or new game data raises the last one. They do not follow the versions of the game.
 
+## 1.8.0 (2026-12-22)
+
+- “Gear to aim for” shows, under each rare, the uniques that are as good by that act or make you much faster, with what they change and the lines Path of Building does not count. A unique of a build has a rare to take its place.
+- The Gems page suggests skills outside the build: to move faster, for bosses and to stay alive. Some go in the second weapon set, such as Pounce with a talisman, to run maps as a Werewolf.
+- Path of Building 0.27.0: it knows the new and changed uniques of 1.0, and calculates Toxic Growth, Necrotic Poison and Plague Bearer better.
+- The guide of the Gems page fills your character: “I have it” on each skill gem and each support, one at a time as you find them, and “Take out” to go back. A support takes the place of its lesser version. The gems on your character, below, follow at once, and what you are trying there is kept.
+- The Now page fits on about one screen: passives, gems and gear side by side. A gem for a later level is folded under “Later”. The Character, Gems and Gear pages are shorter too, and what you unfold stays open.
+- The Now page advised the same gem once per act when a build changes its supports act by act. It now shows only the supports for your level, with the right number of sockets.
+- The Gems page gave the level of the latest supports as the level of the gem: “from level 46” for a gem used since act 1.
+- The Gems page shows the error when a calculation fails, instead of “Calculating”.
+- Pages already calculated, and the list of characters, open at once while Path of Building calculates something else. They used to wait for it to finish.
+- The page you are looking at is calculated first: pages you already left wait, and a change to your character goes before them.
+- The campaign act by act is calculated almost twice as fast.
+- Changing the level or another setting during a calculation waits for its turn. It could change the build being calculated, and give wrong numbers.
+- The Gems page works again for a character with a gem that a patch removed from Path of Building. It used to say “Calculating” forever.
+- When Path of Building has several gems with one name, such as Spark, Exulux always shows and saves the one you can find, not the one a unique triggers. It could change from one start to the next. The same goes for the bosses of a campaign zone, which were sometimes missing.
+- The file of your characters has a format number. From this version on, Exulux refuses a file written in a newer format than its own, instead of risking damage to it.
+
 ## 1.7.1 (2026-12-21)
 
 - The vendor search is also on the Now page, and follows the act the character is in: at level 10 it looks for what helps in act 1, not for what the finished build wants.

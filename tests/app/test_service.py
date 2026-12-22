@@ -15,6 +15,7 @@ from exulux.app.campaign import Campaign
 from exulux.app.server import make_server
 from exulux.app.service import App
 from exulux.app.store import Store
+from exulux.builds.build_file import BuildFile
 from exulux.builds.share_code import encode_pob_code
 from exulux.league import active_league
 
@@ -208,6 +209,23 @@ def test_server_is_local_only(app, id):
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_a_gem_is_advised_once_with_the_sockets_of_the_level(app, monkeypatch):
+    """A build that changes supports act by act gives each skill one line: what it uses now, or else first."""
+    gems = {name: gem for (name, support), gem in app.gem_ids.items() if not support}
+    supports = [app.support_ids[n] for n in ("Fire Attunement", "Brutality I", "Heavy Swing", "Close Combat I")]
+    entry = lambda name, low, high, n: {"id": gems[name], "support_skills": supports[:n], "level_interval": [low, high]}
+    build = {"name": "Staged", "ascendancy": "", "passives": [], "inventory_slots": [], "skills": [
+        entry("Boneshatter", 1, 32, 1), entry("Boneshatter", 33, 100, 4), entry("Rolling Slam", 1, 32, 4), entry("Rolling Slam", 33, 100, 4)]}
+    monkeypatch.setattr(app, "_own_dps", lambda state, index: 5000)
+    monkeypatch.setattr(app, "_fit", lambda skill, level, sockets: skill["support_skills"][:sockets])
+    monkeypatch.setattr(app.campaign, "allows", lambda what, level: 4 if level > 100 else 2)
+    state = {"level": 20, "build": {"skills": [{"id": gems["Boneshatter"], "support_skills": []}]}}
+    advice = app._gem_advice(state, BuildFile.from_dict(build))
+    assert [g["skill"] for g in advice] == ["Boneshatter", "Rolling Slam"]
+    assert len(advice[0]["supports"]) == 1  # the supports of now, not those of level 33
+    assert len(advice[1]["supports"]) == 2  # the damage of the first skill must not be read as a level
 
 
 def test_planned_build_is_a_target_and_travels_in_a_copy(app, id):
@@ -570,3 +588,27 @@ def test_a_skill_with_other_supports_in_early_acts_stays_the_main_skill(tmp_path
         assert acts[0] == "Ice Shot" and len(app.goal(plan, 4)["skills"][0]["supports"]) == 4
     finally:
         app.close()
+
+
+def test_gems_page_works_with_a_gem_path_of_building_no_longer_has(app):
+    """A patch can remove a gem that a character still has: the others can be tried and changed all the same."""
+    old = app.create("Old gems", text=(SAMPLE / "late.build").read_text(encoding="utf-8"), plan=True)
+    skills = app.character(old)["skills"]
+    assert any("SupportGemImaginary" in s["supports"] for s in skills)
+    assert app.bench(old, skills, 0)["now"]["dps"] > 0
+    app.skills(old, [skills[0] | {"level": 12}, *skills[1:]])
+    after = app.character(old)["skills"]
+    assert after[0]["level"] == 12 and [s["supports"] for s in after] == [s["supports"] for s in skills]
+    with pytest.raises(ValueError, match="does not have"):
+        app.bench(old, [skills[0] | {"supports": ["Never heard of it"]}], 0)
+
+
+def test_a_gem_with_other_supports_later_is_used_from_its_first_entry(app):
+    gem = next(gem for (name, support), gem in app.gem_ids.items() if name == "Boneshatter" and not support)
+    support = app.support_ids["Brutality I"]
+    id = app.create("Staged gem", "Warrior", plan=True)
+    state = app.store.state(id) | {"level": 65}
+    state["build"]["skills"] = [{"id": gem, "support_skills": [], "level_interval": [1, 32]}, {"id": gem, "support_skills": [support], "level_interval": [33, 100]}]
+    app.store.save(id, state, "Staged")
+    assert [s["from"] for s in app.goal(id)["skills"]] == [1]
+    app.delete(id)

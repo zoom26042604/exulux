@@ -136,13 +136,17 @@ return json.encode(out)
 _GEM_LUA = r'''
 local json = require "dkjson"
 return function(name)
-  for _, gem in pairs(build.data.gems) do
-    if gem.name == name then
-      local e = gem.grantedEffect
-      return json.encode({ name = name, icon = e.icon, text = e.description, tags = gem.tagString,
-        support = e.support and true or false, str = gem.reqStr, dex = gem.reqDex, int = gem.reqInt })
+  local gem, first
+  for id, g in pairs(build.data.gems) do
+    if g.name == name then
+      local rank = (g.uniqueTriggered and "1" or "0") .. id  -- several gems can have one name: never the one a unique triggers
+      if not first or rank < first then gem, first = g, rank end
     end
   end
+  if not gem then return end
+  local e = gem.grantedEffect
+  return json.encode({ name = name, icon = e.icon, text = e.description, tags = gem.tagString,
+    support = e.support and true or false, str = gem.reqStr, dex = gem.reqDex, int = gem.reqInt })
 end
 '''
 

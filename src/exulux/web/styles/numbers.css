@@ -17,8 +17,13 @@
   .figures .resists dd { color: var(--text); }
   .figures .resists dd small { display: inline; margin-left: .25rem; }
   /* The rest of the panel, by group, as the game lists it */
-  .all-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: var(--gap-3) var(--gap-4); grid-column: 1 / -1; }
-  .all-stats h3 { font-size: var(--s); color: var(--text-soft); text-transform: uppercase; letter-spacing: .06em; margin-bottom: var(--gap-1); }
+  .all-stats { columns: 14rem; column-gap: var(--gap-4); margin-top: var(--gap-4); }
+  .all-stats section { break-inside: avoid; margin-bottom: var(--gap-3); }
+  .all-stats dl { display: grid; gap: .2rem; }
+  .all-stats dl > div { display: flex; justify-content: space-between; gap: var(--gap-2); line-height: 1.35; }
+  .all-stats dt { color: var(--text-soft); }
+  .all-stats dd { text-align: right; }
+  .all-stats h3 { font-size: 1.0625rem; color: var(--gold); margin-bottom: var(--gap-1); }
   .all-stats dl { font-size: var(--s); }
   .all-stats dd small { display: inline; margin-left: .25rem; }
   .limits summary { cursor: pointer; padding: .375rem 0; color: var(--text-soft); font-size: var(--s); }

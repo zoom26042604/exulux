@@ -11,6 +11,23 @@ from .advisor import GAIN_LUA, call
 _LUA = ROLLS_LUA + PARTS_LUA + GAIN_LUA + r'''
 local W = {}
 
+local function weapons(e)
+  local out = arr()
+  for k in pairs(e.weaponTypes or {}) do out[#out + 1] = k end
+  table.sort(out)
+  return out
+end
+
+-- Attributes for the lowest gem level the game gives
+local function needs(g, first)
+  local out = setmetatable({}, { __jsontype = "object" })
+  for k, multi in pairs({ Str = g.reqStr, Dex = g.reqDex, Int = g.reqInt }) do
+    local n = calcLib.getGemStatRequirement(first.levelRequirement or 0, multi or 0, false)
+    if n > 0 then out[k] = n end
+  end
+  return out
+end
+
 -- Gems a player can socket. `from`: level of the character that can use it.
 -- A skill gem of tier N needs at least an uncut gem of level N, and that level sets the requirement.
 function W.gems()
@@ -22,7 +39,7 @@ function W.gems()
       out[#out + 1] = { name = g.name, support = e.support and true or false, icon = e.icon, text = e.description, tags = g.tagString,
         str = g.reqStr, dex = g.reqDex, int = g.reqInt, tier = g.Tier, family = g.gemFamily, lineage = g.tags.lineage,
         meta = (g.tagString or ""):find("Meta") and true or nil, from = first and first.levelRequirement or nil,
-        spirit = first and first.spiritReservationFlat or nil }
+        spirit = first and first.spiritReservationFlat or nil, weapons = weapons(e), needs = first and needs(g, first) or nil }
     end
   end
   table.sort(out, function(a, b) return a.name < b.name end)
@@ -154,6 +171,108 @@ function W.uniques(slotName, weight)
   return json.encode(list)
 end
 
+-- Lines of a unique that Path of Building reads but does not calculate, or not in full
+local function uncounted(item)
+  local out = arr()
+  for _, l in ipairs(item.explicitModLines or {}) do if item:CheckModLineVariant(l) and l.extra then out[#out + 1] = poe2_shown(l) end end
+  return out
+end
+function W.uncounted(name)
+  local item = main.uniqueDB.list[name]
+  for _, u in pairs(item and {} or main.uniqueDB.list) do if u.title == name then item = u end end
+  return json.encode(item and uncounted(item) or arr())
+end
+
+local function short(from, to)
+  local out = 0
+  for _, a in ipairs({ "Str", "Dex", "Int" }) do
+    local want = finite(to["Req" .. a])
+    if want > finite(to[a]) and finite(from[a]) >= finite(from["Req" .. a]) then out = out + (want - finite(to[a])) / want end
+  end
+  return out
+end
+
+-- Uniques of the same kind as the worn item, compared with it: those a character of this level can wear and find.
+-- `campaign`: without what the bosses of the endgame drop.
+function W.alternatives(slotName, top, campaign, league, weight)
+  local slot = build.itemsTab.slots[slotName]
+  local worn = slot and build.itemsTab.items[slot.selItemId]
+  local list = arr()
+  if not worn or not worn.base then return json.encode(list) end
+  local calc, base = build.calcsTab:GetMiscCalculator()
+  local from = {}
+  for _, k in ipairs({ "CombinedDPS", "TotalEHP", "MovementSpeedMod", "Str", "Dex", "Int", "ReqStr", "ReqDex", "ReqInt" }) do from[k] = base[k] end
+  for key, known in pairs(main.uniqueDB.list) do
+    local source = known.source
+    if known.base and known.base.type == worn.base.type and level(known) <= top and build.itemsTab:IsItemValidForSlot(known, slotName)
+      and not (source and (source:find("No longer") or campaign and source:find("Drops from"))) then
+      local ok, out = pcall(function() return calc({ repSlotName = slotName, repItem = new("Item"):Item(uniqueText(known)) }, false) end)
+      if ok and short(from, out) == 0 then
+        local u = gain(from, out, weight)
+        u.speed = finite(out.MovementSpeedMod) - finite(from.MovementSpeedMod)
+        u.name, u.base, u.level, u.fresh, u.lines, u.uncounted = known.title, known.baseName, level(known), known.league == league, arr(), uncounted(known)
+        u.source = source and source:gsub("%a+{([^}]*)}", "%1") or nil
+        for _, lines in ipairs({ known.implicitModLines, known.explicitModLines }) do
+          for _, l in ipairs(lines) do if known:CheckModLineVariant(l) then u.lines[#u.lines + 1] = l.line end end
+        end
+        list[#list + 1] = u
+      end
+    end
+  end
+  table.sort(list, function(a, b) return a.score == b.score and a.name < b.name or a.score > b.score end)
+  return json.encode(list)
+end
+
+-- The rare to aim for in the place of a unique: the modifiers that help most, one tier below the best this level gives
+function W.rare(slotName, baseName, top, weight)
+  local function made(mods)
+    local t = { "Rarity: RARE", "Goal", baseName, "Item Level: " .. top }
+    for _, m in ipairs(mods) do for _, l in ipairs(m) do t[#t + 1] = itemLib.applyRange(l, 0.5) end end
+    return new("Item"):Item(poe2_whole(table.concat(t, "\n")))
+  end
+  local blank, series = made({}), {}
+  for id, m in pairs(blank.affixes or {}) do
+    if (m.type == "Prefix" or m.type == "Suffix") and m.weightKey and m.level <= top and blank:GetModSpawnWeight(m) > 0 then
+      local key = m.type .. table.concat(m, "|"):gsub("%d[%d%.]*", "#")
+      series[key] = series[key] or {}
+      table.insert(series[key], { m = m, id = id })
+    end
+  end
+  local pool = {}
+  for key, tiers in pairs(series) do
+    table.sort(tiers, function(a, b) return a.m.level == b.m.level and a.id < b.id or a.m.level > b.m.level end)
+    pool[#pool + 1] = { key = key, m = (tiers[2] or tiers[1]).m }
+  end
+  table.sort(pool, function(a, b) return a.key < b.key end)
+  local calc, base = build.calcsTab:GetMiscCalculator()
+  local from = {}
+  for _, k in ipairs({ "CombinedDPS", "TotalEHP", "Str", "Dex", "Int", "ReqStr", "ReqDex", "ReqInt" }) do from[k] = base[k] end
+  local function try(mods)
+    local out = calc({ repSlotName = slotName, repItem = made(mods) }, false)
+    local g = gain(from, out, weight)
+    return g, g.score - short(from, out)
+  end
+  local chosen, count, groups = {}, { Prefix = 0, Suffix = 0 }, {}
+  local now, best = try(chosen)
+  for _ = 1, 6 do
+    local pick, more, value
+    for _, p in ipairs(pool) do
+      if not groups[p.m.group] and count[p.m.type] < 3 then
+        chosen[#chosen + 1] = p.m
+        local g, score = try(chosen)
+        chosen[#chosen] = nil
+        if not value or score > value then pick, more, value = p.m, g, score end
+      end
+    end
+    if not pick or value <= best then break end
+    chosen[#chosen + 1], groups[pick.group], count[pick.type] = pick, true, count[pick.type] + 1
+    now, best = more, value
+  end
+  now.base, now.lines = baseName, arr()
+  for _, m in ipairs(chosen) do for _, l in ipairs(m) do now.lines[#now.lines + 1] = l end end
+  return json.encode(now)
+end
+
 -- A rare made of chosen modifiers: its text, and what each other modifier would add to it
 function W.forge(slotName, baseName, ids, itemLevel, weight)
   ids = json.decode(ids)
@@ -224,11 +343,12 @@ end
 -- Zones of the campaign: level and bosses, by act and name
 function W.areas()
   local out = arr()
-  for _, a in pairs(data.worldAreas) do
+  for id, a in pairs(data.worldAreas) do
     if a.act and a.baseName and a.baseName ~= "" and not a.isMap and not a.isHideout then
-      out[#out + 1] = { act = a.act, name = a.baseName, level = a.level, bosses = arr(a.bossVarieties) }
+      out[#out + 1] = { act = a.act, name = a.baseName, level = a.level, bosses = arr(a.bossVarieties), id = id }
     end
   end
+  table.sort(out, function(a, b) return a.level == b.level and a.id < b.id or a.level < b.level end)
   return json.encode(out)
 end
 return W
@@ -262,6 +382,17 @@ class Workshop:
     def forge(self, slot: str, base: str, mods: list[str], level: int, weight: float) -> dict:
         """Text of a rare with these modifiers, and the modifiers that can still be added. {"error": reason} if impossible."""
         return call(self._lua, "forge", slot, base, json.dumps(mods), level, weight)
+
+    def alternatives(self, slot: str, level: int, campaign: bool, league: str, weight: float) -> list[dict]:
+        """Uniques in the place of the worn item, most useful first: gains, lines, those PoB does not count, and where they drop."""
+        return call(self._lua, "alternatives", slot, level, campaign, league, weight)
+
+    def uncounted(self, name: str) -> list[str]:
+        return call(self._lua, "uncounted", name)
+
+    def rare(self, slot: str, base: str, level: int, weight: float) -> dict:
+        """The rare to aim for in the place of a unique, compared with it."""
+        return call(self._lua, "rare", slot, base, level, weight)
 
     def lines(self) -> list[str]:
         return call(self._lua, "lines")

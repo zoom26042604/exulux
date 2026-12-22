@@ -317,10 +317,8 @@ end
 -- below the best that drops by then, never better than in the build. Nothing if a unique or a charm asks for more.
 local function shape(line) return (line:gsub("%(%-?[%d%.]+%-%-?[%d%.]+%)", "#"):gsub("%d[%d%.]*", "#")) end
 
-local function earlier(base, level)
-  local wanted = base.req and base.req.level or 0
-  if wanted <= level then return base.name end
-  if base.type == "Charm" or base.type == "Jewel" then return end
+-- Best base of the same kind a character of this level can wear
+local function topBase(base, level)
   local best, top
   for key, b in pairs(data.itemBases) do
     local l = b.req and b.req.level or 0
@@ -329,6 +327,21 @@ local function earlier(base, level)
       and (not top or l > top or l == top and b.name < best) then best, top = b.name, l end
   end
   return best
+end
+
+local function earlier(base, level)
+  local wanted = base.req and base.req.level or 0
+  if wanted <= level then return base.name end
+  if base.type == "Charm" or base.type == "Jewel" then return end
+  return topBase(base, level)
+end
+
+-- For the rare that takes the place of a unique. Rings, amulets and belts keep their base: its own bonus is why it was chosen.
+function A.topBase(slotName, level)
+  local item = build.itemsTab.items[build.itemsTab.slots[slotName].selItemId]
+  if not item or not item.base then return end
+  local jewellery = ({ Ring = true, Amulet = true, Belt = true })[item.base.type]
+  return json.encode(jewellery and item.base.name or topBase(item.base, level))
 end
 
 -- `sockets`: how many it can have. `best`: 1 for the lesser runes, 2 for the plain ones, 3 for the greater ones, 4 for the perfect ones
@@ -564,7 +577,7 @@ function A.gems()
   local out = arr()
   for _, gem in pairs(build.data.gems) do
     local e = gem.grantedEffect
-    if gem.gameId and e and not e.hidden then out[#out + 1] = { id = gem.gameId, name = gem.name, support = e.support and true or false } end
+    if gem.gameId and e and not e.hidden then out[#out + 1] = { id = gem.gameId, name = gem.name, support = e.support and true or false, triggered = gem.uniqueTriggered and true or nil } end
   end
   table.sort(out, function(a, b) return a.name == b.name and a.id < b.id or a.name < b.name end)
   return json.encode(out)
@@ -625,6 +638,9 @@ class Advisor:
     def sockets(self, slot: str, names: list[str]) -> dict:
         """Changes the sockets of the worn item: {"raw": text} or {"error": reason}."""
         return self._call("sockets", slot, json.dumps(names))
+
+    def top_base(self, slot: str, level: int) -> str | None:
+        return self._call("topBase", slot, level)
 
     def unique(self, name: str) -> str | None:
         return self._call("unique", name)

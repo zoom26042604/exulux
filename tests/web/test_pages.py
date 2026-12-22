@@ -1,0 +1,236 @@
+"""Every page of the interface, opened in Edge: the engine of the application's own window, already part of Windows 11."""
+import threading
+import time
+from pathlib import Path
+
+import pytest
+from playwright.sync_api import sync_playwright
+
+from exulux.app.server import make_server
+from exulux.app.service import App
+from exulux.app.store import Store
+
+SAMPLE = Path(__file__).parents[1] / "fixtures" / "builds" / "sample" / "late.build"
+TABS = ["now", "campaign", "passives", "gems", "gear", "character", "builds", "guide", "settings"]
+WAIT = 60  # seconds: the first calculation of a page takes several, more on a busy computer
+# A block that could not be drawn shows its error instead of its content (`fill` in api.js), so the page itself does not fail
+BROKEN = "() => [...document.querySelectorAll('#main p.down:only-child')].filter(p => /undefined|null|not a function|not defined/.test(p.textContent)).map(p => p.textContent)"
+
+
+@pytest.fixture(scope="module")
+def site(tmp_path_factory):
+    folder = tmp_path_factory.mktemp("web")
+    app = App(folder / "assets", Store(folder / "c.db"), log=folder / "none.txt")
+    app.newer = lambda now=False: {}  # no question to GitHub about new versions
+    text = SAMPLE.read_text(encoding="utf-8")
+    plan = app.create("Plan", text=text, plan=True)
+    app.select(app.create("Ada", text=text, guide={"plan": plan}))
+    server = make_server(app, 0)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{server.server_address[1]}/"
+    server.shutdown()
+    app.close()
+
+
+@pytest.fixture(scope="module")
+def browser():
+    with sync_playwright() as p:
+        browser = p.chromium.launch(channel="msedge")
+        yield browser
+        browser.close()
+
+
+@pytest.fixture
+def page(browser, site):
+    page = browser.new_page(viewport={"width": 1440, "height": 900})
+    page.set_default_timeout(WAIT * 1000)
+    page.errors, page.asked = [], set()
+    page.on("request", lambda r: page.asked.add(r) if "/api/" in r.url else None)
+    page.on("requestfinished", page.asked.discard)
+    page.on("requestfailed", page.asked.discard)
+    page.on("pageerror", lambda e: page.errors.append(str(e)))
+    page.on("response", lambda r: page.errors.append(f"{r.status} {r.url}") if "/api/" in r.url and r.status >= 400 else None)
+    page.goto(site)
+    page.wait_for_selector("nav.tabs")
+    yield page
+    page.close()
+
+
+def settle(page):
+    """Waits for the end of what the page asked: an answer often leads to another question."""
+    limit, quiet = time.monotonic() + WAIT, 0
+    while quiet < 3:
+        assert time.monotonic() < limit, f"still waiting for {[r.url for r in page.asked] or page.inner_text('#main .loading')}"
+        page.wait_for_timeout(50)
+        quiet = 0 if page.asked or page.locator("#main .loading").count() else quiet + 1
+
+
+def go(page, tab):
+    page.evaluate("tab => { location.hash = tab; }", tab)
+    page.wait_for_selector(f'nav.tabs a[href="#{tab}"][aria-current="page"]')
+    settle(page)
+
+
+@pytest.mark.parametrize("tab", TABS)
+def test_page_is_drawn_without_error_at_every_width(page, tab):
+    go(page, tab)
+    assert len(page.inner_text("#main").strip()) > 40
+    assert page.evaluate(BROKEN) == [] and page.errors == []
+    for width in (1440, 768, 320):
+        page.set_viewport_size({"width": width, "height": 900})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), f"{tab} is wider than a {width} px window"
+
+
+def test_every_tab_of_the_menu_is_tested(page):
+    assert page.eval_on_selector_all("nav.tabs a", "links => links.map(a => a.hash.slice(1))") == TABS
+
+
+def test_a_section_opened_or_closed_stays_so_after_another_page(page):
+    seen = set()
+    for tab in TABS:
+        go(page, tab)
+        for key in page.eval_on_selector_all("#main details[data-fold]", "all => all.map(d => d.dataset.fold)"):
+            seen.add(key)
+            section = f'details[data-fold="{key}"]'
+            before = page.eval_on_selector(section, "d => d.open")
+            page.click(f"{section} > summary")
+            go(page, "guide")
+            go(page, tab)
+            assert page.eval_on_selector(section, "d => d.open") is not before, key
+    assert {"vendor", "loot", "history"} <= seen
+    assert page.errors == []
+
+
+def test_character_page_lists_the_stats(page):
+    go(page, "character")
+    assert page.locator("#all-stats dt").count() > 20
+
+
+def test_list_of_gems_scrolls_by_itself(page):
+    go(page, "gems")
+    assert page.eval_on_selector("#vault-list", "l => l.scrollHeight > l.clientHeight && getComputedStyle(l).overflowY === 'auto'")
+
+
+def test_gems_page_shows_the_error_of_a_failed_calculation(page):
+    page.route("**/api/bench", lambda r: r.fulfill(status=400, content_type="application/json", body='{"error": "The engine stopped."}'))
+    go(page, "gems")
+    page.locator("#bench-numbers", has_text="The engine stopped.").wait_for()
+    assert "The engine stopped." in page.inner_text("#vault-list")
+
+
+@pytest.fixture
+def follower(page):
+    """A new character that follows a build with two skills. Goes back to the first character afterwards."""
+    ask = "([path, body]) => fetch('/api/' + path, body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(async r => { const d = await r.json(); if (!r.ok) throw new Error(d.error); return d; })"
+    call = lambda path, body=None: page.evaluate(ask, [path, body])
+    first = call("overview")["current"]
+    plan = call("create", {"name": "Two skills", "class": "Sorceress", "plan": True})["id"]
+    call("update", {"id": plan, "level": 90})
+    call("skills", {"id": plan, "skills": [{"name": "Spark", "supports": ["Controlled Destruction", "Rapid Casting II"]}, {"name": "Orb of Storms", "supports": []}]})
+    id = call("create", {"name": "Bea", "class": "Sorceress", "guide": {"plan": plan}})["id"]
+    call("update", {"id": id, "level": 90})
+    call("select", {"id": id})
+    page.reload()
+    page.wait_for_selector("nav.tabs")
+    skills = lambda: [[s["name"], s["supports"]] for s in call(f"character?id={id}")["skills"]]
+    skills.set = lambda skills: call("skills", {"id": id, "skills": skills})
+    yield skills
+    call("select", {"id": first})
+
+
+def test_each_gem_of_the_build_is_taken_on_its_own(page, follower):
+    go(page, "gems")
+    have = lambda name: page.locator("#goal-gems").get_by_role("button", name=f"I have it: {name}", exact=True)
+    assert follower() == [] and have("Orb of Storms").count() == 1
+    assert have("Rapid Casting II").count() == 0  # a support goes in a skill: first the skill
+    have("Spark").click()
+    settle(page)
+    assert follower() == [["Spark", []]] and have("Spark").count() == 0
+    for width in (320, 1440):  # the buttons are whole
+        page.set_viewport_size({"width": width, "height": 900})
+        rows = page.eval_on_selector_all(".to-get li", "all => all.map(li => [li.lastElementChild.getBoundingClientRect().right, li.closest('section').getBoundingClientRect().right])")
+        assert len(rows) == 2 and all(right <= edge for right, edge in rows), rows
+    have("Rapid Casting II").click()
+    settle(page)
+    assert follower() == [["Spark", ["Rapid Casting II"]]]
+    assert have("Rapid Casting II").count() == 0 and have("Controlled Destruction").count() == 1
+    assert page.errors == []
+
+
+def test_a_support_takes_the_place_of_its_lesser_version_then_of_one_the_build_does_not_use(page, follower):
+    follower.set([{"name": "Spark", "supports": ["Arcane Surge", "Rapid Casting I"]}])
+    page.reload()
+    go(page, "gems")
+    for name, supports in (("Rapid Casting II", ["Arcane Surge", "Rapid Casting II"]), ("Controlled Destruction", ["Rapid Casting II", "Controlled Destruction"])):
+        page.locator("#goal-gems").get_by_role("button", name=f"I have it: {name}", exact=True).click()
+        settle(page)
+        assert follower() == [["Spark", supports]]
+
+
+def guide(page, does, gem):
+    page.locator("#goal-gems").get_by_role("button", name=f"{does}: {gem}", exact=True).click()
+    settle(page)
+
+
+def on_character(page):
+    """The gems shown in the lower part of the page, for the chosen skill."""
+    label = page.get_attribute(".ring .heart", "aria-label").removesuffix(", change this skill")
+    return label, page.eval_on_selector_all(".ring .socket.full", "all => all.map(b => b.getAttribute('aria-label').replace(/^Socket \\d, /, ''))")
+
+
+def test_gems_taken_in_the_guide_show_on_the_character_at_once(page, follower):
+    go(page, "gems")
+    guide(page, "I have it", "Orb of Storms")
+    guide(page, "I have it", "Spark")
+    assert on_character(page) == ("Spark", [])
+    guide(page, "I have it", "Rapid Casting II")
+    assert on_character(page) == ("Spark", ["Rapid Casting II"])
+    assert page.locator("[data-act='bench-keep']").count() == 0  # nothing left to save, and nothing to lose
+    guide(page, "Take out", "Rapid Casting II")
+    assert on_character(page) == ("Spark", []) and follower() == [["Orb of Storms", []], ["Spark", []]]
+    page.click("[data-act='goal-gems']")
+    settle(page)
+    assert sorted(follower()) == [["Orb of Storms", []], ["Spark", ["Controlled Destruction", "Rapid Casting II"]]]
+    assert page.locator("[data-act='bench-keep']").count() == 0
+    assert page.errors == []
+
+
+def test_a_gem_being_tried_stays_when_another_is_taken_in_the_guide(page, follower):
+    follower.set([{"name": "Spark", "supports": []}])
+    page.reload()
+    go(page, "gems")
+    page.fill("#vault-find", "Arcane Surge")
+    page.click("#vault-list [data-act='bench-put']")
+    settle(page)
+    guide(page, "I have it", "Rapid Casting II")
+    assert on_character(page) == ("Spark", ["Arcane Surge", "Rapid Casting II"])
+    assert follower() == [["Spark", ["Rapid Casting II"]]]  # the one being tried is not saved yet
+    page.click("[data-act='bench-keep']")
+    settle(page)
+    assert follower() == [["Spark", ["Arcane Surge", "Rapid Casting II"]]]
+
+
+def test_a_finished_skill_of_the_guide_can_be_changed(page, follower):
+    follower.set([{"name": "Spark", "supports": ["Controlled Destruction", "Rapid Casting II"]}, {"name": "Orb of Storms", "supports": []}])
+    page.reload()
+    go(page, "gems")
+    guide(page, "Change", "Spark")
+    guide(page, "Take out", "Controlled Destruction")
+    assert follower()[0] == ["Spark", ["Rapid Casting II"]]
+    guide(page, "Change", "Orb of Storms")
+    guide(page, "Take out", "Orb of Storms")
+    assert follower() == [["Spark", ["Rapid Casting II"]]]
+
+
+def test_the_gear_page_offers_uniques_and_the_gems_page_extra_skills(page):
+    go(page, "gear")
+    offered = page.locator("[data-instead] .UNIQUE")
+    assert offered.count() and page.locator("[data-instead] .gains").first.inner_text()
+    go(page, "gems")
+    extra = page.locator("#extras li b").all_inner_texts()
+    for width in (320, 1440):  # each text under its skill, wide enough to read
+        page.set_viewport_size({"width": width, "height": 900})
+        boxes = page.eval_on_selector_all("#extras li", "all => all.flatMap(li => [...li.querySelectorAll(':scope > p')].map(p => [p.getBoundingClientRect().top - li.firstElementChild.getBoundingClientRect().bottom, p.clientWidth]))")
+        assert boxes and all(under >= 0 and wide >= 180 for under, wide in boxes), boxes
+    assert extra and not {x.lower() for x in extra} & {x.lower() for x in page.locator("#goal-gems > .goal-gems > li > button b").all_inner_texts()}
+    assert page.errors == []

@@ -17,8 +17,8 @@ const numbers = {
         ${row("Armour", "Armour")}${row("Evasion", "Evasion")}${row("CritChance", "Critical hit chance", "%")}</dl>
       <dl class="resists">${resist("FireResist", "Fire")}${resist("ColdResist", "Cold")}${resist("LightningResist", "Lightning")}${resist("ChaosResist", "Chaos")}</dl>
       ${counted()}
-      ${numbers.sheet(s.stats)}
       ${s.notes.length ? `<details class="limits"><summary>What these numbers leave out (${s.notes.length})</summary><ul>${s.notes.map(n => `<li>${esc(n)}</li>`).join("")}</ul></details>` : ""}`;
+    $("all-stats").innerHTML = numbers.sheet(s.stats);
   },
 
   // Everything else of the game's character panel, in its groups. A line PoB gives no value for is left out.

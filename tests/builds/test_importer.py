@@ -73,9 +73,10 @@ def test_campaign_context_follows_level(engine, tree):
     load_into_engine(engine, b, tree, level=10)
     assert engine.run("return build.configTab.input.resistancePenalty") == 0
     assert engine.run("return build.skillsTab.socketGroupList[1].gemList[1].level") < 10
-    assert engine.run('return build.configTab.input["questAct 3Azak BogIgnagduk"]') is False
+    assert engine.stats(["Spirit"]).get("Spirit", 0) < 30  # the King in the Mists comes at the end of act 1
     load_into_engine(engine, b, tree, level=95)
     assert engine.run("return build.configTab.input.resistancePenalty") == -60
+    assert "+30 to Spirit" in engine.run("return build.configTab.input.customMods")
     assert engine.run("return build.skillsTab.socketGroupList[1].gemList[1].level") == 20
 
 

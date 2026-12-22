@@ -1,5 +1,7 @@
 /* Gems: the skill in the middle, its sockets around it, drawn with the frames of the passive tree */
 @layer components {
+  .my-gems { grid-column: 1 / -1; }
+  .my-gems h2 { margin-bottom: var(--gap-1); }
   .bench { display: grid; grid-template-columns: 14rem minmax(20rem, 25rem) minmax(0, 1fr); gap: var(--gap-4); align-items: start; }
   .rail ul { display: grid; gap: .25rem; }
   .rail button { display: flex; align-items: center; gap: .75rem; width: 100%; padding: .5rem; --gem: 2.75rem; }
@@ -62,6 +64,8 @@
   .tags { margin: .25rem 0; gap: 0 var(--gap-2); }
   .vault[aria-busy] .gems { opacity: .55; transition: opacity .15s .2s; }
   .gems { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.75rem, 1fr)); gap: var(--gap-1); }
+  /* The list scrolls next to the sockets, so they stay in sight */
+  @media (min-width: 48rem) { #vault-list { max-height: 32rem; overflow: auto; scrollbar-width: thin; } }
   .gems button { display: grid; justify-items: center; align-content: start; gap: .125rem; width: 100%; height: 100%; padding: .625rem .25rem .5rem; text-align: center; line-height: 1.2; --gem: 3.75rem; cursor: grab; }
   .gems .gem-cut { margin: .8rem; }
   .gems b { font-weight: 400; font-size: var(--s); overflow-wrap: anywhere; }
