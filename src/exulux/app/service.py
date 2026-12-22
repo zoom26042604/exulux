@@ -98,7 +98,10 @@ class App:
         self.pictures = GameArt(self.assets / "items")
         self.advisor, self.workshop = Advisor(self.engine), Workshop(self.engine)
         gems = self.advisor.gems()
-        self.gem_ids = {(g["name"], g["support"]): g["id"] for g in gems}
+        # Several gems can have one name: the gem the player finds, not the one a unique triggers, and else always the same one
+        self.gem_ids: dict[tuple[str, bool], str] = {}
+        for g in sorted(gems, key=lambda g: (g.get("triggered", False), g["id"])):
+            self.gem_ids.setdefault((g["name"], g["support"]), g["id"])
         self.gem_names = {g["id"]: g["name"] for g in gems}
         self.gem_bank = {("support" if g["support"] else "skill", g["name"]): g for g in reversed(self.workshop.gems())}
         self.support_ids = {name: i for i, name in self.gem_names.items() if ("support", name) in self.gem_bank}
@@ -106,7 +109,10 @@ class App:
             if kind == "support" and g.get("tier"):
                 g["from"] = self.campaign.found_from("supportTier", g["tier"])
         self.item_bank = self.workshop.items()
-        self.areas = {(a["act"], a["name"]): a for a in self.workshop.areas()}
+        self.areas: dict[tuple[int, str], dict] = {}
+        for a in self.workshop.areas():  # a zone can be in several parts: the one with its boss counts
+            if not self.areas.get((a["act"], a["name"]), {}).get("bosses"):
+                self.areas[a["act"], a["name"]] = a
         self.links, self.starts = self.advisor.links()
         self.sid = {v: k for k, v in self.tree.by_string_id.items()}
 

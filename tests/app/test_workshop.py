@@ -119,3 +119,24 @@ def test_gem_names_of_a_screenshot():
 def test_bank_can_be_sent(app):
     bank = json.loads(json.dumps(app.bank()))
     assert len(bank["gems"]) > 1000 and len(bank["uniques"]) > 400 and len(bank["bases"]) > 1000
+
+
+@pytest.mark.parametrize("name, gem", [("Spark", "Spark"), ("Ember Fusillade", "EmberFusillade"), ("Lightning Bolt", "LightningBolt"), ("Decompose", "CorpseCloud")])
+def test_a_skill_is_not_the_one_a_unique_triggers_under_the_same_name(app, name, gem):
+    id = app.create(name, "Sorceress")
+    app.skills(id, [{"name": name, "level": 5, "supports": []}])
+    assert app.store.state(id)["build"]["skills"][0]["id"] == f"Metadata/Items/Gems/SkillGem{gem}"
+    assert "Trigger" not in app.character(id)["gems"][name]["tags"]
+
+
+def test_boss_of_a_zone_is_found_even_when_the_zone_is_in_several_parts(app):
+    assert app.areas[4, "Arastas"]["bosses"] == ["Torvian, Hand of the Saviour"]
+    assert app.areas[2, "The Halani Gates"]["bosses"] == ["Jamanra, the Risen King"]
+
+
+def test_icons_of_supports_are_read_or_left_out(app, monkeypatch, tmp_path):
+    from PIL import Image
+    file = tmp_path / "known.png"
+    Image.new("RGBA", (64, 64), "red").save(file)
+    monkeypatch.setattr(app.pictures, "get", lambda kind, name: str(file) if name == "Known" else None)
+    assert list(app._icons(["Known", "Missing"])) == [str(file)]
