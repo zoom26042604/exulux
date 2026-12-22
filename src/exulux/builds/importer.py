@@ -349,7 +349,7 @@ def load_into_engine(eng: PobEngine, b: BuildFile, tree: TreeIndex, level: int |
     if level is None:
         level = estimate_level(eng, b, tree)
     xml, warnings = to_pob_xml(b, tree, level)
-    eng.load_xml(xml, b.name)
+    eng.load_xml(xml, b.name, calculate=False)
     eng.run(_CONTEXT_LUA)("\n".join(_rewards_by(level)))
     if b.character:
         eng.run(_CHARACTER_LUA)(b.character.get("resistancePenalty"), "\n".join(b.character.get("questRewards", [])),

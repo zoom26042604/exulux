@@ -87,5 +87,7 @@ def test_pictures_exist(engine, tree, late, tmp_path):
     for n in late["nodes"]:
         assert str(n["id"]) in nodes
         assert Image.open(tmp_path / "icons" / n["icon"]).size[0] >= 64
-    assert (tmp_path / "art" / write_art("Oracle", "Druid", tmp_path, icons)).is_file()
+    file = tmp_path / "art" / write_art("Oracle", "Druid", tmp_path, icons)
+    written = file.stat().st_mtime_ns
+    assert write_art("Oracle", "Druid", tmp_path, icons) == file.name and file.stat().st_mtime_ns == written  # not again at each start
     assert all((tmp_path / "frames" / f"{f}.webp").is_file() for f in FRAMES)

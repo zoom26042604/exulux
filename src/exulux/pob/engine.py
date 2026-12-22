@@ -31,6 +31,39 @@ function poe2_whole(text)
 end
 '''
 
+# Each time, Path of Building calculates a build three times: its numbers, the ones of its Calcs tab, and the start of its
+# comparisons. Only the first are read here. The comparisons are prepared when someone asks for them, the Calcs tab never.
+_LIGHT = r'''
+local tab = common.classes.CalcsTab
+poe2_whole_output = tab.BuildOutput
+function tab:BuildOutput(...)
+  if poe2_reading then return end
+  local calcs = self.calcs
+  self.calcs = setmetatable({
+    buildOutput = function(b, mode, ...)
+      if mode == "CALCS" then return self.mainEnv end
+      return calcs.buildOutput(b, mode, ...)
+    end,
+    getMiscCalculator = function() end,
+  }, { __index = calcs })
+  local ok, err = pcall(poe2_whole_output, self, ...)
+  self.calcs, self.miscCalculator = calcs, nil
+  if not ok then error(err, 0) end
+end
+function tab:GetMiscCalculator()
+  if poe2_reading then return end
+  if not self.miscCalculator then self.miscCalculator = { self.calcs.getMiscCalculator(self.build) } end
+  return self.miscCalculator[1], self.miscCalculator[2]
+end
+function common.classes.TreeTab:Draw() end -- there is no screen to draw the tree on
+function poe2_recalc()
+  wipeGlobalCache()
+  build.outputRevision, build.buildFlag = build.outputRevision + 1, false
+  build.calcsTab:BuildOutput()
+  build:RefreshSkillSelectControls(build.controls, build.mainSocketGroup, "") -- gives a skill the part it lacks
+end
+'''
+
 _BOOT = r'''
 -- PoB files start with a '#@' directive that the native loader ignores.
 local function readsrc(path)
@@ -75,6 +108,7 @@ class PobEngine:
         if self.lua.eval("__mainObject__.promptMsg"):
             raise RuntimeError(self.lua.eval("__mainObject__.promptMsg"))
         self.lua.execute(_WHOLE)
+        self.lua.execute(_LIGHT)
         self.lua.execute("collectgarbage('collect')")  # what loading PoB's data left behind
         self.g = self.lua.globals()
         # The game gives plants a bonus while they are Overgrown. PoB reads its value but has no condition for it
@@ -82,13 +116,18 @@ class PobEngine:
           { name = "Damage", type = "MORE", flags = 0, keywordFlags = 0, { type = "Condition", var = "PlantsOvergrown" } } }''')
 
     # --- loading ----------------------------------------------------------
-    def load_xml(self, xml: str, name: str = "build") -> None:
+    def load_xml(self, xml: str, name: str = "build", calculate: bool = True) -> None:
+        """`calculate`: False when the caller still has items to put on, and calculates once at the end."""
         # The build before leaves 100 MB or more of garbage. Lua would wait for its heap to double before collecting it,
         # and the memory it took is never given back to Windows: collecting first keeps the peak low. A collection takes
         # about 0.2 s, so only when the heap has grown well past PoB's own data (about 140 MB).
         self.lua.execute("if collectgarbage('count') > 250 * 1024 then collectgarbage('collect') end")
-        with _cwd(POB_SRC):
-            self.g.loadBuildFromXML(xml, name)
+        self.g.poe2_reading = not calculate
+        try:
+            with _cwd(POB_SRC):
+                self.g.loadBuildFromXML(xml, name)
+        finally:
+            self.g.poe2_reading = False
 
     def load_code(self, code: str) -> None:
         """PoB export code (base64 + zlib), the one you paste in 'Import'."""
@@ -101,11 +140,9 @@ class PobEngine:
             return self.lua.execute(lua_code)
 
     def recalc(self) -> None:
-        """Forces a full recalculation (same as a PoB frame with buildFlag)."""
+        """Forces a full recalculation: what a PoB frame does with buildFlag, without drawing its window."""
         with _cwd(POB_SRC):
-            self.lua.execute("build.buildFlag = true")
-            self.g.runCallback("OnFrame")
-            self.lua.execute("if build.buildFlag then build.calcsTab:BuildOutput() end")
+            self.g.poe2_recalc()
 
     # --- reading the results ---------------------------------------------
     def stats(self, keys: list[str] | None = None) -> dict[str, float]:

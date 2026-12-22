@@ -81,6 +81,7 @@ vendor/, output/       downloaded or generated, never tracked
 | Change what a build asks for at each act | `app/goals.py` |
 | Change how a character is modified and saved | `app/changes.py` |
 | Change imports, exports and copies of builds | `app/copies.py` |
+| Change what is calculated in advance | `app/ahead.py`; the order of calculations: `app/worker.py` |
 | Change how the game's log is followed | `app/follow.py`; reading the file: `app/game_log.py` |
 | Change how gems and items are tried | `app/trials.py`; how PoB measures them: `app/workshop.py` |
 | Change how Exulux updates itself | `app/release.py`, `web/scripts/update.js`, `packaging/installer.iss` (`/update=yes`) |

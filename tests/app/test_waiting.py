@@ -85,6 +85,79 @@ def test_road_loads_the_whole_build_once(app, monkeypatch):
     plan = app.create("Long road", "Druid", plan=True)
     app.update(plan, {"level": 70})
     loaded, load = [], app.engine.load_xml
-    monkeypatch.setattr(app.engine, "load_xml", lambda *args: (loaded.append(1), load(*args))[1])
+    monkeypatch.setattr(app.engine, "load_xml", lambda *args, **how: (loaded.append(1), load(*args, **how))[1])
     app.road(plan)
     assert 0 < len(loaded) <= len(app.campaign.acts) + 1
+
+
+def test_what_is_calculated_in_advance_gives_way_and_ends_up_known(tmp_path):
+    app = App(tmp_path / "assets", Store(tmp_path / "c.db"), log=tmp_path / "none.txt")
+    try:
+        plan = app.create("Ahead", "Druid", plan=True)
+        id = app.create("Dora", "Druid", guide={"plan": plan})
+        app.select(id)
+        asked, wait = [], threading.Event()
+        compute = app._compute
+
+        def slow(state, what, f):  # the player asks for something as soon as the first act is on its way
+            if app._thread.ahead() and what.startswith("goal") and not asked:
+                asked.append(app._thread.submit(lambda: wait.set() or "changed"))
+            return compute(state, what, f)
+        app._compute = slow
+        app.ahead.start()
+        assert wait.wait(60) and asked[0].result(10) == "changed"
+        state, limit = app.store.state(id), time.monotonic() + 90
+        while app._known(app._result_key(state, "gear")) is None:  # the last page of the list
+            assert time.monotonic() < limit, "the pages were not calculated in advance"
+            time.sleep(.1)
+        loaded, load = [], app.engine.load_xml
+        app.engine.load_xml = lambda *args, **how: (loaded.append(1), load(*args, **how))[1]
+        for page in (lambda: app.character(id), lambda: app.goal(id, 1), lambda: app.goal(id, 0), lambda: app.goal(id, 6), lambda: app.gear(id)):
+            page()
+        assert not loaded  # every page opens at once
+    finally:
+        app.close()
+
+
+def test_closing_does_not_wait_for_what_is_calculated_in_advance(tmp_path):
+    app = App(tmp_path / "assets", Store(tmp_path / "c.db"), log=tmp_path / "none.txt")
+    app.select(app.create("Ends", "Druid", plan=True))
+    app.ahead.start()
+    time.sleep(.5)
+    before = time.monotonic()
+    app.close()
+    assert time.monotonic() - before < 5
+
+
+def test_a_change_does_not_wait_for_a_whole_page_calculated_in_advance(tmp_path):
+    app = App(tmp_path / "assets", Store(tmp_path / "c.db"), log=tmp_path / "none.txt")
+    try:
+        id, started = app.create("Eve", "Druid"), threading.Event()
+        app.select(id)
+        asked = []
+        app.advisor.gear = lambda weight: [started.set() or time.sleep(.1) or asked.append(1) or app.advisor.tree_sockets() for _ in range(100)]
+        app.ahead.start()
+        assert started.wait(60)
+        app.update(id, {"level": 5})
+        assert len(asked) < 20  # stopped between two questions
+    finally:
+        app.close()
+
+
+def test_a_page_lets_a_change_go_first_and_is_still_answered(app):
+    id, turns, inside = app.create("Fay", "Druid"), [], threading.Event()
+
+    def compute():
+        turns.append(1)
+        inside.set()
+        for _ in range(100 if len(turns) == 1 else 1):
+            time.sleep(.05)
+            app._give_way()
+        return ["done"]
+    with ThreadPoolExecutor(1) as other:
+        page = other.submit(app._remember, app.store.state(id), "slow page", compute)
+        assert inside.wait(10)
+        before = time.monotonic()
+        app.update(id, {"level": 7})
+        assert time.monotonic() - before < 4
+        assert page.result(20) == ["done"] and len(turns) == 2

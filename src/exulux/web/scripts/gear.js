@@ -12,7 +12,11 @@ const bag = {
   owner: () => app.me.plan ? "of the build" : "you wear",
 
   // --- questions to Path of Building: each one is asked once, and again after any change of the character ---
-  answers() { if (this.memo?.me !== app.me) this.memo = { me: app.me, got: new Map() }; return this.memo.got; },
+  // Until the new answer is here, the page keeps what it said before the change, and says so.
+  answers() {
+    if (this.memo?.me !== app.me) this.memo = { me: app.me, got: new Map(), said: this.memo?.me.id === app.me.id ? this.memo.said : new Map() };
+    return this.memo.got;
+  },
   part(key, ask, html, wait = "Calculating") {
     const got = this.answers();
     if (!got.has(key)) {
@@ -20,7 +24,10 @@ const bag = {
       ask().then(v => ({ v }), e => ({ error: e.message })).then(x => { got.set(key, x); if (got === this.answers()) this.draw(true); });
     }
     const x = got.get(key);
-    return !x ? `<p class="loading">${wait}</p>` : x.error ? `<p class="down">${esc(x.error)}</p>` : html(x.v);
+    const said = this.memo.said, place = `${key} ${this.item ?? ""}`; // one answer is told differently for all the gear and for one item
+    if (!x && said.has(place)) return `<div class="before" aria-busy="true"><p class="updating">Updating</p>${said.get(place)}</div>`;
+    if (x && !x.error) said.set(place, html(x.v));
+    return !x ? `<p class="loading">${wait}</p>` : x.error ? `<p class="down">${esc(x.error)}</p>` : said.get(place);
   },
   known(key) { return this.answers().get(key)?.v; },
   advice(html, wait) { return this.part("gear", () => read("gear"), html, wait); },

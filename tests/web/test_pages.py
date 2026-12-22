@@ -489,6 +489,32 @@ def test_a_build_is_created_renamed_copied_and_deleted(page):
     assert page.errors == []
 
 
+def test_changing_page_while_a_character_loads_breaks_nothing(page):
+    go(page, "builds")
+    held = []
+    page.route("**/api/character?*", lambda r: held.append(r))  # a slow answer
+    page.click("#bd-list [data-act='look'][data-v='1']")  # Plan
+    page.click("#bd-sheet >> text=Open this build")
+    for _ in range(100):
+        if held:
+            break
+        page.wait_for_timeout(50)
+    page.evaluate("location.hash = 'character'")
+    page.wait_for_timeout(500)
+    assert held and page.errors == []
+    for route in held:
+        route.continue_()
+    page.unroute("**/api/character?*")
+    page.wait_for_function("document.querySelector('.who b')?.textContent === 'Plan'")
+    settle(page)
+    go(page, "builds")
+    page.click("#bd-list [data-act='look'][data-v='2']")  # Ada
+    page.click("#bd-sheet >> text=Open this character")
+    page.wait_for_function("document.querySelector('.who b')?.textContent === 'Ada'")
+    settle(page)
+    assert page.errors == []
+
+
 def test_first_launch_asks_who_you_play(page):
     over = page.evaluate("fetch('/api/overview').then(r => r.json())")
     page.route("**/api/overview", lambda r: r.fulfill(json=over | {"current": None, "characters": []}))
@@ -550,3 +576,19 @@ def test_animations_follow_windows_until_the_player_chooses(page):
     page.evaluate("fetch('/api/motion', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{\"on\": null}'})")
     settle(page)
     assert page.errors == []
+
+
+def test_the_answer_from_before_stays_until_the_new_one_is_here(page):
+    go(page, "gear")
+    known = page.inner_text("#gear-left")
+    held = []
+    page.route("**/api/gear?*", lambda r: held.append(r))  # a slow calculation
+    page.click("#up")
+    page.wait_for_selector("#gear-left .before .updating")
+    during = page.inner_text("#gear-left")
+    assert len(known) > 60 and during.replace("Updating", "").split() == known.split()
+    for route in held:
+        route.continue_()
+    page.unroute("**/api/gear?*")
+    page.wait_for_function("!document.querySelector('.before')")
+    assert held and page.errors == []

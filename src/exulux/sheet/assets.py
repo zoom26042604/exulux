@@ -82,13 +82,15 @@ def write_assets(assets: Path, eng: PobEngine, tree: TreeIndex) -> IconStore:
 
 
 def write_art(ascendancy: str, character: str, assets: Path, icons: IconStore) -> str | None:
-    """Artwork of the ascendancy (or else of the class)."""
+    """Artwork of the ascendancy (or else of the class). It takes 0.3 s to write, so only once for each version of the picture."""
     for name in (ascendancy, character):
-        if (art := icons.image(f"Classes{name}")) is not None:
-            file = re.sub(r"\W+", "-", name.lower()) + ".webp"
-            (assets / "art").mkdir(exist_ok=True)
-            art.resize((1100, 1100), Image.LANCZOS).save(assets / "art" / file, quality=86)
-            return file
+        if source := icons.sources.get(f"Classes{name}"):
+            version = hashlib.md5(json.dumps([source[0].stat().st_size, source[1]]).encode()).hexdigest()[:6]
+            file = assets / "art" / f"{re.sub(r'[^a-z0-9]+', '-', name.lower())}-{version}.webp"
+            if not file.exists():
+                file.parent.mkdir(exist_ok=True)
+                icons.image(f"Classes{name}").resize((1100, 1100), Image.LANCZOS).save(file, quality=86)
+            return file.name
     return None
 
 

@@ -174,7 +174,10 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, AttributeError, TypeError):
             return self._json(400, {"error": "This request cannot be read."})
         action = POST.get(self.path.removeprefix("/api/"))
-        self._api(lambda: action(self.app, id, data)) if action else self._json(404, {"error": "Unknown request."})
+        if not action:
+            return self._json(404, {"error": "Unknown request."})
+        self._api(lambda: action(self.app, id, data))
+        self.app.ahead.look()
 
     def _download(self, call) -> None:
         try:

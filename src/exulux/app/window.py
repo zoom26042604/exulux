@@ -64,6 +64,7 @@ def run() -> None:
             server = make_server(app, 0)  # free port chosen by Windows
             running.extend([server, app])
             threading.Thread(target=server.serve_forever, daemon=True).start()
+            app.ahead.start()
             window.load_url(f"http://127.0.0.1:{server.server_address[1]}/")
         except Exception as e:
             traceback.print_exc()
