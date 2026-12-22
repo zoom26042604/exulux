@@ -77,8 +77,12 @@ vendor/, output/       downloaded or generated, never tracked
 
 | To… | Go to |
 |---|---|
-| Change a piece of advice | `app/advisor.py` |
-| Change how gems and items are tried | `app/workshop.py` |
+| Change a piece of advice | `app/advice.py`; how PoB measures it: `app/advisor.py` |
+| Change what a build asks for at each act | `app/goals.py` |
+| Change how a character is modified and saved | `app/changes.py` |
+| Change imports, exports and copies of builds | `app/copies.py` |
+| Change how the game's log is followed | `app/follow.py`; reading the file: `app/game_log.py` |
+| Change how gems and items are tried | `app/trials.py`; how PoB measures them: `app/workshop.py` |
 | Change how Exulux updates itself | `app/release.py`, `web/scripts/update.js`, `packaging/installer.iss` (`/update=yes`) |
 | Change how screenshots are read | `app/screenshot.py` (text, items), `app/skill_panel.py` (the Skills panel and its icons) |
 | Correct a campaign reward or a step of the road | `leagues/<id>/campaign.json` |
@@ -86,6 +90,8 @@ vendor/, output/       downloaded or generated, never tracked
 | Change a page | the file of the same name in `web/scripts/` |
 | Change colours, sizes or spacing | `web/styles/tokens.css` |
 | Change the guide | `web/scripts/guide.js` |
+
+`app/service.py` puts these parts together into `App`, which the server calls. What they share, such as the thread of Path of Building and the results already known, is in `app/core.py`.
 
 ## Rules
 
