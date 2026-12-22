@@ -263,6 +263,22 @@ def test_the_gear_page_offers_uniques_and_the_gems_page_extra_skills(page):
     assert page.errors == []
 
 
+DAGGER = """Item Class: Daggers
+Rarity: Magic
+Heated Glass Shank of Menace
+--------
+Physical Damage: 4-7
+Fire Damage: 1-4 (fire)
+Critical Hit Chance: 17.40% (augmented)
+Attacks per Second: 1.85
+--------
+Item Level: 3
+--------
+{ Prefix Modifier "Heated" (Tier: 10) — Damage, Elemental, Fire, Attack }
+Adds 1(1-2) to 4(3-5) Fire Damage
+{ Suffix Modifier "of Menace" (Tier: 6) — Attack, Critical }
+16(10-16)% increased Critical Hit Chance
+"""
 FOUND = """Item Class: Gloves
 Rarity: Rare
 Doom Paw
@@ -294,6 +310,24 @@ def test_an_item_is_checked_worn_corrected_and_taken_off(page):
     page.click("[data-act='take-off']")
     settle(page)
     assert "Doom Paw" not in page.inner_text("#gear-mid")
+    assert page.errors == []
+
+
+def test_a_weapon_is_put_in_the_second_set(page):
+    go(page, "gear")
+    page.click("[data-act='gear-set'][data-v='2'] >> nth=0")
+    page.click("[data-act='gear-tool'][data-v='\"check\"']")
+    page.fill("#item-text", DAGGER)
+    page.click("[data-form='check'] button")
+    settle(page)
+    first = page.locator("#gear-right .verdicts li").first  # the set in hand comes first
+    assert "weapon set II" in first.inner_text()
+    first.get_by_role("button", name="Put it in weapon set II").click()
+    settle(page)
+    assert "Heated Glass Shank" in page.inner_text("#gear-mid") and "weapon set II" in page.inner_text("#gear-mid")
+    assert page.locator("[data-act='gear-set'][data-v='2'][aria-pressed='true']").count()
+    page.click("[data-act='take-off']")
+    settle(page)
     assert page.errors == []
 
 

@@ -542,14 +542,23 @@ function A.compare(text, weight)
   end
   local names = {}
   for name, slot in pairs(build.itemsTab.slots) do
-    if (not slot.nodeId or build.spec.allocNodes[slot.nodeId]) and not name:find("Swap") and build.itemsTab:IsItemValidForSlot(item, name) then names[#names + 1] = name end
+    if (not slot.nodeId or build.spec.allocNodes[slot.nodeId]) and (slot.weaponSet or 1) <= 2 and build.itemsTab:IsItemValidForSlot(item, name) then names[#names + 1] = name end
   end
   table.sort(names)
   for _, name in ipairs(names) do
     local old = build.itemsTab.items[build.itemsTab.slots[name].selItemId]
     local entry = { slot = name, current = old and (old.title or old.name), changes = arr(), lost = arr() }
-    if not name:find("Flask") and not name:find("Charm") then
-      local out = calc({ repSlotName = name, repItem = item }, false)
+    local set, all = build.itemsTab.slots[name].weaponSet, build.itemsTab.slots
+    if set == 2 and (all["Weapon 1"].selItemId ~= 0 or all["Weapon 2"].selItemId ~= 0) then
+      entry.second = true -- PoB takes the second set in hand only if the first is empty: nothing to compare
+      for _, a in ipairs({ "Str", "Dex", "Int" }) do
+        local key = a:lower()
+        local need = finite(item.requirements[key .. "Mod"] or item.requirements[key])
+        if finite(base[a]) < need then entry.lost[#entry.lost + 1] = { attribute = a, have = base[a], need = need } end
+      end
+    elseif not name:find("Flask") and not name:find("Charm") then
+      local other = set and set ~= build.calcsTab.mainEnv.weaponSet and set or nil -- the set PoB will take in hand once it is worn
+      local out = calc({ repSlotName = name, repItem = item, weaponSet = other }, false)
       local g = gain(base, out, weight)
       entry.cancels = cancels(item)
       if not entry.cancels then entry.dps, entry.ehp, entry.score = g.dps, g.ehp, g.score end

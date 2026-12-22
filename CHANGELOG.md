@@ -2,6 +2,10 @@
 
 Versions follow [SemVer](https://semver.org): something new raises the middle number, a fix or new game data raises the last one. They do not follow the versions of the game.
 
+## Unreleased
+
+- Inventory: a weapon you paste, make or try can go in your second weapon set. Before, it could only go in the first.
+
 ## 2.1.0 (2026-12-22)
 
 - New Loot filter page: one filter for all your characters, which follows the area you are in. Download it, save it in the game's folder or copy its text.

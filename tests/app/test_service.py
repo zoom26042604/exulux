@@ -124,6 +124,45 @@ def test_item_is_compared_then_worn_and_undone(app, id):
         app.compare(id, "hello")
 
 
+DAGGER = """Item Class: Daggers
+Rarity: Magic
+Heated Glass Shank of Menace
+--------
+Physical Damage: 4-7
+Fire Damage: 1-4 (fire)
+Critical Hit Chance: 17.40% (augmented)
+Attacks per Second: 1.85
+--------
+Item Level: 3
+--------
+{ Prefix Modifier "Heated" (Tier: 10) — Damage, Elemental, Fire, Attack }
+Adds 1(1-2) to 4(3-5) Fire Damage
+{ Suffix Modifier "of Menace" (Tier: 6) — Attack, Critical }
+16(10-16)% increased Critical Hit Chance
+"""
+
+
+def test_a_weapon_can_go_in_the_second_set(app):
+    id = app.create("Two sets", "Shadow")
+    damage = lambda: app.character(id)["stage"]["stats"]["CombinedDPS"]
+    compared = lambda: {s["slot"]: s for s in app.compare(id, DAGGER)["slots"]}
+    bare, slots = damage(), compared()
+    assert {"Weapon 1", "Weapon 1 Swap", "Weapon 2 Swap"} <= {*slots} <= {"Weapon 1", "Weapon 2", "Weapon 1 Swap", "Weapon 2 Swap"}
+    # Nothing in the first set: Path of Building fights with the second, and the comparison says what the page will show
+    app.equip(id, "Weapon 1 Swap", DAGGER)
+    second = damage()
+    assert second == pytest.approx(bare * (1 + slots["Weapon 1 Swap"]["dps"]), rel=.01) and second > bare
+    strong = DAGGER.replace("Adds 1(1-2) to 4(3-5)", "Adds 50 to 90")
+    first = {s["slot"]: s for s in app.compare(id, strong)["slots"]}["Weapon 1"]
+    app.equip(id, "Weapon 1", strong)
+    assert damage() == pytest.approx(second * (1 + first["dps"]), rel=.01) and first["dps"] > 1
+    # A weapon in each set: the numbers are those of the first
+    slots = compared()
+    assert slots["Weapon 1 Swap"]["second"] and "dps" not in slots["Weapon 1 Swap"] and slots["Weapon 1"]["dps"] < 0
+    worn = {i["slot"]: i["base"] for i in app.character(id)["stage"]["items"]}
+    assert worn["Weapon 1"] == worn["Weapon 1 Swap"] == "Glass Shank"
+
+
 def test_gems_and_settings_are_checked(app, id):
     app.skills(id, [{"name": "Entangle", "level": 3, "supports": ["Unleash"]}])
     assert app.character(id)["skills"] == [{"name": "Entangle", "level": 3, "supports": ["Unleash"]}]
