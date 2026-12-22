@@ -503,6 +503,29 @@ def test_each_act_only_asks_for_what_can_drop_by_then(tmp_path):
         app.close()
 
 
+def test_each_act_only_asks_for_gear_found_without_trading(tmp_path):
+    """No base of the Atlas, no base of the last levels of the act, and few good modifiers. The complete build keeps its own."""
+    log = tmp_path / "Client.txt"
+    log.write_text("", encoding="utf-8")
+    app = App(tmp_path / "assets", Store(tmp_path / "c.db"), active_league(), log)
+    try:
+        plan = app.create("Plan", "Ranger", plan=True)
+        app.update(plan, {"level": 90})
+        life = ["+60 to maximum Life", "+30% to Fire Resistance", "+30% to Cold Resistance", "+30% to Lightning Resistance"]
+        for slot, base, lines in (("Ring 1", "Biostatic Ring", life), ("Ring 2", "Sapphire Ring", life), ("Amulet", "Corona Amulet", life),
+                                  ("Belt", "Forking Belt", life), ("Boots", "Rawhide Boots", [*life, "20% increased Movement Speed"])):
+            app.equip(plan, slot, "\n".join(["Rarity: RARE", "Test", base, "Item Level: 80", *lines]))
+        for act, most in ((1, 2), (3, 3), (6, 4)):
+            items = {i["slot"]: i for i in app.goal(plan, act)["stage"]["items"]}
+            assert not {i["base"] for i in items.values()} & {"Biostatic Ring", "Corona Amulet", "Forking Belt"}
+            assert items["Ring 2"]["base"] == "Sapphire Ring"
+            assert all(1 <= len(i["mods"]) <= most for i in items.values())
+            assert any("Movement Speed" in m["line"] for m in items["Boots"]["mods"])
+        assert {"Biostatic Ring", "Corona Amulet", "Forking Belt"} <= {i["base"] for i in app.goal(plan)["stage"]["items"]}
+    finally:
+        app.close()
+
+
 def test_skill_gems_of_an_act_are_no_higher_than_the_uncut_gems_that_drop(tmp_path):
     league = active_league()
     log = tmp_path / "Client.txt"

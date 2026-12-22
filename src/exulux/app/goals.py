@@ -140,7 +140,21 @@ class Goals(Core):
         """A planned build, cut down to what a character has at the end of an act."""
         acts, needs = self.campaign.acts, self._remember(plan, "road", lambda: self._needs(plan))
         taken = {self.sid[i] for a, n in zip(acts, needs) if a["act"] <= act for p in n["passives"] + n["ascendancy"] for i in p["path"]}
-        return self._cut(plan, act, taken)
+        return self._remember(plan, f"act {act}", lambda: self._self_found(plan, act, self._cut(plan, act, taken)))
+
+    def _self_found(self, plan: dict, act: int, state: dict) -> dict:
+        """The gear of an act for a player who does not trade: ordinary bases, and few good modifiers on each item."""
+        if not self.campaign.drops.get("itemMods"):
+            return state
+        level, mods = self.campaign.base_level(act), self.campaign.allows("itemMods", self.campaign.reach(act))
+        self._load(plan)
+        swap = self.advisor.out_of_reach(level)
+        self._load(state)
+        self._loaded = None  # the items change below, one after the other
+        for i in self._slots(state):
+            if raw := self.advisor.self_found(i["slot"], mods, level, i["slot"] in swap, char.FOCUS[plan["focus"]]):
+                i["entry"]["raw"] = raw
+        return state
 
     def _cut(self, plan: dict, act: int, taken: set[str], gear: dict[str, str] | None = None) -> dict:
         """A planned build at the end of an act, with these passives: level, rewards, skills and gear of then."""
@@ -171,7 +185,7 @@ class Goals(Core):
         past = [a for a in self.campaign.acts if a["act"] <= act] or self.campaign.acts[:1]
         level, reach = min(past[-1]["levels"][1], plan["level"]), self.campaign.reach(act)
         self._load(plan)
-        found = {i["slot"]: self.advisor.earlier(i["slot"], level, self.campaign.allows("itemSockets", reach), self.campaign.allows("runeTier", reach))
+        found = {i["slot"]: self.advisor.earlier(i["slot"], level, self.campaign.allows("itemSockets", reach), self.campaign.allows("runeTier", reach), self.campaign.base_level(act))
                  for i in self._slots(plan)}
         return {slot: raw for slot, raw in found.items() if raw}
 
