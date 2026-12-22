@@ -22,7 +22,7 @@ class App(Advice, Trials, Copies, Follow):
         return {"league": {"name": self.league.name, "gameVersion": self.league.game_version, "pobDate": self.league.pob_date,
                            "late": self.league.pob_may_be_late},
                 "characters": characters, "current": current,
-                "classes": sorted({c for c, _ in self.tree.ascendancies.values()}),
+                "classes": (classes := sorted({c for c, _ in self.tree.ascendancies.values()})), "pictures": {c: self._picture(None, c) for c in classes},
                 "conditions": char.CONDITIONS, "enemies": char.ENEMIES, "version": version("exulux"), "size": self.store.get("size", 85),
                 "drops": {k: v for k, v in self.campaign.drops.items() if k in ("supportSockets", "supportTier", "jewels")},
                 "acts": [{k: a[k] for k in ("act", "levels", "focus")} for a in self.campaign.acts]}

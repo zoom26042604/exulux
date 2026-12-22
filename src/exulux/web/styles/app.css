@@ -40,11 +40,6 @@
   .slim .age:not(.late), .slim #zone:empty { display: none; }
   .slim .button { min-height: 2.25rem; }
   .slim .art { width: 20rem; top: -4.5rem; opacity: .75; }
-  .halves { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap-5); align-items: start; }
-  .halves > div { display: grid; gap: var(--gap-5); }
-  .halves h2 { margin-bottom: var(--gap-2); }
-  .halves .wide { margin-bottom: var(--gap-3); }
-  @media (max-width: 60rem) { .halves { grid-template-columns: minmax(0, 1fr); } .slim .art { display: none; } .top.me.slim { padding-top: .625rem !important; } }
   @media (max-width: 60rem) { .top.me { padding-top: min(11rem, 40vw); } }
 
   main > section > h2 { margin-bottom: var(--gap-2); }
@@ -115,15 +110,6 @@
   .acts fieldset label { margin-top: .25rem; }
 
   /* One strip of artwork per build, like the character selection screen */
-  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); gap: var(--gap-3); }
-  .tile { display: grid; align-content: start; gap: .25rem; min-width: 0; }
-  .tile > [data-act="open"] { position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: end; width: 100%; min-height: 13rem; padding: var(--gap-2); background: var(--ground-deep); }
-  .tile img { position: absolute; z-index: -1; inset: -35% 0 auto; width: 100%; height: auto; mask: linear-gradient(#000 45%, transparent 82%); }
-  .tile [data-act="open"] > span { display: grid; min-width: 0; line-height: 1.3; overflow-wrap: anywhere; text-shadow: 0 0 .5rem #000; }
-  .tile b { font: 400 var(--xl)/1.15 var(--display); }
-  .tile .who { font-size: var(--m); }
-  .tile button:hover b, .tile.open b { color: var(--gold-bright); }
-  .tile.open > [data-act="open"] { outline: 2px solid var(--gold); }
 
   .pick { margin-top: var(--gap-3); display: grid; gap: var(--gap-1); }
   .pick input { width: min(24rem, 100%); }

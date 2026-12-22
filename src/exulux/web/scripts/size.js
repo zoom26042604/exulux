@@ -9,8 +9,8 @@ const size = {
     s.setProperty("--z", percent / 100); s.setProperty("--vh", `${innerHeight / percent * 100}px`);
   },
   html() {
-    const at = this.STEPS.indexOf(this.now), step = (by, label, sign) => `<button class="button" data-act="size" data-v="${this.STEPS[at + by] ?? this.now}" aria-label="${label}"${this.STEPS[at + by] ? "" : " disabled"}>${sign}</button>`;
-    return `<p class="row" id="size">${step(-1, "Smaller", "−")}<output aria-live="polite">${this.now}%</output>${step(1, "Larger", "+")}</p>`;
+    const at = this.STEPS.indexOf(this.now), step = (by, label, sign) => `<button class="gbtn" data-act="size" data-v="${this.STEPS[at + by] ?? this.now}" aria-label="${label}"${this.STEPS[at + by] ? "" : " disabled"}>${sign}</button>`;
+    return `<p id="size">${step(-1, "Smaller", "−")}<output aria-live="polite">${this.now}%</output>${step(1, "Larger", "+")}</p>`;
   },
 };
 addEventListener("resize", () => size.show());

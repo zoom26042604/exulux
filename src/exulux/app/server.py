@@ -15,8 +15,8 @@ from .service import App
 
 # Assembly order. main.js starts the application.
 SCRIPTS = ["core", "details", "numbers", "equipment", "skills", "tree", "api", "size", "panels", "hud", "now", "bench", "character", "plan", "runes", "item", "bank", "goal", "gems", "screenshot", "campaign", "builds",
-           "characters", "guide", "settings", "update", "main"]
-STYLES = ["frame", "pieces", "tree", "campaign", "guide", "now", "gems"]
+           "guide", "settings", "update", "main"]
+STYLES = ["frame", "pieces", "tree", "campaign", "guide", "now", "gems", "builds"]
 # Pages that do not have the new look yet: their styles stay inside them, and the new ones stay out
 OLD_STYLES = ["base", "numbers", "equipment", "skills", "details", "app", "bank", "road", "goal"]
 MAX_BODY = 20_000_000
@@ -36,6 +36,7 @@ GET = {
     "goal-uniques": lambda app, id, act=0: app.goal_uniques(id, act),
     "extras": lambda app, id, act=0: app.extras(id, act),
     "road": lambda app, id: app.road(id),
+    "jewels": lambda app, id: app.jewels(id),
     "release": lambda app, id: app.newer(),
     "filters": lambda app, id: lootfilter.bases() if lootfilter.folder().is_dir() else [],
     "vendor-search": lambda app, id: app.vendor_search(id),

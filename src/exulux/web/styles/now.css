@@ -2,6 +2,7 @@
 #world:has(+ .stage .nw-side) { cursor: default; pointer-events: none; }
 .nw-side ul { display: grid; gap: 6px; margin: 8px 0; }
 .nw-side a:not(.gbtn) { color: var(--gold); }
+.nw-link { color: var(--gold); text-decoration: underline; text-underline-offset: 4px; }
 .nw-side .up { color: var(--up); } .nw-side .down { color: var(--down); } .nw-side .mod { color: var(--magic); }
 .nw-side .RARE { color: var(--rare); } .nw-side .UNIQUE { color: var(--unique); } .nw-side .MAGIC { color: var(--magic); }
 .nw-deed .ps-row { grid-template-columns: 48px minmax(0, 1fr); }
