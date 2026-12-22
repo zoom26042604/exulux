@@ -134,3 +134,60 @@ def test_extra_skills_of_the_league_exist(app):
         assert ("skill", x["skill"]) in app.gem_bank, x["skill"]
         assert x["for"] in ("speed", "bosses", "safety") and x["source"].startswith(("https://", "Path of Building"))
         assert x.get("needs", "Shield") in types
+
+
+def test_the_resistance_penalty_follows_the_level_until_the_player_chooses_it(app):
+    assert [app.campaign.penalty(n) for n in (1, 15, 16, 33, 46, 54, 61, 65, 80)] == [0, 0, -10, -20, -30, -40, -50, -60, -60]
+    id, at = app.create("Mine", "Ranger"), lambda: app.store.state(id)["penalty"]
+    app.update(id, {"level": 16})
+    assert at() == -10
+    app.update(id, {"level": 15})
+    assert at() == 0
+    app.update(id, {"penalty": -20})
+    app.update(id, {"level": 34})
+    assert at() == -20  # the level now gives the same one: it follows again
+    app.update(id, {"level": 46})
+    assert at() == -30
+    app.update(id, {"penalty": -50})
+    app.update(id, {"level": 61})
+    app.update(id, {"penalty": -40, "level": 65})
+    assert at() == -40  # chosen at the same time as the level
+    app.update(id, {"level": 30})
+    assert at() == -40
+    app.delete(id)
+
+
+def test_the_game_log_proposes_the_penalty_of_the_act(app, tmp_path):
+    log = tmp_path / "Client.txt"
+    log.write_text("", encoding="utf-8")
+    id = app.create("Ada", "Ranger")
+    app.update(id, {"level": 14})
+    app.set_log(True, str(log))
+    play = lambda *texts: log.open("a", encoding="utf-8").write("".join(f"2026/12/22 12:00:00 1 a [INFO Client 1] {t}\n" for t in texts))
+    try:
+        play('Generating level 15 area "G1_15" with seed 1')
+        assert app.live(id)["changes"] is None
+        play('Generating level 16 area "G2_1" with seed 1', 'Generating level 1 area "G1_1" with seed 1')
+        changes = app.live(id)["changes"]  # back in an easier zone: the act stays reached
+        assert changes["penalty"] == -10 and changes["level"] is None
+        app.apply_log(id, changes["end"], True, {}, [])
+        assert app.store.state(id)["penalty"] == -10 and app.live(id)["changes"] is None
+        play('Generating level 65 area "MapX" with seed 1')
+        assert app.live(id)["changes"] is None  # far above this character: another one was played
+    finally:
+        app.set_log(False)
+        app.delete(id)
+
+
+def test_the_player_decides_what_exulux_downloads(app, ranger):
+    assert app.overview()["asks"] == {"versions": True, "pictures": True}
+    seen = app._result_key(app.store.state(ranger), "character")
+    app.network("pictures", False)
+    try:
+        assert app.overview()["asks"] == {"versions": True, "pictures": False} and not app.pictures.allowed
+        assert app._result_key(app.store.state(ranger), "character") != seen  # a page kept without its pictures is not shown later
+        with pytest.raises(ValueError):
+            app.network("chat", True)
+    finally:
+        app.network("pictures", True)
+    assert app.pictures.allowed and app._result_key(app.store.state(ranger), "character") == seen

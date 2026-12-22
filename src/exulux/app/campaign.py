@@ -52,6 +52,11 @@ class Campaign:
         """Spirit from the permanent rewards, up to the end of an act."""
         return sum(int(m[1]) for r in self.rewards if r["act"] <= act for line in r.get("mods", []) if (m := re.fullmatch(r"\+(\d+) to Spirit", line)))
 
+    def penalty(self, level: int) -> int:
+        """Resistance penalty of a character playing in areas of this level: the one the last finished act left."""
+        done = [a for a in self.acts if a["levels"][1] < level or a is self.acts[-1] and a["levels"][1] == level]
+        return done[-1].get("penalty", 0) if done else 0
+
     def check(self, id: str, value) -> None:
         """Refuses a choice that does not exist."""
         reward = self.by_id.get(id)

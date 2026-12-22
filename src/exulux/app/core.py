@@ -89,6 +89,7 @@ class Core:
         self.centre = Centre(self.assets, self.icons, self.tree)
         self.centre.place(self.campaign.rewards)
         self.pictures = GameArt(self.assets / "items")
+        self.pictures.allow(self.store.get("ask-pictures", True))
         self.advisor, self.workshop = Advisor(self.engine, self.campaign.drops.get("bases", {}).get("special")), Workshop(self.engine)
         gems = self.advisor.gems()
         # Several gems can have one name: the gem the player finds, not the one a unique triggers, and else always the same one
@@ -146,7 +147,7 @@ class Core:
 
     def _result_key(self, state: dict, what: str) -> tuple:
         target = self._target(state)  # advice also changes when the target build changes
-        return self._key(state), what, target and target["key"]
+        return self._key(state), what if self.pictures.allowed else f"{what}, no download", target and target["key"]
 
     def _known(self, key: tuple) -> Any:
         with self._memo_lock:

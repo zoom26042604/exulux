@@ -10,6 +10,8 @@ Versions follow [SemVer](https://semver.org): something new raises the middle nu
 - Inventory: the inventory of the game, for what you wear and for what to aim for. Open an item to see what to look for, the uniques and the runes that fit it, and paste an item from anywhere on the page to know if it is better.
 - An item whose text gives its rarity twice, as some imported builds do, now has its name and its picture.
 - Skills: your gems with their sockets in a line, supports you can drag, and the build act by act beside them.
+- The resistance penalty of the campaign follows your character: 10% more after each act, from its level, or from the zone you enter if Exulux follows your game. It stays as you set it if you change it.
+- Settings has two switches: looking for new versions, and downloading the pictures Exulux lacks.
 
 ## 1.8.2 (2026-12-22)
 

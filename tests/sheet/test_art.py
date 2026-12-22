@@ -62,3 +62,18 @@ def test_quote_of_an_ascendancy(tmp_path, monkeypatch):
 
 def test_no_quote_without_network(tmp_path):
     assert art.GameArt(tmp_path / "out", tmp_path / "cache").quote("Oracle") is None
+
+
+def test_no_picture_is_downloaded_when_the_player_turned_it_off(tmp_path, monkeypatch):
+    asked = []
+
+    def fake(path):
+        asked.append(path)
+        raise OSError
+
+    monkeypatch.setattr(art, "download", fake)
+    pictures = art.GameArt(tmp_path / "out", tmp_path / "cache")
+    pictures.allow(False)
+    assert pictures.get("base", "Iron Ring") is None and pictures.quote("Oracle") is None and not asked
+    pictures.allow(True)
+    assert pictures.get("base", "Iron Ring") is None and asked

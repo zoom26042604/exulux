@@ -8,6 +8,7 @@ from . import game_log
 from .changes import Changes
 from .core import in_engine
 
+ABOVE = 10  # an area this far above a character was entered by another one: they share the log
 SCENE_TAIL = 400_000  # bytes read again at the end of the log to find the current zone
 
 
@@ -50,6 +51,7 @@ class Follow(Changes):
 
             def edit(s):
                 s["level"] = changes["level"] or s["level"]
+                s["penalty"] = s["penalty"] if changes["penalty"] is None else changes["penalty"]
                 char.refund(s, [n["sid"] for n in changes["refunded"]])
                 for n in changes["allocated"]:
                     choice = attributes.get(n["sid"], usual)
@@ -78,9 +80,12 @@ class Follow(Changes):
         refunded = [n for n in ids(found.refunded) if n in have]
         new = char.connected((have | self._starts_of(state)) - set(refunded), [n for n in ids(found.allocated) if n not in have], self.links)
         level = {n.casefold(): v for n, v in found.levels.items()}.get(state["name"].casefold(), 0)
+        reached = [n for n in found.areas if n <= max(level, state["level"]) + ABOVE]
+        penalty = min((self.campaign.penalty(n) for n in reached), default=0)
         node = lambda n: self._named(self.sid[n]) | {"attribute": bool(self.tree.nodes[str(n)].get("isAttribute"))}
         points = [{"scene": scene, "points": n, "rewards": r} for scene, n in found.points
                   if (r := self.campaign.points_from(state["quests"], scene, n))]
-        out = {"end": found.end, "level": level if level > state["level"] else None, "allocated": [node(n) for n in new],
+        out = {"end": found.end, "level": level if level > state["level"] else None,
+               "penalty": penalty if penalty < state["penalty"] else None, "allocated": [node(n) for n in new],
                "refunded": [node(n) for n in refunded], "points": points}
-        return out if any(out[k] for k in ("level", "allocated", "refunded", "points")) else None
+        return out if any(out[k] for k in ("level", "penalty", "allocated", "refunded", "points")) else None

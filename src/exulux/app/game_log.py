@@ -23,6 +23,7 @@ class Changes:
     end: int = 0  # where to read from next time
     scene: str | None = None
     scene_level: int | None = None
+    areas: set[int] = field(default_factory=set)  # levels of the areas entered
     levels: dict[str, int] = field(default_factory=dict)  # last level announced for each name (party included)
     allocated: list[str] = field(default_factory=list)
     refunded: list[str] = field(default_factory=list)
@@ -46,6 +47,7 @@ def read(file: Path, start: int = 0, stop: int | None = None) -> Changes:
             text = m[1]
             if a := _AREA.match(text):
                 out.scene_level = int(a[1])
+                out.areas.add(out.scene_level)
             elif (a := _SCENE.match(text)) and not _NOT_A_ZONE.match(a[1]):
                 out.scene = a[1]
             elif a := _PASSIVE.match(text):
