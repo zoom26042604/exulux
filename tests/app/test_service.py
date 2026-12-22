@@ -601,3 +601,14 @@ def test_gems_page_works_with_a_gem_path_of_building_no_longer_has(app):
     assert after[0]["level"] == 12 and [s["supports"] for s in after] == [s["supports"] for s in skills]
     with pytest.raises(ValueError, match="does not have"):
         app.bench(old, [skills[0] | {"supports": ["Never heard of it"]}], 0)
+
+
+def test_a_gem_with_other_supports_later_is_used_from_its_first_entry(app):
+    gem = next(gem for (name, support), gem in app.gem_ids.items() if name == "Boneshatter" and not support)
+    support = app.support_ids["Brutality I"]
+    id = app.create("Staged gem", "Warrior", plan=True)
+    state = app.store.state(id) | {"level": 65}
+    state["build"]["skills"] = [{"id": gem, "support_skills": [], "level_interval": [1, 32]}, {"id": gem, "support_skills": [support], "level_interval": [33, 100]}]
+    app.store.save(id, state, "Staged")
+    assert [s["from"] for s in app.goal(id)["skills"]] == [1]
+    app.delete(id)

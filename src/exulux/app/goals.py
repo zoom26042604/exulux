@@ -54,7 +54,7 @@ class Goals(Core):
             return {"needs": needs, "name": plan["name"], "act": act, "level": state["level"], "penalty": state["penalty"], "stage": data,
                     "quality": quality, "gemLevel": {"level": gem_level, "from": self.campaign.found_from("skillTier", gem_level)
                                  if any(v >= gem_level for _, v in self.campaign.drops.get("skillTier", [])) else None} if gem_level else None,
-                    "skills": [n | {"from": self._used_from(s), "key": "Persistent" not in (self.gem_bank.get(("skill", n["name"]), {}).get("tags") or "")}
+                    "skills": [n | {"from": self._used_from(self._first_entry(plan, s)), "key": "Persistent" not in (self.gem_bank.get(("skill", n["name"]), {}).get("tags") or "")}
                                for s, n in zip(state["build"]["skills"], self._skill_names(state))],
                     "limits": limits, "keys": self.campaign.allows("skillBar", 1) if self.campaign.drops.get("skillBar") else None,
                     "gems": gem_cards(self.engine, names, self.icons, self.pictures)}
@@ -168,6 +168,11 @@ class Goals(Core):
         found = {i["slot"]: self.advisor.earlier(i["slot"], level, self.campaign.allows("itemSockets", reach), self.campaign.allows("runeTier", reach))
                  for i in self._slots(plan)}
         return {slot: raw for slot, raw in found.items() if raw}
+
+    @staticmethod
+    def _first_entry(plan: dict, entry: dict) -> dict:
+        """A build can have one entry per act for a skill, with other supports: the one that starts using it."""
+        return min((s for s in plan["build"]["skills"] if s["id"] == entry["id"]), key=lambda s: s.get("level_interval", [1])[0], default=entry)
 
     def _used_from(self, entry: dict) -> int:
         """Level from which a skill of a build is used."""
