@@ -224,11 +224,12 @@ end
 -- Zones of the campaign: level and bosses, by act and name
 function W.areas()
   local out = arr()
-  for _, a in pairs(data.worldAreas) do
+  for id, a in pairs(data.worldAreas) do
     if a.act and a.baseName and a.baseName ~= "" and not a.isMap and not a.isHideout then
-      out[#out + 1] = { act = a.act, name = a.baseName, level = a.level, bosses = arr(a.bossVarieties) }
+      out[#out + 1] = { act = a.act, name = a.baseName, level = a.level, bosses = arr(a.bossVarieties), id = id }
     end
   end
+  table.sort(out, function(a, b) return a.level == b.level and a.id < b.id or a.level < b.level end)
   return json.encode(out)
 end
 return W

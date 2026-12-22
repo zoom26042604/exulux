@@ -11,7 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from functools import wraps
 from importlib.metadata import version
 from pathlib import Path
-from threading import Lock, get_ident
+from threading import Lock
 from typing import Any
 
 from ..builds.build_file import BuildFile
@@ -30,6 +30,7 @@ from .advisor import Advisor
 from .campaign import Campaign
 from .diskcache import DiskCache
 from .store import Store
+from .worker import Worker
 from .workshop import Workshop
 
 ROUTE_POINTS = 12, 40  # shortest and longest suggested route
@@ -72,8 +73,7 @@ class App:
         self.league, self.store, self.assets = league or active_league(), store or Store(), assets
         self.campaign = Campaign.load(self.league)
         self._default_log, self._log_searched = log, log is not None
-        self._thread, self._pictures_lock = ThreadPoolExecutor(1), Lock()
-        self._engine_thread: int | None = None
+        self._thread, self._pictures_lock = Worker(), Lock()
         self._memo: dict[tuple, Any] = {}
         self._memo_lock = Lock()
         data = json.dumps([self.campaign.rewards, self.campaign.acts, self.campaign.drops], sort_keys=True)  # changes with a data update
@@ -92,14 +92,16 @@ class App:
 
     @_in_engine
     def _start(self) -> None:
-        self._engine_thread = get_ident()
         self.engine, self.tree = PobEngine(), TreeIndex(self.league.tree_version)
         self.engine.run("newBuild()")
         self.icons = write_assets(self.assets, self.engine, self.tree)
         self.pictures = GameArt(self.assets / "items")
         self.advisor, self.workshop = Advisor(self.engine), Workshop(self.engine)
         gems = self.advisor.gems()
-        self.gem_ids = {(g["name"], g["support"]): g["id"] for g in gems}
+        # Several gems can have one name: the gem the player finds, not the one a unique triggers, and else always the same one
+        self.gem_ids: dict[tuple[str, bool], str] = {}
+        for g in sorted(gems, key=lambda g: (g.get("triggered", False), g["id"])):
+            self.gem_ids.setdefault((g["name"], g["support"]), g["id"])
         self.gem_names = {g["id"]: g["name"] for g in gems}
         self.gem_bank = {("support" if g["support"] else "skill", g["name"]): g for g in reversed(self.workshop.gems())}
         self.support_ids = {name: i for i, name in self.gem_names.items() if ("support", name) in self.gem_bank}
@@ -107,15 +109,18 @@ class App:
             if kind == "support" and g.get("tier"):
                 g["from"] = self.campaign.found_from("supportTier", g["tier"])
         self.item_bank = self.workshop.items()
-        self.areas = {(a["act"], a["name"]): a for a in self.workshop.areas()}
+        self.areas: dict[tuple[int, str], dict] = {}
+        for a in self.workshop.areas():  # a zone can be in several parts: the one with its boss counts
+            if not self.areas.get((a["act"], a["name"]), {}).get("bosses"):
+                self.areas[a["act"], a["name"]] = a
         self.links, self.starts = self.advisor.links()
         self.sid = {v: k for k, v in self.tree.by_string_id.items()}
 
-    def _ask(self, f, *args, **kwargs) -> Any:
+    def _ask(self, f, *args, page: bool = False, **kwargs) -> Any:
         """Runs `f` in PoB's thread, after what it is already doing. From that thread, runs it at once: waiting for itself would never end."""
-        if get_ident() == self._engine_thread:
+        if self._thread.inside():
             return f(*args, **kwargs)
-        return self._thread.submit(_then_free, f, *args, **kwargs).result()
+        return self._thread.submit(_then_free, f, *args, page=page, **kwargs).result()
 
     def close(self) -> None:
         self._thread.shutdown()
@@ -146,7 +151,7 @@ class App:
     def _remember(self, state: dict, what: str, compute) -> Any:
         """A result already known comes back at once, even while PoB calculates something else."""
         value = self._known(self._result_key(state, what))
-        return copy.deepcopy(self._ask(self._compute, state, what, compute) if value is None else value)
+        return copy.deepcopy(self._ask(self._compute, state, what, compute, page=True) if value is None else value)
 
     def _result_key(self, state: dict, what: str) -> tuple:
         target = self._target(state)  # advice also changes when the target build changes
@@ -459,7 +464,7 @@ class App:
         taken = {self.sid[i] for a, n in zip(acts, needs) if a["act"] <= act for p in n["passives"] + n["ascendancy"] for i in p["path"]}
         return self._cut(plan, act, taken)
 
-    def _cut(self, plan: dict, act: int, taken: set[str]) -> dict:
+    def _cut(self, plan: dict, act: int, taken: set[str], gear: dict[str, str] | None = None) -> dict:
         """A planned build at the end of an act, with these passives: level, rewards, skills and gear of then."""
         past = [a for a in self.campaign.acts if a["act"] <= act] or self.campaign.acts[:1]
         level = min(past[-1]["levels"][1], plan["level"])
@@ -470,8 +475,7 @@ class App:
         build["skills"] = [s | {"additional_text": None} for s in self._skills_at(plan, act)]  # the level of a gem follows the character's
         reach = self.campaign.reach(act)
         state["gemCap"] = self.campaign.allows("skillTier", reach)
-        self._load(plan)
-        items = []
+        gear, items = self._gear_at(plan, act) if gear is None else gear, []
         for i in self._slots(plan):
             if char.is_jewel(i["slot"]) and i["entry"]["node"] not in taken:
                 continue
@@ -479,10 +483,19 @@ class App:
                 continue
             if i["slot"].startswith("Charm ") and int(i["slot"][6:]) > self.campaign.allows("charmSlots", reach):
                 continue
-            if raw := self.advisor.earlier(i["slot"], level, self.campaign.allows("itemSockets", reach), self.campaign.allows("runeTier", reach)):
+            if raw := gear.get(i["slot"]):
                 items.append({k: v for k, v in i["entry"].items() if k in ("inventory_id", "slot_x", "node")} | {"raw": raw})
         build["inventory_slots"] = items
         return state
+
+    def _gear_at(self, plan: dict, act: int) -> dict[str, str]:
+        """Each item of a planned build as a character can find it by the end of an act."""
+        past = [a for a in self.campaign.acts if a["act"] <= act] or self.campaign.acts[:1]
+        level, reach = min(past[-1]["levels"][1], plan["level"]), self.campaign.reach(act)
+        self._load(plan)
+        found = {i["slot"]: self.advisor.earlier(i["slot"], level, self.campaign.allows("itemSockets", reach), self.campaign.allows("runeTier", reach))
+                 for i in self._slots(plan)}
+        return {slot: raw for slot, raw in found.items() if raw}
 
     def _used_from(self, entry: dict) -> int:
         """Level from which a skill of a build is used."""
@@ -543,13 +556,15 @@ class App:
         add_pictures(stage, self.icons, self.pictures)
         shown = lambda step: {k: step.get(k) for k in ("id", "name", "type", "stats", "dps", "ehp")} | {
             "icon": self.icons.get(step.get("icon")), "cost": len(step["path"]), "path": [n["id"] for n in step["path"]]}
+        # The gear of every act first, while the whole build is in PoB: loading it again for each act takes longer than the rest
+        gear = {a["act"]: self._gear_at(plan, a["act"]) for a in self.campaign.acts}
         # Each act takes the passives of the build that help most with the gems and gear of that act
         out, spent, low, climbed, trial, had = [], 0, 0, 0, 0, {}
         left, high, taken = set(ids), set(trials), set()
         for a in self.campaign.acts:
             top, passives, ascendancy = a["levels"][1], [], []
             trial += a.get("trial", 0)
-            self._load(self._cut(plan, a["act"], taken))
+            self._load(self._cut(plan, a["act"], taken, gear[a["act"]]))
             for step in self.advisor.route(left, min(len(left), points[a["act"]] - spent), char.FOCUS[plan["focus"]], strict=True) if left else []:
                 spent += len(step["path"])
                 passives.append(shown(step))

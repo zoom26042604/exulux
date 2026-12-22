@@ -8,8 +8,11 @@ Versions follow [SemVer](https://semver.org): something new raises the middle nu
 - The Now page advised the same gem once per act when a build changes its supports act by act. It now shows only the supports for your level, with the right number of sockets.
 - The Gems page shows the error when a calculation fails, instead of “Calculating”.
 - Pages already calculated, and the list of characters, open at once while Path of Building calculates something else. They used to wait for it to finish.
+- The page you are looking at is calculated first: pages you already left wait, and a change to your character goes before them.
+- The campaign act by act is calculated almost twice as fast.
 - Changing the level or another setting during a calculation waits for its turn. It could change the build being calculated, and give wrong numbers.
 - The Gems page works again for a character with a gem that a patch removed from Path of Building. It used to say “Calculating” forever.
+- When Path of Building has several gems with one name, such as Spark, Exulux always shows and saves the one you can find, not the one a unique triggers. It could change from one start to the next. The same goes for the bosses of a campaign zone, which were sometimes missing.
 - The file of your characters has a format number. An older Exulux will refuse a file written in a newer format, instead of risking damage to it.
 
 ## 1.7.1 (2026-12-21)

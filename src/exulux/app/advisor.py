@@ -564,7 +564,7 @@ function A.gems()
   local out = arr()
   for _, gem in pairs(build.data.gems) do
     local e = gem.grantedEffect
-    if gem.gameId and e and not e.hidden then out[#out + 1] = { id = gem.gameId, name = gem.name, support = e.support and true or false } end
+    if gem.gameId and e and not e.hidden then out[#out + 1] = { id = gem.gameId, name = gem.name, support = e.support and true or false, triggered = gem.uniqueTriggered and true or nil } end
   end
   table.sort(out, function(a, b) return a.name == b.name and a.id < b.id or a.name < b.name end)
   return json.encode(out)
