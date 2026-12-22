@@ -161,6 +161,8 @@ function W.uniques(slotName, weight)
       local ok, out = pcall(function() return calc({ repSlotName = slotName, repItem = new("Item"):Item(uniqueText(known)) }, false) end)
       if ok then
         local g = gain(from, out, weight)
+        local why = cancels(known)
+        if why then g = { cancels = why, score = 0 } end
         for a, had in pairs(needs) do if had and finite(out[a]) < finite(out["Req" .. a]) then g.lacks = true end end
         g.key = key
         list[#list + 1] = g
@@ -171,12 +173,6 @@ function W.uniques(slotName, weight)
   return json.encode(list)
 end
 
--- Lines of a unique that Path of Building reads but does not calculate, or not in full
-local function uncounted(item)
-  local out = arr()
-  for _, l in ipairs(item.explicitModLines or {}) do if item:CheckModLineVariant(l) and l.extra then out[#out + 1] = poe2_shown(l) end end
-  return out
-end
 function W.uncounted(name)
   local item = main.uniqueDB.list[name]
   for _, u in pairs(item and {} or main.uniqueDB.list) do if u.title == name then item = u end end
@@ -190,18 +186,6 @@ local function short(from, to)
     if want > finite(to[a]) and finite(from[a]) >= finite(from["Req" .. a]) then out = out + (want - finite(to[a])) / want end
   end
   return out
-end
-
--- Lines Path of Building does not read that cancel something it counts in this build: the gain would be false
-local CANCELS = { ["Your Critical Hit Chance cannot be Rerolled"] = { "InevitableCriticalHits", "CritChanceLucky" } }
-local function cancels(item)
-  local skill = build.calcsTab.mainEnv.player.mainSkill
-  for _, line in ipairs(uncounted(item)) do
-    for _, flag in ipairs(CANCELS[line] or {}) do
-      if skill and skill.skillModList:Flag(skill.skillCfg, flag) then return true end
-    end
-  end
-  return false
 end
 
 -- Uniques of the same kind as the worn item, compared with it: those a character of this level can wear and find.

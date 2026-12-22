@@ -27,6 +27,24 @@ local function gain(from, to, weight)
   return { dps = dps, ehp = ehp, score = weight * dps + (1 - weight) * ehp }
 end
 
+-- Lines of a unique that Path of Building reads but does not calculate, or not in full
+local function uncounted(item)
+  local out = arr()
+  for _, l in ipairs(item.explicitModLines or {}) do if item:CheckModLineVariant(l) and l.extra then out[#out + 1] = poe2_shown(l) end end
+  return out
+end
+
+-- Lines Path of Building does not read that cancel something it counts in this build: the gain would be false. Returns the line
+local CANCELS = { ["Your Critical Hit Chance cannot be Rerolled"] = { "InevitableCriticalHits", "CritChanceLucky" } }
+local function cancels(item)
+  local skill = build.calcsTab.mainEnv.player.mainSkill
+  for _, line in ipairs(uncounted(item)) do
+    for _, flag in ipairs(CANCELS[line] or {}) do
+      if skill and skill.skillModList:Flag(skill.skillCfg, flag) then return line end
+    end
+  end
+end
+
 -- Text of a unique known to PoB, with average values
 local function uniqueText(item)
   local t = { "Rarity: UNIQUE", item.title, item.baseName }
@@ -429,8 +447,9 @@ function A.compare(text, weight)
     if not name:find("Flask") and not name:find("Charm") then
       local out = calc({ repSlotName = name, repItem = item }, false)
       local g = gain(base, out, weight)
-      entry.dps, entry.ehp, entry.score = g.dps, g.ehp, g.score
-      for _, k in ipairs(KEYS) do
+      entry.cancels = cancels(item)
+      if not entry.cancels then entry.dps, entry.ehp, entry.score = g.dps, g.ehp, g.score end
+      for _, k in ipairs(entry.cancels and {} or KEYS) do
         local a, b = finite(base[k]), finite(out[k])
         if math.abs(b - a) >= (k == "MovementSpeedMod" and 0.005 or 0.5) then entry.changes[#entry.changes + 1] = { key = k, from = a, to = b } end
       end

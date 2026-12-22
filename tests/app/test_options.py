@@ -72,6 +72,23 @@ def test_a_unique_that_cancels_what_the_build_relies_on_is_left_out(app, line, o
     assert ("Maligaro's Virtuosity" in app._ask(names)) == offered
 
 
+@pytest.mark.parametrize("line, cancelled", [("Inevitable Critical Hits", True), ("+20 to maximum Life", False)])
+def test_a_unique_the_player_asks_about_is_shown_without_a_false_gain(app, line, cancelled):
+    id = app.create(f"Asked {line}", "Ranger", plan=True)
+    app.update(id, {"level": 65})
+    app.equip(id, "Weapon 1", "Rarity: RARE\nTest Bow\nWarden Bow\nItem Level: 60\nAdds 10 to 20 Physical Damage\n+10% to Critical Hit Chance")
+    app.equip(id, "Amulet", f"Rarity: RARE\nTest Amulet\nAmber Amulet\nItem Level: 60\n{line}")
+    app.skills(id, [{"name": "Lightning Arrow", "level": None, "supports": []}])
+    key = next(u["key"] for u in app.item_bank["uniques"] if u["name"] == "Maligaro's Virtuosity")
+
+    listed = next(u for u in app.uniques(id, "Gloves") if u["key"] == key)
+    pasted = next(s for s in app.compare(id, app.unique(key)["text"])["slots"] if s["slot"] == "Gloves")
+    for found in (listed, pasted):
+        assert ("cancels" in found) == cancelled
+        assert ("dps" in found) != cancelled
+    assert bool(pasted["changes"]) != cancelled
+
+
 def test_what_pob_does_not_count_on_a_unique_is_said(app):
     lines = app._ask(app.workshop.uncounted, "Hiltless")
     assert any("Blood-Soaked" in x for x in lines)

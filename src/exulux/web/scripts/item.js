@@ -6,6 +6,7 @@ const items = {
   ATTRIBUTES: { Str: "Strength", Dex: "Dexterity", Int: "Intelligence" },
 
   verdict(s) {
+    if (s.cancels) return ["", "Not measured with your build", `“${esc(s.cancels)}” cancels something your build relies on, and Path of Building does not count that line.`];
     if (s.score === undefined) return ["", "Compare the tiers yourself", "Path of Building does not measure flasks and charms one by one."];
     const against = s.current ? ` than ${s.current}` : "";
     if (s.lost.length) return ["down", "You cannot use it yet", "Wearing it would leave you short of an attribute."];

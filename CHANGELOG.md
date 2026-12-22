@@ -2,7 +2,7 @@
 
 Versions follow [SemVer](https://semver.org): something new raises the middle number, a fix or new game data raises the last one. They do not follow the versions of the game.
 
-## Unreleased
+## 1.8.1 (2026-12-22)
 
 - “Gear to aim for” no longer offers Maligaro's Virtuosity to a build that rerolls its critical hits. The gloves cancel that reroll, which Path of Building does not know: they showed up to three times the damage.
 - Some uniques, such as The Auspex, have a space in the address of their picture, which made the request fail. They now show.

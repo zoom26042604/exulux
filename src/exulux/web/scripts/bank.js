@@ -84,10 +84,10 @@ const finder = {
     const box = $("find-list");
     if (!box) return;
     const all = this.found(), shown = this.SHOWN + this.more, unique = this.mode === "uniques", worn = this.slot && equipment.find(this.slot);
-    box.innerHTML = all.slice(0, shown).map(({ x, dps, ehp, lacks }) => {
+    box.innerHTML = all.slice(0, shown).map(({ x, dps, ehp, lacks, cancels }) => {
       const here = unique && worn?.rarity === "UNIQUE" && worn.name.split(", ")[0] === x.name, id = unique ? x.key : x.name;
       const note = here ? "<small>you wear it</small>"
-        : unique && this.slot ? `${gain(dps, "damage")}${gain(ehp, "survival")}${!gain(dps, "") && !gain(ehp, "") ? "<small>not measured</small>" : ""}${lacks ? "<small class=\"down\">attributes too low</small>" : ""}`
+        : unique && this.slot ? `${gain(dps, "damage")}${gain(ehp, "survival")}${!gain(dps, "") && !gain(ehp, "") ? `<small>${cancels ? "not measured: it cancels something your build relies on" : "not measured"}</small>` : ""}${lacks ? "<small class=\"down\">attributes too low</small>" : ""}`
         : `<small>${x.level > 1 ? `level ${x.level}` : esc(x.type)}</small>`;
       return `<li><button data-act="${unique ? "find-unique" : "find-base"}" data-v="${value(id)}" data-${unique ? "unique" : "base"}="${esc(id)}" data-hover>
         <i class="pic">${this.art(unique ? "unique" : "base", x.name)}</i><b class="${unique ? "UNIQUE" : ""}">${esc(x.name)}</b>${note}</button></li>`;
