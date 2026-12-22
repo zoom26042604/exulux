@@ -134,3 +134,19 @@ def test_extra_skills_of_the_league_exist(app):
         assert ("skill", x["skill"]) in app.gem_bank, x["skill"]
         assert x["for"] in ("speed", "bosses", "safety") and x["source"].startswith(("https://", "Path of Building"))
         assert x.get("needs", "Shield") in types
+
+
+def test_a_planned_build_counts_the_resistance_penalty_of_the_campaign(app, plan, ranger):
+    acts = {a["act"]: a["penalty"] for a in app.campaign.acts}
+    assert app.goal(ranger, 0)["penalty"] == -60  # the campaign is over, like its rewards
+    assert app.character(ranger)["stage"]["stats"]["FireResist"] < 0
+    old = app.create("Saved before", copy_of=ranger, plan=True)
+    app.update(old, {"penalty": 0})  # as every planned build used to be saved
+    assert {act: app.goal(old, act)["penalty"] for act in acts} == acts
+    assert app.goal(old, 0)["penalty"] == 0  # the settings of a build stay the player's
+    app.update(old, {"level": 30})
+    assert app.goal(old, 6)["penalty"] == acts[2]  # a build that stops in act 2 does not go further
+    app.delete(old)
+    new = app.create("Mine", "Ranger")
+    assert app.store.state(new)["penalty"] == 0
+    app.delete(new)

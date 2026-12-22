@@ -35,6 +35,7 @@ class Changes(Core):
                     state["level"] = estimate_level(self.engine, char.to_build(state, self.campaign), self.tree)
         if plan and not copy_of:  # a planned build assumes the campaign is finished; its choices remain to be made
             state["quests"] = {r["id"]: True for r in self.campaign.rewards if "options" not in r}
+            state["penalty"] = min(char.PENALTIES)
         state["plan"] = bool(plan)
         state["guide"] = self._follow(guide)
         self._load(state)

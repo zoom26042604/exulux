@@ -2,6 +2,10 @@
 
 Versions follow [SemVer](https://semver.org): something new raises the middle number, a fix or new game data raises the last one. They do not follow the versions of the game.
 
+## Unreleased
+
+- Planned builds left out the resistance penalty of the campaign, so their resistances and effective hit pool were too high. Each act now counts its own penalty, and a new planned build starts with the one of the endgame, -60%. For a build saved before, set “Resistance penalty from the campaign” to -60% in its settings.
+
 ## 1.8.2 (2026-12-22)
 
 - The gear of each act is gear you find without trading: ordinary rings, amulets and belts that vendors sell or monsters drop, never a base of the Atlas such as Biostatic Ring or Corona Amulet, and two to four good modifiers on each item, those that help the most. The complete build keeps its own gear.
