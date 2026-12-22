@@ -32,7 +32,7 @@ def busy(app):
 
 def queued(app, count):
     limit = time.monotonic() + 10
-    while app._thread._work_queue.qsize() < count:
+    while app._thread.waiting() < count:
         assert time.monotonic() < limit, "nothing was asked to Path of Building"
         time.sleep(.01)
 
@@ -65,3 +65,16 @@ def test_a_result_is_not_kept_for_a_build_that_changed_while_it_waited(app):
         page.result()
     app.update(plan, {"level": 30})
     assert app.route(id)["target"]["level"] == 30
+
+
+def test_the_page_asked_last_is_calculated_first_and_changes_before_pages(app):
+    """The player already left the pages asked before: they wait, and nothing is lost."""
+    id, done = app.create("Cleo", "Druid"), []
+    with busy(app) as (others, end):
+        for count, (name, ask) in enumerate({
+                "route": lambda: app.route(id), "gear": lambda: app.gear(id),
+                "level": lambda: app.update(id, {"level": 5}), "name": lambda: app.update(id, {"name": "Cleopatra"})}.items(), 1):
+            others.submit(ask).add_done_callback(lambda answer, name=name: done.append((name, answer.exception())))
+            queued(app, count)
+        end.set()
+    assert done == [("level", None), ("name", None), ("gear", None), ("route", None)]

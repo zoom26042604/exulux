@@ -7,11 +7,10 @@ import copy
 import hashlib
 import json
 import re
-from concurrent.futures import ThreadPoolExecutor
 from functools import wraps
 from importlib.metadata import version
 from pathlib import Path
-from threading import Lock, get_ident
+from threading import Lock
 from typing import Any
 
 from ..builds.build_file import BuildFile
@@ -30,6 +29,7 @@ from .advisor import Advisor
 from .campaign import Campaign
 from .diskcache import DiskCache
 from .store import Store
+from .worker import Worker
 from .workshop import Workshop
 
 ROUTE_POINTS = 12, 40  # shortest and longest suggested route
@@ -72,8 +72,7 @@ class App:
         self.league, self.store, self.assets = league or active_league(), store or Store(), assets
         self.campaign = Campaign.load(self.league)
         self._default_log, self._log_searched = log, log is not None
-        self._thread, self._pictures_lock = ThreadPoolExecutor(1), Lock()
-        self._engine_thread: int | None = None
+        self._thread, self._pictures_lock = Worker(), Lock()
         self._memo: dict[tuple, Any] = {}
         self._memo_lock = Lock()
         data = json.dumps([self.campaign.rewards, self.campaign.acts, self.campaign.drops], sort_keys=True)  # changes with a data update
@@ -92,7 +91,6 @@ class App:
 
     @_in_engine
     def _start(self) -> None:
-        self._engine_thread = get_ident()
         self.engine, self.tree = PobEngine(), TreeIndex(self.league.tree_version)
         self.engine.run("newBuild()")
         self.icons = write_assets(self.assets, self.engine, self.tree)
@@ -111,11 +109,11 @@ class App:
         self.links, self.starts = self.advisor.links()
         self.sid = {v: k for k, v in self.tree.by_string_id.items()}
 
-    def _ask(self, f, *args, **kwargs) -> Any:
+    def _ask(self, f, *args, page: bool = False, **kwargs) -> Any:
         """Runs `f` in PoB's thread, after what it is already doing. From that thread, runs it at once: waiting for itself would never end."""
-        if get_ident() == self._engine_thread:
+        if self._thread.inside():
             return f(*args, **kwargs)
-        return self._thread.submit(_then_free, f, *args, **kwargs).result()
+        return self._thread.submit(_then_free, f, *args, page=page, **kwargs).result()
 
     def close(self) -> None:
         self._thread.shutdown()
@@ -146,7 +144,7 @@ class App:
     def _remember(self, state: dict, what: str, compute) -> Any:
         """A result already known comes back at once, even while PoB calculates something else."""
         value = self._known(self._result_key(state, what))
-        return copy.deepcopy(self._ask(self._compute, state, what, compute) if value is None else value)
+        return copy.deepcopy(self._ask(self._compute, state, what, compute, page=True) if value is None else value)
 
     def _result_key(self, state: dict, what: str) -> tuple:
         target = self._target(state)  # advice also changes when the target build changes
