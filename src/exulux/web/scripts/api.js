@@ -51,6 +51,11 @@ const counted = () => {
 };
 const options = (list, chosen) => list.map(([v, label]) => `<option value="${esc(v)}"${v === chosen ? " selected" : ""}>${esc(label)}</option>`).join("");
 
+// A part folded away. The page is drawn again at each change, so what the player opened is remembered here.
+const folds = new Set();
+const fold = (key, label, html) => `<details class="fold" data-fold="${key}"${folds.has(key) ? " open" : ""}><summary>${label}</summary>${html}</details>`;
+document.addEventListener("toggle", e => { const key = e.target.dataset?.fold; if (key) folds[e.target.open ? "add" : "delete"](key); }, true);
+
 // Part calculated in the background: the rest of the page shows without waiting for it
 async function fill(id, what, html) {
   const asked = app.me;

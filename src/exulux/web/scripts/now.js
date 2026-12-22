@@ -49,13 +49,15 @@ const step = (s, i, all, free) => {
     ${effect(s.dps, s.ehp)}${before <= free ? act("take", i ? "Take up to here" : "Take", { nodes }, "link") : `<small>${plural(before - Math.max(0, free), "more point")}</small>`}</li>`;
 };
 
+// One line per skill: its gem, what to add with their names, and what it brings
 const gemRow = g => {
-  const pic = n => `<button data-gem="${esc(n)}">${gemArt(g.cards[n])}<span>${esc(n)}</span></button>`;
-  return `<li><h3>${g.new ? "Add" : g.dps < -.005 ? "Later, for" : "Improve"} ${esc(g.skill)}</h3>${!g.new && g.dps < -.005 ? "<small>Your build uses these, but today they would lower your damage.</small>" : ""}${g.from > app.me.level ? `<small>That build adds it at level ${g.from}</small>` : ""}
-    <div class="gem-move"><div class="supports">${(g.new ? [g.skill, ...g.add] : g.add).map(pic).join("")}</div>
-    ${g.remove.length ? `<p class="hint">Takes the place of ${g.remove.map(esc).join(", ")}</p>` : ""}
-    <p class="row">${g.dps != null ? gain(g.dps, `${esc(g.skill)} damage`) || "<small>No damage change that Path of Building can measure</small>" : ""}
-      ${act("use-gems", "I have these gems", { name: g.skill, supports: g.supports }, "link")}</p></div></li>`;
+  const early = g.from > app.me.level, worse = !g.new && g.dps < -.005, adds = g.add;
+  return `<li><button class="gem-lead" data-gem="${esc(g.skill)}" aria-label="${esc(g.skill)}">${gemArt(g.cards[g.skill])}</button>
+    <div><h3>${g.new ? "Add " : ""}${esc(g.skill)}${early ? ` <small>at level ${g.from}</small>` : ""}</h3>
+      ${adds.length ? `<p class="gem-adds">${g.new ? "with" : "add"} ${adds.map(n => `<button data-gem="${esc(n)}">${gemArt(g.cards[n])}${esc(n)}</button>`).join(" ")}</p>` : ""}
+      ${g.remove.length ? `<p class="hint">in place of ${g.remove.map(esc).join(", ")}</p>` : ""}</div>
+    <div class="gem-end">${worse ? `<small>${percent(g.dps)} damage today</small>` : g.dps != null ? gain(g.dps, "damage") : ""}
+      ${early ? "" : act("use-gems", "I have these", { name: g.skill, supports: g.supports }, "link")}</div></li>`;
 };
 
 const noGear = "<p>Your character wears nothing yet. Paste an item from the game on the Gear page and choose “Wear it”.</p>";
@@ -71,15 +73,24 @@ const advice = {
       ${some.length ? `<ol class="steps">${some.map((s, i) => step(s, i, some, free)).join("")}</ol>` : t ? `<p>You have every passive of ${esc(t.name)}. Choose what comes next on the Builds page.</p>` : ""}
       <p class="then"><a class="button" href="#passives">See the route on the tree</a></p>`;
   },
-  gems: a => !a.target ? "" : `<h2>Skill gems</h2>${a.gems.length ? `<ul class="gem-list">${[...a.gems].sort((x, y) => Math.max(x.from, app.me.level) - Math.max(y.from, app.me.level)).map(gemRow).join("")}</ul>` : `<p>Your gems match ${esc(a.target.name)}.</p>`}`,
+  // What helps today is shown. Gems of a later level, or that would lower the damage for now, are folded
+  gems(a) {
+    if (!a.target) return "";
+    const late = g => g.from > app.me.level || !g.new && g.dps < -.005;
+    const now = a.gems.filter(g => !late(g)), later = a.gems.filter(late).sort((x, y) => x.from - y.from), list = l => `<ul class="gem-list">${l.map(gemRow).join("")}</ul>`;
+    return `<h2>Skill gems</h2>${now.length ? list(now) : `<p>Your gems match ${esc(a.target.name)}${later.length ? " for your level" : ""}.</p>`}
+      ${later.length ? fold("later-gems", `Later: ${later.map(g => esc(g.skill)).join(", ")}`, list(later)) : ""}`;
+  },
 };
 
 views.now = {
   html: () => {
     const t = app.me.target;
     const follow = `<section id="live" class="live"></section>`, on = app.live?.on;
-    return `${on ? follow : ""}<div class="now"><section>${t ? `<p class="aim">Aiming for <b>${esc(t.name)}</b>, a level ${t.level} build.<span id="progress"></span> ${act("road-now", "See it act by act", undefined, "link")}</p>` : ""}<div id="next"><h2>Next passives</h2><p class="loading">Calculating every path</p></div></section>
-      <div><section id="gems"></section><section id="weak"><h2>Gear to replace first</h2><p class="loading">Calculating every slot</p></section>${t ? `<section id="vendor"></section>` : ""}</div></div>${on ? "" : follow}`;
+    return `${on || t ? `<div class="now-top">${on ? follow : ""}${t ? `<p class="aim">Aiming for <b>${esc(t.name)}</b>, a level ${t.level} build.<span id="progress"></span> ${act("road-now", "See it act by act", undefined, "link")}</p>` : ""}</div>` : ""}
+      <div class="now"><section id="next"><h2>Next passives</h2><p class="loading">Calculating every path</p></section>
+      <section id="gems"></section><section id="weak"><h2>Gear to replace first</h2><p class="loading">Calculating every slot</p></section></div>
+      ${t ? `<section id="vendor"></section>` : ""}${on ? "" : follow}`;
   },
   async show() {
     $("live").innerHTML = live.html();
@@ -88,11 +99,11 @@ views.now = {
     // Advice contains gems the character does not have: add their details
     for (const g of a.gems) Object.assign(B.gems, g.cards);
     $("gems").innerHTML = advice.gems(a);
-    if (a.progress && $("progress")) $("progress").textContent += ` You have ${a.progress.have} of its ${a.progress.all} passives.`;
+    if (a.progress && $("progress")) $("progress").textContent = ` You have ${a.progress.have} of its ${a.progress.all} passives.`;
     state.planned = new Set(a.route.flatMap(s => s.path.map(n => n.id)));
     await fill("weak", "gear", list => `<h2>Gear to replace first</h2>${list.length ? `<ul class="gear-list">${list.slice(0, 3).map(gearRow).join("")}</ul>` : noGear}
       <p><a class="button" href="#gear">${list.length ? "See every slot" : "Add an item"}</a></p>`);
-    if ($("vendor")) await fill("vendor", "vendor-search", r => goal.vendor(r, "h2"));
+    if ($("vendor")) await fill("vendor", "vendor-search", r => goal.vendor(r));
   },
 };
 

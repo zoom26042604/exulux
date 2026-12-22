@@ -310,22 +310,27 @@ class App:
         have = {s["id"]: i for i, s in enumerate(state["build"]["skills"])}
         out, level = [], state["level"]
         # What can be found at this level: the main skill has the best support sockets, the others follow an act later
-        before = max((a["levels"][1] for a in self.campaign.acts if a["levels"][1] < level), default=1)
-        current = [s for s in target.skills if level <= s.get("level_interval", [1, 100])[1]]
-        current.sort(key=lambda s: s.get("level_interval", [1, 100])[1] >= 100)
+        last_act = max((a["levels"][1] for a in self.campaign.acts if a["levels"][1] < level), default=1)
+        # A skill can have one entry per act, with other supports: only the one in use counts, or else the first to come
+        soonest: dict[str, dict] = {}
+        for s in sorted(target.skills, key=lambda s: s.get("level_interval", [1, 100])[0]):
+            if level <= s.get("level_interval", [1, 100])[1]:
+                soonest.setdefault(s["id"], s)
+        lasting = {s["id"] for s in target.skills if s.get("level_interval", [1, 100])[1] >= 100}
+        current = sorted((s for s in target.skills if soonest.get(s["id"]) is s), key=lambda s: s["id"] in lasting)
         main = next((s for s in current if self._used_from(s) <= level), None)
         for skill in current:
-            best = self.campaign.allows("supportSockets", level if skill is main or level > 65 else before)
+            best = self.campaign.allows("supportSockets", level if skill is main or level > 65 else last_act)
             index, wanted = have.get(skill["id"]), self._fit(skill, level, best)
             owned = _support_ids(state["build"]["skills"][index]) if index is not None else []
             add = [x for x in wanted if x not in owned]
             if index is not None and not add:
                 continue
             change = None
-            if index is not None and (before := self._own_dps(state, index)):
+            if index is not None and (dps := self._own_dps(state, index)):
                 after = copy.deepcopy(state)
                 after["build"]["skills"][index]["support_skills"] = wanted
-                change = self._own_dps(after, index) / before - 1
+                change = self._own_dps(after, index) / dps - 1
             out.append({"skill": self._gem(skill["id"]), "new": index is None, "add": [self._gem(x) for x in add],
                         "remove": [self._gem(x) for x in owned if x not in wanted], "from": self._used_from(skill),
                         "dps": change, "supports": [self._gem(x) for x in wanted]})

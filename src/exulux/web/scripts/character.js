@@ -49,8 +49,8 @@ state.nodeActions = id => {
 views.character = {
   html: () => `${equipment.html()}
     ${skills.html()}
-    <section id="history"><h2>History</h2><p>Every change is kept. Going back is a change too, so you can undo it.</p>
-      <ol class="history">${app.me.history.map((h, i) => `<li><time>${esc(h.at)}</time><span>${esc(h.what)}<small>Level ${h.level}</small></span>${i ? act("restore", "Go back to this", { entry: h.id }, "link") : "<small>Now</small>"}</li>`).join("")}</ol></section>`,
+    <section id="history">${fold("history", "History", `<p>Every change is kept. Going back is a change too, so you can undo it.</p>
+      <ol class="history">${app.me.history.map((h, i) => `<li><time>${esc(h.at)}</time><span>${esc(h.what)}<small>Level ${h.level}</small></span>${i ? act("restore", "Go back to this", { entry: h.id }, "link") : "<small>Now</small>"}</li>`).join("")}</ol>`)}</section>`,
   show() {
     const reopen = () => { if (rollEditor.open) actions["edit-rolls"](true); if (runeEditor.open) actions["edit-runes"](true); };
     numbers.show(app.me.plan ? "This build" : "What I wear", `/app/files/character.build?id=${app.me.id}`); equipment.show();
