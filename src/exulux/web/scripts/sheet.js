@@ -105,7 +105,7 @@ const sheet = {
     };
     return `<p class="ch-lead">What ${plan ? "this build" : esc(app.me.target.name)} has ${this.end(act)}, level ${g.level}.${plan && act ? " The bars fill up at the complete build." : ""}</p>
       <table class="ch-goal"><thead><tr><th scope="col">Important numbers</th>${have ? `<th scope="col">${plan ? this.column(before) : "You have"}</th>` : ""}<th scope="col">${plan ? this.column(act) : "Aim for"}</th></tr></thead><tbody>${this.GOAL.map(row).join("")}</tbody></table>
-      ${act ? `<p class="ch-note">The resistances ${plan ? "" : "to aim for "}count a campaign penalty of ${g.penalty}%.</p>` : ""}${this.counted()}
+      ${act ? `<p class="ch-note">The resistances ${plan ? "" : "to aim for "}count the campaign penalty at the end of the act, ${g.penalty}%.</p>` : ""}${this.counted()}
       ${gap ? `<p class="ch-note down">Damage is without ${esc(gap.split(", ")[0])}: Path of Building does not know it yet.</p>` : ""}${plan ? this.notes(g.stage.notes) : ""}${this.file()}`;
   },
   settings() {
